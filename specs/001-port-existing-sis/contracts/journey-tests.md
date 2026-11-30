@@ -15,19 +15,20 @@ FR-059).
 
 ## The journey gate
 
-`pnpm test` runs it. It reads the journey IDs from `specs/001-port-existing-sis/spec.md`, the
-test titles from `e2e/journeys/*.spec.ts` and the NAT check names from the shell scripts, and the
+`pnpm test` runs it once every story has its tests; until then `pnpm e2e:gate` lists what is
+missing. It reads the journey IDs from `specs/001-port-existing-sis/spec.md`, the
+test titles from `e2e/journeys/**/*.spec.ts` and the NAT check names from the shell scripts, and the
 routes from `app/`, and fails when:
 
 - a journey has no test, or more than one;
 - a test or check names no journey in the spec;
 - a route has no journey that visits it;
-- the journeys reach under 95 % of the app's lines (the first SIS's measure, kept).
+- the journeys reach under 95 % of the app's lines (the first SIS's measure, kept; constitution VI).
 
 ## Accounts and data
 
 - The throwaway platform, never a real school; the community platform only for the sample
-  school's journeys, which write nothing there (constitution 4.0.0). Accounts made by script with
+  school's journeys, which write nothing there (constitution 5.0.0). Accounts made by script with
   the platform's token: an admin, a second admin, a student; plus one community-only account made
   once through sign-up (research R5). Credentials live in the gitignored e2e environment file and
   are never printed.
@@ -50,10 +51,10 @@ the platform"). The run report counts skips apart; a skip never counts as a pass
 
 ## Runs
 
-- Desktop: every journey in Chromium.
-- Phone (Pixel 7, 412 px): every page and dialog opened for sideways overflow and accessibility,
-  plus the phone journeys (SHELL-07 to SHELL-09, SHELL-12, SHELL-15, SHELL-28, X-01, X-02 and each
-  story's phone journey).
+- Desktop: every journey not tagged `@phone`, in Chromium.
+- Phone (Pixel 7): the journeys tagged `@phone` (SHELL-07 to SHELL-09, SHELL-12, SHELL-15,
+  SHELL-28, X-01, X-02 and each story's phone journey) at 412 px; X-01 opens every page and dialog
+  at 412 and 320 px for sideways overflow and accessibility.
 - Accessibility: axe at WCAG 2.1 AA on every page and dialog the journeys open, nothing excluded.
 - Alignment: every page the journeys open is measured on what is painted (research R20).
 - Against the build that would ship, on the throwaway platform, on a developer's machine — not in

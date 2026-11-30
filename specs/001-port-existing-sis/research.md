@@ -34,11 +34,12 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 ## R3. One test per journey (FR-050)
 
 - **Decision**: A gate script reads the journey IDs from `spec.md` (lines `N. **ID** — …`), the
-  test titles from `e2e/journeys/*.spec.ts` (`"ID · …"`), and the routes from
+  test titles from `e2e/journeys/**/*.spec.ts` (`"ID · …"`), and the routes from
   `app/**/page.tsx` and `app/**/route.ts`, and fails on a journey without a test, a test
   without a journey, a duplicate, or a route no journey visits. It replaces the first SIS's
-  `coverage.json` ledger and keeps its line-reach measure; `pnpm test` runs it, as the first
-  SIS ran its own.
+  `coverage.json` ledger and keeps its line-reach measure, which constitution VI holds at ≥ 95 %; `pnpm test`
+  runs it, as the first SIS ran its own, once every story has its tests (tasks T123); until then
+  `pnpm e2e:gate` lists what is missing.
 - **Rationale**: one source of truth — the spec — instead of a second ledger that drifts.
 - **Alternatives**: keeping `coverage.json` (old IDs, a duplicate list).
 
@@ -57,7 +58,7 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 - **Decision**: Extend the first SIS's `e2e:accounts` script, which creates accounts with the
   throwaway platform's token, to an admin, a second admin (the target of Make Admin and Remove
   Admin) and a student. The community-only account is a real account created once by signing up
-  through the sign-in app, the one exception constitution 4.0.0's Platform & Stack Constraints
+  through the sign-in app, the one exception constitution 5.0.0's Platform & Stack Constraints
   allow for the sample school's journeys, so it holds only the community platform; its
   credentials join the others in the gitignored e2e environment file. Other platform-wide states (a platform the
   person doesn't hold; the community platform plus one other) are simulated per R4.
@@ -189,8 +190,9 @@ One paired SDK change follows from this research: `checkoutUrl` on `CreditBalanc
   `SUPPORTED_LOCALES` keeps `en` alone; `components/language-preference-sync.tsx` and its mount in
   `app/platform/[tenantKey]/layout.tsx` go, so nothing writes language cookies or refreshes for a
   profile language; `messages/es.json`, `fr.json` and `zh.json` are deleted. Every string stays a
-  key in `en.json` (714 at `42a9317`), and `scripts/validate-i18n.mjs` checks `en` keys and the
-  banned words. The shared ibl.ai components take the same `en` locale, so no page mixes
+  key in `en.json` (714 at `42a9317`); `pnpm typecheck` fails on a missing one (`global.d.ts`
+  types the messages from `en.json`), and `scripts/validate-i18n.mjs` on a banned word, an empty
+  value, an ASCII apostrophe or a label not in Title Case (constitution V). The shared ibl.ai components take the same `en` locale, so no page mixes
   languages; LANG-08 sets the browser, the shared cookie and the profile to Spanish and expects
   English everywhere. If an SDK component turns out to read the shared cookie itself, the fix
   goes to the SDK (constitution I).

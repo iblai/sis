@@ -7,7 +7,7 @@ description: "Task list for porting the first SIS"
 **Input**: Design documents from `specs/001-port-existing-sis/`
 
 **Prerequisites**: plan.md, spec.md, research.md (R1–R20), data-model.md, contracts/ (routes,
-platform-endpoints, journey-tests, native-shell), quickstart.md; constitution 4.0.0
+platform-endpoints, journey-tests, native-shell), quickstart.md; constitution 5.0.0
 
 **Tests**: Required. FR-050 asks for exactly one automated end-to-end test per journey ID (371),
 and constitution VI for ≥ 95 % line coverage on the pure modules a change touches. Each story
@@ -31,10 +31,12 @@ be implemented and proven on its own.
   exists unless the task creates it; `git -C <first-sis> show 42a9317:<path>` shows the original.
 - **Copy**: every new or changed string is a key in `messages/en.json` only (constitution V, R14).
   `pnpm typecheck` fails on a missing key (`global.d.ts` types the messages from `en.json`);
-  `pnpm i18n:check` fails on a banned word, an ASCII apostrophe or a label not in Title Case.
+  `pnpm i18n:check` fails on a banned word, an empty value, an ASCII apostrophe or a label not in
+  Title Case.
 - **Unit tests**: a pure module a task adds or changes gets its cases in `__tests__/` and an entry
-  in `vitest.config.ts` `coverage.include` (≥ 95 % lines). Components and pages are reached by the
-  journeys (the gate's line reach, R3).
+  in `vitest.config.ts` `coverage.include` (≥ 95 % lines). Pages and components are proven by their
+  journeys: a D-row's journeys fail before its task and pass after, and the gate's line reach stays
+  ≥ 95 % (R3, constitution VI).
 - **Sample school**: a task that adds a platform read makes `lib/sis/sample/respond.ts` answer it
   (HOUSE-02); on the community platform a write opens the upgrade dialog (FR-030).
 - **Journey tests**: titled `"<ID> · <short sentence>"`; pages opened with `open()` (T013); states
@@ -42,7 +44,9 @@ be implemented and proven on its own.
   undone, in an `afterEach` when a failure would leave it changed (FR-052); a missing precondition
   skipped by name (FR-054); phone journeys tagged `{ tag: "@phone" }`, which runs them in the
   `mobile` project (T012). `[was X]` in spec.md names the first SIS's test to start from. A journey
-  that fails the accessibility or alignment check is fixed in that story.
+  that fails the accessibility or alignment check is fixed in that story. A D-81 journey holds its
+  read back with T014's slow answer and expects the loading indicator, never a skeleton, until it
+  answers.
 - **Done per task**: the six static gates pass (quickstart §3). The maintainer commits.
 
 ---
@@ -70,16 +74,16 @@ list, and the inferred rows confirmed.
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete; a task for an
 `(inferred)` row waits for T005.
 
-- [ ] T005 [P] Confirm on a scratch build of `42a9317` plus the snapshot, in a directory of its own and against the throwaway platform, the 17 rows marked "(inferred)" — D-05, D-07, D-18, D-23, D-29, D-31, D-37, D-38, D-39, D-46, D-48, D-49, D-50, D-60, D-71, D-74, D-75 — and the two points spec.md left for planning (a group holding someone who has left the platform, under Edge Cases; whether course-report download links open without sign-in, under Waiting on the Platform); record each result under R8 in `specs/001-port-existing-sis/research.md`. A row that doesn't reproduce leaves spec.md through `/speckit-specify`, and its task and journeys here go with it
+- [ ] T005 [P] Confirm on a scratch build of `42a9317` plus the snapshot, in a directory of its own and against the throwaway platform, the 17 rows marked "(inferred)" — D-05, D-07, D-18, D-23, D-29, D-31, D-37, D-38, D-39, D-46, D-48, D-49, D-50, D-60, D-71, D-74, D-75 — and the two points spec.md left for planning (a group holding someone who has left the platform, under Edge Cases; whether course-report download links open without sign-in, under Waiting on the Platform); record each result under R8 in `specs/001-port-existing-sis/research.md`. A row that doesn't reproduce is removed from spec.md by editing it in place (`/speckit-specify` would start a new feature), its journeys keep their text without the tag, and its task here goes
 - [ ] T006 [P] Pin the locale to English (R14, FR-022, D-80): `i18n/request.ts` always loads `messages/en.json` and stops reading `openedx-language-preference` and `NEXT_LOCALE`; `i18n/config.ts` keeps `SUPPORTED_LOCALES = ["en"]`; `components/web-containers-locale-provider.tsx` hands the SDK components `en`; delete `components/language-preference-sync.tsx` and its mount in `app/platform/[tenantKey]/layout.tsx`, `lib/locale-cookie.ts` once nothing imports it (with its `vitest.config.ts` entry), and `messages/es.json`, `messages/fr.json`, `messages/zh.json`; update `__tests__/locale.test.ts`. The coverage thresholds are global over a fixed list, so a removal alone can turn them red: read `pnpm exec vitest run --coverage --coverage.reporter=text` and cover the lowest file, never lower a threshold
-- [ ] T007 [P] Rewrite `scripts/validate-i18n.mjs` for one catalog: `messages/en.json` must exist, and the check fails on "tenant", "pupil", "section" or "class period", on an ASCII apostrophe and on a label not in Title Case; drop the four-locale parity and the "identical to English" check (constitution V)
+- [ ] T007 [P] Rewrite `scripts/validate-i18n.mjs` for one catalog: `messages/en.json` must exist, and the check fails on "tenant", "pupil", "section" or "class period", on an empty value (kept from the first SIS), on an ASCII apostrophe and on a label not in Title Case; drop the four-locale parity and the "identical to English" check, since `pnpm typecheck` fails on a missing key (constitution V)
 - [ ] T008 [P] Raise the light theme's `--muted-foreground` in `app/iblai-styles.css` (now `#717985`, about 4.4:1 on white) to at least 4.5:1 on white and on `#f5f7fb` while it still reads as secondary (D-73, R17); muted text that an SDK component colours itself is changed in the paired SDK checkout instead (constitution I)
-- [ ] T009 Turn `e2e/coverage.mjs` into the journey gate `e2e/gate.mjs` with `git mv` (R3, contracts/journey-tests.md): read the journey IDs from `specs/001-port-existing-sis/spec.md` (lines `N. **ID** — …`), every `test(` title in `e2e/journeys/*.spec.ts` (each must start `"<ID> · "`), the `"NAT-xx · "` checks in `scripts/shell-test*.sh` and `scripts/shell-test*.ps1`, and the routes from `app/**/page.tsx` and `app/**/route.ts`; fail on a journey with no test or more than one, a test or check naming no journey, a route no journey visits (keep `routeOf`, `namesPath` and `importsOf`), and line reach under 95 %; drop the ledger but keep the floor of six journeys per 1,000 app lines (`MIN_PER_KLOC`, the maintainer's rule of 2026-10-28), now counted in journey tests; add `"e2e:gate": "node e2e/gate.mjs"` to `package.json`
+- [ ] T009 Turn `e2e/coverage.mjs` into the journey gate `e2e/gate.mjs` with `git mv` (R3, contracts/journey-tests.md): read the journey IDs from `specs/001-port-existing-sis/spec.md` (lines `N. **ID** — …`), every `test(` title in `e2e/journeys/**/*.spec.ts` (each must start `"<ID> · "`), the `"NAT-xx · "` checks in `scripts/shell-test*.sh` and `scripts/shell-test*.ps1`, and the routes from `app/**/page.tsx` and `app/**/route.ts`; fail on a journey with no test or more than one, a test or check naming no journey, a route no journey visits (keep `routeOf`, `namesPath` and `importsOf`), and line reach under 95 %; drop the ledger but keep the floor of six journeys per 1,000 app lines (`MIN_PER_KLOC`, the maintainer's rule of 2026-10-28), now counted in journey tests; add `"e2e:gate": "node e2e/gate.mjs"` to `package.json`
 - [ ] T010 Write `__tests__/journey-gate.test.ts` on temporary fixture trees — one case per failure T009 names (a missing, duplicate or unknown ID, an unvisited route, low reach, a suite under the floor) and one passing tree — and add `e2e/gate.mjs` to `vitest.config.ts` coverage. The assertion that this repository passes its own gate joins `pnpm test` in T123, once every story has its tests; until then `pnpm e2e:gate` lists what is missing
 - [ ] T011 [P] Create `e2e/run-report.ts`, a Playwright reporter printing what contracts/journey-tests.md's Run report names: the build (short commit, or "snapshot" on a dirty tree), the browser, journeys passed, skipped with each reason, failed, the duration, the page-load summary from T013's annotations (share within 10 seconds, the slowest, any over 30 — SC-009, R16), and the routes of contracts/routes.md no test opened in that project (SC-003)
 - [ ] T012 Reshape `e2e/playwright.config.ts` to the runs contracts/journey-tests.md names: `setup-chromium`, `chromium` (Desktop Chrome, `grepInvert: /@phone/`) and `mobile` (Pixel 7, `grep: /@phone/`), both over every `journeys/**/*.spec.ts`; drop the Firefox and WebKit projects; add T011's reporter; confirm `.gitignore` keeps `playwright/`, `test-results/` and `playwright-report/` and that no workflow in `.github/workflows/` uploads them (R18, FR-059)
-- [ ] T013 Extend `e2e/helpers.ts`, keeping every existing export's signature so the imported journeys still compile: `open()` annotates the route and the time to the first complete view (the page gate opening, R16), then runs axe at WCAG 2.1 AA with nothing excluded (`@axe-core/playwright`), the alignment check of R20 on what is painted at the current width, and at phone width the no-sideways-scroll check; the test fails if the page gate (`components/sis/page-gate.tsx`) shows its indicator again after that first view (SC-008); add `expectAccessible(page)` for dialogs and `skipUnless(condition, precondition)` (FR-054)
-- [ ] T014 Add the platform states of R4 to `e2e/helpers.ts`, one helper each, answered with Playwright route handlers: an expiry mid-page (401), a refusal (403), throttling (429 with a wait), a server error (500), no connection, a list or the school data changed by another admin, a newer school-data version, an unknown id, an operator setting off (gradebook, course email, announcement text, automated sign-ups), the community platform's and the preview's membership lists, and school data carrying a current and a past term that place the seeded course (GRD-02, GRD-05, STU-44, STU-45; the seed's only term is in 2099)
+- [ ] T013 Extend `e2e/helpers.ts`, keeping every existing export's signature so the imported journeys still compile: `open()` annotates the route and the time to the first complete view (the page gate opening, R16), then runs axe at WCAG 2.1 AA with nothing excluded (`@axe-core/playwright`), the alignment check of R20 on what is painted at the current width, and at phone width the no-sideways-scroll check; the test fails if the page gate (`components/sis/page-gate.tsx`) shows its indicator again after that first view (SC-008); add `expectAccessible(page)` for dialogs and `skipUnless(condition, precondition)` (FR-054), and a switch that turns the accessibility and alignment checks off for T127's run against the first SIS's build
+- [ ] T014 Add the platform states of R4 to `e2e/helpers.ts`, one helper each, answered with Playwright route handlers: an expiry mid-page (401), a refusal (403), throttling (429 with a wait), a server error (500), no connection, a list or the school data changed by another admin, a newer school-data version, an unknown id, an operator setting off (gradebook, course email, announcement text, automated sign-ups), the community platform's and the preview's membership lists, a slow answer (one read held back, for D-81's journeys), and school data carrying a current and a past term that place the seeded course (GRD-02, GRD-05, STU-44, STU-45; the seed's only term is in 2099)
 - [ ] T015 [P] Extend `e2e/create-accounts.mjs` with the second admin (`PLAYWRIGHT_ADMIN2_USERNAME`, `PLAYWRIGHT_ADMIN2_PASSWORD`; the target of STF-09 and STF-10), and `e2e/.env.development.example` with those keys and `PLAYWRIGHT_COMMUNITY_USERNAME`, `PLAYWRIGHT_COMMUNITY_PASSWORD` (R5); update `__tests__/e2e-accounts.test.ts`
 - [ ] T016 [P] Make the community-only account once by signing up through the sign-in app — a person's step, since no platform token can make an account that holds only the community platform (R5, constitution Platform & Stack Constraints) — and keep its credentials only in the gitignored `e2e/.env.development`
 - [ ] T017 Update `e2e/auth.setup.ts`: save the sign-ins of the admin, the student and the community-only account under `playwright/.auth/`, and keep the seed idempotent as contracts/journey-tests.md lists it (a 2099 year and term, a grade level with its cohort group, the default student fields, the student's required values, one enrollment), reading the cohort group's id from its link (`/groups/<id>`) rather than the "Group #id" text that D-19 and D-69 replace
@@ -114,7 +118,7 @@ test admin and as the test student, sign out, and make the session and the platf
 - [ ] T027 [US1] Create `lib/iblai/sign-in.ts`, one sign-in function with a latch (D-49 (inferred), R10, AUTH-16): concurrent "not signed in" answers share one round trip through `redirectToAuthSpa` with `forceRedirect: true`, `logout: false` and `redirectPathStorageKey: "redirect-to"`, and a second 401 straight after the round trip shows an error instead of looping; no token refresher (data-model.md Session.tokens: never minted, refreshed or stored); add `__tests__/sign-in.test.ts` and its coverage entry
 - [ ] T028 [US1] Route every sign-in caller through T027's function: the 401 handler, both `redirectToAuthSpa` props and `onAuthFailure` in `providers/iblai-providers.tsx`, `redirectToAuthSpa` and `handleTenantSwitch` in `lib/iblai/auth-utils.ts`, `lib/sis/base-query.ts`, `components/tenant-redirect.tsx`, and the chat socket's 401 where the SIS wires one (R10)
 - [ ] T029 [US1] Check memberships in the SIS (D-50 (inferred), R10; AUTH-10, AUTH-15): `app/platform/[tenantKey]/layout.tsx` reads the list with the data layer's `useUserPlatformsQuery`, and a failed read shows a load error with Try Again — never "no access", never a sign-out; the `TenantProvider` in `providers/iblai-providers.tsx` gets only a platform the list holds, with the custom-domain override off; `components/house/organization-preview.tsx` renders outside the provider, so nothing joins a person from a link; the decisions live in `lib/iblai/tenant.ts` with `__tests__/tenant.test.ts`
-- [ ] T030 [US1] Fail reads and writes loudly (D-53; ERR-01 to ERR-04): `lib/sis/base-query.ts` retries a 429 after the platform's wait (up to about 30 seconds) while the page keeps loading, and turns no connection into "No connection to the server."; `lib/sis/errors.ts` gives a server error the platform's words or "Something went wrong" and a refusal "You don’t have permission to do that"; `components/sis/load-error.tsx` always offers Try Again; `store/iblai-store.ts` refetches reads on reconnect (`setupListeners`); extend `__tests__/errors.test.ts`
+- [ ] T030 [US1] Fail reads and writes loudly (D-53; ERR-01, ERR-04; ERR-02 and ERR-03 as the first SIS has them): `lib/sis/base-query.ts` retries a 429 after the platform's wait (up to about 30 seconds) while the page keeps loading, and turns no connection into "No connection to the server."; `lib/sis/errors.ts` gives a server error the platform's words or "Something went wrong" and a refusal "You don’t have permission to do that"; `components/sis/load-error.tsx` always offers Try Again; `store/iblai-store.ts` refetches reads on reconnect (`setupListeners`); extend `__tests__/errors.test.ts`
 
 **Checkpoint**: `pnpm test:e2e auth.journey` passes against the build that would ship.
 
@@ -131,7 +135,7 @@ row, footer action, palette action, profile-menu item and help tip at desktop an
 ### Tests for User Story 2
 
 - [ ] T031 [P] [US2] Rewrite `e2e/journeys/shell.journey.spec.ts` in place for SHELL-01 to SHELL-15 (sidebar, footer, ⌘B, the phone sheet, top bar, credit badge, breadcrumbs); SHELL-07, SHELL-08, SHELL-09, SHELL-12 and SHELL-15 carry `@phone`, and SHELL-15 sets each width it names
-- [ ] T032 [US2] Add SHELL-16 to SHELL-28 (the mode switch and the palette) to `e2e/journeys/shell.journey.spec.ts`; SHELL-28 carries `@phone`
+- [ ] T032 [US2] Add SHELL-16 to SHELL-28 (the mode switch and the palette) to `e2e/journeys/shell.journey.spec.ts`; SHELL-28 carries `@phone`, and SHELL-21 sets the phone width inside the test for its phone clause
 - [ ] T033 [US2] Add SHELL-29 to SHELL-37 (the avatar menu, Profile, Account, Organizations, Help, help tips) to `e2e/journeys/shell.journey.spec.ts`; SHELL-31 saves Spanish as the profile's language and expects English everywhere (D-80), then restores it
 
 ### Implementation for User Story 2
@@ -180,7 +184,7 @@ membership.
 
 - [ ] T042 [P] [US4] Rewrite `e2e/journeys/students.journey.spec.ts` in place for STU-01 to STU-19 (the directory, invitations, import); STU-09 carries `@phone`
 - [ ] T043 [US4] Add STU-20 to STU-30 (the record's frame, Deactivate and Reactivate, Overview) to `e2e/journeys/students.journey.spec.ts`; STU-25 carries `@phone`; STU-26 and STU-27 reactivate the test student in an `afterEach` (data-model.md Membership.active)
-- [ ] T044 [US4] Add STU-31 to STU-46 (Record, Enrollment, Grades) to `e2e/journeys/students.journey.spec.ts`, with T014's current and past terms for STU-44 and STU-45
+- [ ] T044 [US4] Add STU-31 to STU-46 (Record, Enrollment, Grades) to `e2e/journeys/students.journey.spec.ts`, with T014's current and past terms for STU-44 and STU-45, and its slow answer for STU-46 (the loading indicator, never a row placeholder, until every row's progress has answered)
 - [ ] T045 [US4] Add STU-47 to STU-53 (Credentials, Guardians) to `e2e/journeys/students.journey.spec.ts`, skipping by name where the platform defines no credential
 
 ### Implementation for User Story 4
@@ -193,9 +197,9 @@ membership.
 - [ ] T051 [US4] Say which part couldn't be read instead of "—" or "0" in `components/sis/students/overview-tab.tsx` (D-22, STU-30) and `components/sis/students/enrollment-tab.tsx` (D-22, STU-43), and offer "Drop ↗" only on enrolled rows (D-58, STU-40; data-model.md Enrollment.status)
 - [ ] T052 [P] [US4] Show a course enrolled through "Enroll in a Course" on the record at once, without a reload, in `components/sis/students/enroll-dialog.tsx` (D-37 (inferred), STU-42; data-model.md Course invitation)
 - [ ] T053 [US4] In `components/sis/students/record-form.tsx`: name the field and the reason, in the SIS's own words, for a required value left empty or a value the platform refuses (D-66, STU-33; data-model.md Student field.required); leave Save unavailable when the definitions can't be read, and link the empty state to Setup (D-59, D-69, STU-34); retry a failed cohort move on the next Save (D-59, STU-37; data-model.md School data.gradeLevels.groupId); keep read-merge-write so untouched fields keep their values (data-model.md Student record.primary language, Student record.nationality, Student record.country_of_residence)
-- [ ] T054 [US4] In `components/sis/students/grades-tab.tsx`, keep courses placed in a past term in that term with their credits, list unplaced ones under All Terms, and drop the Term select without Setup (D-36; STU-44 to STU-46; data-model.md Term GPA)
+- [ ] T054 [US4] In `components/sis/students/grades-tab.tsx`, keep courses placed in a past term in that term with their credits, list unplaced ones under All Terms, and drop the Term select without Setup (D-36, STU-45; data-model.md Term GPA); hold the tab's loading indicator until every row's progress has answered, after a term change too, and drop the row `Skeleton` (D-81, STU-46)
 - [ ] T055 [P] [US4] Add `credentialStatus` — Valid, Revoked, or Expired by its date (data-model.md Issued credential.state) — to `lib/sis/format.ts` with its cases in `__tests__/format.test.ts` (D-13)
-- [ ] T056 [US4] In `components/sis/students/credentials-tab.tsx`: show Expired through `credentialStatus` (D-13, STU-47); offer every credential of the platform, read to the last page instead of the first 100 (D-25, STU-48); open Issue and Revoke clean each time and report a credential the student already holds (D-30; STU-48, STU-49)
+- [ ] T056 [US4] In `components/sis/students/credentials-tab.tsx`: show Expired through `credentialStatus` (D-13, STU-47); list every credential the student holds and offer every credential of the platform, each read to the last page instead of the first 100 (D-25; STU-47, STU-48); open Issue and Revoke clean each time and report a credential the student already holds (D-30; STU-48, STU-49)
 - [ ] T057 [US4] Guardians (D-60 (inferred); STU-50 to STU-52; data-model.md Guardian.watch group, Guardian.watchers): ask before Remove Guardian, say in words what each guardian receives, leave the student out of the picker, and find the student's "Guardians of <username>" group across every page before making one, in `components/sis/students/guardians-tab.tsx`, `hooks/use-guardians.ts` and `lib/sis/guardians.ts` with `__tests__/guardians.test.ts`
 
 **Checkpoint**: `pnpm test:e2e students.journey` passes; with US1 to US3, the P1 increment is
@@ -220,11 +224,11 @@ Settings, undoing every change.
 
 ### Implementation for User Story 5
 
-- [ ] T062 [US5] Show T018's list on `app/platform/[tenantKey]/courses/page.tsx` — every current course plus every placed one, with the line saying what doesn't appear (D-36; CRS-01 to CRS-03, CRS-06) — and drop New Course, its unavailable note and `?new=1`, deleting `components/sis/courses/section-dialog.tsx` (D-35, CRS-08)
+- [ ] T062 [US5] Show T018's list on `app/platform/[tenantKey]/courses/page.tsx` — every current course plus every placed one, with the line saying what doesn't appear (D-36; CRS-02, CRS-03) — and drop New Course, its unavailable note and `?new=1`, deleting `components/sis/courses/section-dialog.tsx` (D-35; CRS-01, CRS-06, CRS-08)
 - [ ] T063 [US5] In `app/platform/[tenantKey]/courses/[courseId]/page.tsx`: show "Course Not Found" only once every source has answered (D-39 (inferred), CRS-15); keep the tab panels mounted (D-38 (inferred), R13, CRS-14); make "Open in the Learning Platform" a link (D-02, CRS-12)
 - [ ] T064 [P] [US5] In `components/sis/courses/roster-tab.tsx`, make "Email the Roster" a link (D-02, CRS-21), and show a learner enrolled from "Pick a member to enroll" without a reload (D-37 (inferred), CRS-22; data-model.md Course invitation)
-- [ ] T065 [US5] In `components/sis/courses/gradebook-tab.tsx`: open an unattempted score without an error, hide the hint when grades can't change, and explain frozen grades (D-40; CRS-29 to CRS-31); report an override as sent and show it once the learning platform applies it (D-41, CRS-33; data-model.md Gradebook entry.override); name "Gradebook API not enabled" apart from other refusals (D-24, CRS-28); read "{shown} of {total} learners" (D-20, CRS-27)
-- [ ] T066 [US5] Term and Dates in `components/sis/courses/settings-tab.tsx` (D-42; CRS-38, CRS-39): refuse an end before its start, or an enrollment end before the enrollment start, with the reason; send unchanged days back exactly as stored, a changed start as the start of its day and a changed end as the end of its day, in UTC (data-model.md Course details.start, Course details.end, Course details.enrollment start, Course details.enrollment end)
+- [ ] T065 [US5] In `components/sis/courses/gradebook-tab.tsx`: open an unattempted score without an error, hide the hint when grades can't change, and explain frozen grades (D-40; CRS-29 to CRS-31); report an override as sent and show it once the learning platform applies it (D-41, CRS-33; data-model.md Gradebook entry.override); name "Gradebook API not enabled" apart from other refusals (D-24, CRS-28); read "{shown} of {total} learners" (D-20, CRS-27); show History's loading indicator instead of its `Skeleton` (D-81, CRS-35)
+- [ ] T066 [US5] Term and Dates in `components/sis/courses/settings-tab.tsx` (D-42, CRS-39): refuse an end before its start, or an enrollment end before the enrollment start, with the reason; send unchanged days back exactly as stored, a changed start as the start of its day and a changed end as the end of its day, in UTC (data-model.md Course details.start, Course details.end, Course details.enrollment start, Course details.enrollment end)
 - [ ] T067 [US5] The Course card in `components/sis/courses/settings-tab.tsx` (D-43; CRS-40 to CRS-42, CRS-50): open on the stored placement by course id, for a course no longer listed too; with unreadable or newer school data say so and offer no Save (data-model.md School data.version); with no school data link to Setup; re-read before saving and refuse a stale save; keep 0 credits and seats and refuse negatives (data-model.md School data.sections), the rules in `lib/sis/sections.ts` with `__tests__/sections.test.ts`
 - [ ] T068 [US5] The Teachers card in `components/sis/courses/settings-tab.tsx` and `components/sis/user-picker.tsx` (D-44; CRS-44, CRS-45; data-model.md Course role): pick from every member by name, keep a failed removal's dialog open with its reason, and remove a teacher without an email by username
 - [ ] T069 [US5] The Grading Policy (D-45; CRS-46 to CRS-48; data-model.md Grading policy.assignment types, Grading policy.letter cutoffs): a Remove per cutoff and every input named by its row in `components/sis/courses/settings-tab.tsx`, and `gradingPolicyError` in `lib/sis/grades.ts` accepting weights that make 100 after rounding, with its cases in `__tests__/grades.test.ts`
@@ -251,11 +255,11 @@ add, toggle and delete a Student Field.
 
 - [ ] T073 [US6] Keep Setup's tab panels mounted and key each list on its own data, so unsaved changes survive a tab switch and a sibling list's save (D-38 (inferred), R13, SET-03), in `app/platform/[tenantKey]/setup/page.tsx` and `components/sis/setup/list-editor.tsx`
 - [ ] T074 [US6] Give School the lists' changed-only Save and stale-save refusal, and keep every change on screen after a refused stale save (D-63; SET-09, SET-25; data-model.md School data.school, written whole after a re-read), and describe School's fields without promising they are shown (D-70, SET-08), in `app/platform/[tenantKey]/setup/page.tsx`, `components/sis/setup/list-editor.tsx`, `hooks/use-sis-metadata.ts` and `lib/sis/metadata.ts`
-- [ ] T075 [US6] Name every problem, blank required cells included, in the SIS's own words instead of browser bubbles, and take "None" out of Terms' Year (D-66; SET-11, SET-15, SET-16, SET-24): the GPA-scale rules in `lib/sis/metadata.ts` return every problem, with `__tests__/metadata.test.ts` (data-model.md School data.gpaScale), and the row rules in `app/platform/[tenantKey]/setup/page.tsx` (`useEndsBeforeStart` and blank cells) are all shown by `components/sis/setup/list-editor.tsx` (data-model.md School data.years, School data.terms, School data.periods, School data.rooms)
+- [ ] T075 [US6] Name every problem, blank required cells included, in the SIS's own words instead of browser bubbles, and take "None" out of Terms' Year (D-66; SET-11, SET-15, SET-24): the GPA-scale rules in `lib/sis/metadata.ts` return every problem, with `__tests__/metadata.test.ts` (data-model.md School data.gpaScale), and the row rules in `app/platform/[tenantKey]/setup/page.tsx` (`useEndsBeforeStart` and blank cells) are all shown by `components/sis/setup/list-editor.tsx` (data-model.md School data.years, School data.terms, School data.periods, School data.rooms)
 - [ ] T076 [US6] Before a removal or a rename is saved, name the courses a removed term, period, room or subject places, and the students holding a removed or renamed level (D-64; SET-17, SET-20; data-model.md School data.sections, School data.gradeLevels), in `app/platform/[tenantKey]/setup/page.tsx` with the lookups in `lib/sis/metadata.ts`
 - [ ] T077 [US6] Grade levels in `app/platform/[tenantKey]/setup/page.tsx` (SET-18, SET-19; data-model.md School data.gradeLevels.groupId, Group.name): Create Cohort Group only with no other unsaved change, creating and linking "<level> cohort" in one step, saying so, and deleting the new group if the link fails (D-65); link each cohort group to `/groups/<id>` (D-69), and show a deleted one as gone instead of "Group #id" (D-19)
 - [ ] T078 [US6] Read school data in a newer format the same way on Setup and on home — "The school data on this platform is in a newer format than this app understands.", nothing written (D-68, SET-06; data-model.md School data.version) — and give a failed read Try Again and an offline save its changes kept (D-53; SET-06, SET-27), in `app/platform/[tenantKey]/setup/page.tsx`, `app/platform/[tenantKey]/page.tsx` and `lib/sis/metadata.ts`
-- [ ] T079 [US6] In `components/sis/setup/fields-tab.tsx`, ask for a Key when a Name yields none, show the platform's reason for a taken key, and let the same file be imported twice (D-67; SET-31, SET-32, SET-35; data-model.md Student field.key, Student field.type, Student field.required, Student field.active)
+- [ ] T079 [US6] In `components/sis/setup/fields-tab.tsx`, ask for a Key when a Name yields none, show the platform's reason for a taken key, and let the same file be imported twice (D-67; SET-32, SET-35; data-model.md Student field.key, Student field.type, Student field.required, Student field.active)
 
 **Checkpoint**: `pnpm test:e2e setup.journey` passes.
 
@@ -271,12 +275,12 @@ inbox, and try every admin address.
 
 ### Tests for User Story 7
 
-- [ ] T080 [P] [US7] Rewrite `e2e/journeys/member.journey.spec.ts` in place for MEM-01 to MEM-12 as the test student; MEM-06 opens a course the student isn't enrolled in; MEM-12 carries `@phone`
+- [ ] T080 [P] [US7] Rewrite `e2e/journeys/member.journey.spec.ts` in place for MEM-01 to MEM-12 as the test student; MEM-06 opens a course the student isn't enrolled in; MEM-12 carries `@phone`; MEM-01 and MEM-03 set the phone width inside the test for their phone clause, and MEM-02 takes T014's slow answer (D-81)
 
 ### Implementation for User Story 7
 
-- [ ] T081 [US7] Show a student only this platform's active courses (D-46 (inferred), MEM-01), and a row's placeholder or read error (D-22, MEM-02), in `components/sis/students/my-sections.tsx` and `hooks/use-sections.ts`; greet a student without "your school" in `app/platform/[tenantKey]/page.tsx` (D-12, MEM-01)
-- [ ] T082 [US7] Show Expired through T055's `credentialStatus` in `components/sis/students/my-credentials.tsx` (D-13, MEM-03), and tell a member on a course they aren't enrolled in that they aren't, in `app/platform/[tenantKey]/courses/[courseId]/page.tsx` (D-22, MEM-06)
+- [ ] T081 [US7] Show a student only this platform's active courses (D-46 (inferred), MEM-01), and a row's read error (D-22, MEM-02), in `components/sis/students/my-sections.tsx` and `hooks/use-sections.ts`, where `ProgressCells` drops its row `Skeleton`: the first view already waits for progress, and a later load shows the loading indicator in place of the list until every row has answered (D-81, MEM-02); greet a student without "your school" in `app/platform/[tenantKey]/page.tsx` (D-12, MEM-01)
+- [ ] T082 [US7] Show Expired through T055's `credentialStatus` in `components/sis/students/my-credentials.tsx` (D-13, MEM-03), and tell a member on a course they aren't enrolled in that they aren't, in `app/platform/[tenantKey]/courses/[courseId]/page.tsx` (D-22, MEM-06), and replace My Standing's `Skeleton` with the loading indicator (D-81)
 - [ ] T083 [US7] Show a student their own record with each field's name and stored value, enrollment status in words, or a message when nothing is stored (D-59, MEM-07), and leave Last Access and guardians out of their Overview, in `components/sis/students/record-form.tsx` and `components/sis/students/overview-tab.tsx`
 
 **Checkpoint**: `pnpm test:e2e member.journey` passes.
@@ -285,7 +289,7 @@ inbox, and try every admin address.
 
 ## Phase 10: User Story 8 - Use the SIS on a phone and with assistive technology (Priority: P2)
 
-**Goal**: Every page works at 412 px, with a keyboard alone and with a screen reader, and stays in
+**Goal**: Every page works at 320 and 412 px, with a keyboard alone and with a screen reader, and stays in
 English whatever language the browser or profile names.
 
 **Independent Test**: Open every page at phone width, with the browser and the test student's
@@ -293,11 +297,11 @@ profile set to another language; run the accessibility check on every page and d
 
 ### Tests for User Story 8
 
-- [ ] T084 [P] [US8] Write `e2e/journeys/devices.journey.spec.ts` for X-01, X-02, LANG-08 and A11Y-01 to A11Y-04 from the first SIS's `e2e/journeys/mobile.journey.spec.ts` and `e2e/journeys/a11y.journey.spec.ts`, then delete both: X-01 (`@phone`) opens every route of contracts/routes.md, each written out, and every dialog reachable without a write, at 412 px; X-02 carries `@phone`; LANG-08 sets the browser, the shared `openedx-language-preference` cookie and the student's profile to Spanish, expects English and no banned word on every route (SC-007), and restores the profile
+- [ ] T084 [P] [US8] Write `e2e/journeys/devices.journey.spec.ts` for X-01, X-02, LANG-08 and A11Y-01 to A11Y-04 from the first SIS's `e2e/journeys/mobile.journey.spec.ts` and `e2e/journeys/a11y.journey.spec.ts`, then delete both: X-01 (`@phone`) opens every route of contracts/routes.md, each written out, and every dialog reachable without a write, at 412 and 320 px; X-02 carries `@phone`; LANG-08 sets the browser and the shared `openedx-language-preference` cookie to Spanish, French and Chinese in turn and the student's profile to Spanish and French (its Language list has no Chinese), expects English, no banned word, Title Case labels and typographic apostrophes on every route (SC-007), and restores the profile
 
 ### Implementation for User Story 8
 
-- [ ] T085 [US8] Fix what T084's journeys find — sideways scrolling, an unnamed control, inputs in repeated rows named alike, a dialog that leaves the page reachable or drops focus on close, an action the keyboard can't reach (X-01, A11Y-02 to A11Y-04) — in the file under `app/` or `components/` that renders it; a fault inside an SDK component goes to the paired SDK checkout, never a fork (constitution I)
+- [ ] T085 [US8] Fix what T084's journeys find — sideways scrolling, an unnamed control, inputs in repeated rows named alike, a dialog that leaves the page reachable or drops focus on close, an action the keyboard can't reach (X-01, A11Y-02 to A11Y-04) — in the file under `app/` or `components/` that renders it; a fault inside an SDK component goes to the paired SDK checkout, never a fork (constitution I); a fix that changes what the first SIS did adds its row to the Deliberate Differences table in spec.md (SC-012)
 
 **Checkpoint**: `pnpm test:e2e devices.journey` passes on both projects.
 
@@ -318,7 +322,7 @@ demote it again, and check the courses a teacher holds.
 ### Implementation for User Story 9
 
 - [ ] T087 [US9] Offer Invite Staff and `?invite=1` only in Admin mode (D-14, STF-05) in `app/platform/[tenantKey]/staff/page.tsx`
-- [ ] T088 [US9] In `app/platform/[tenantKey]/staff/[username]/page.tsx`, say the teacher role can't be changed here (D-61, STF-08), and give Courses Taught a loading state, "Teaches no course" and an error, across current courses and those placed in past terms (D-61, D-36, STF-11; data-model.md Course role)
+- [ ] T088 [US9] In `app/platform/[tenantKey]/staff/[username]/page.tsx`, say the teacher role can't be changed here (D-61, STF-08), and give Courses Taught the loading indicator in place of its `Skeleton`, "Teaches no course" and an error, across current courses and those placed in past terms (D-61, D-36, D-81, STF-11; data-model.md Course role)
 
 **Checkpoint**: `pnpm test:e2e staff.journey` passes.
 
@@ -333,11 +337,11 @@ for a grade level.
 
 ### Tests for User Story 10
 
-- [ ] T089 [P] [US10] Rewrite `e2e/journeys/grades.journey.spec.ts` in place for GRD-01 to GRD-13, with T014's current and past terms for GRD-02 and GRD-05 and an empty, deleted or unreadable cohort group simulated for GRD-10; GRD-13 carries `@phone`
+- [ ] T089 [P] [US10] Rewrite `e2e/journeys/grades.journey.spec.ts` in place for GRD-01 to GRD-13, with T014's current and past terms for GRD-02 and GRD-05 and an empty, deleted or unreadable cohort group simulated for GRD-10; GRD-04 takes T014's slow answer after a term change (D-81); GRD-13 carries `@phone`
 
 ### Implementation for User Story 10
 
-- [ ] T090 [US10] In `app/platform/[tenantKey]/grades/page.tsx`: students' names in the term report, a heading on the refresh column, "No courses." under All Terms, a link to Reports after "Course Grade Report", and a hint naming a level without a cohort group (D-47; GRD-03, GRD-05 to GRD-07, GRD-09); past terms keep their placed courses (D-36, GRD-05); an empty, deleted or unreadable cohort group says which (D-19, GRD-10); the GPA stays `lib/sis/grades.ts`'s (data-model.md Term GPA)
+- [ ] T090 [US10] In `app/platform/[tenantKey]/grades/page.tsx`: students' names in the term report, a heading on the refresh column, "No courses." under All Terms, a link to Reports after "Course Grade Report", and a hint naming a level without a cohort group (D-47; GRD-03, GRD-05 to GRD-07, GRD-09); past terms keep their placed courses (D-36, GRD-05); an empty, deleted or unreadable cohort group says which (D-19, GRD-10); the GPA stays `lib/sis/grades.ts`'s (data-model.md Term GPA); after a term change, hold the loading indicator until every average has answered and drop the row `Skeleton` (D-81, GRD-04), and show the term report behind the loading indicator alone until its group and every cell have answered, dropping their `Skeleton`s (D-81, GRD-07)
 
 **Checkpoint**: `pnpm test:e2e grades.journey` passes.
 
@@ -352,7 +356,7 @@ for a grade level.
 ### Tests for User Story 11
 
 - [ ] T091 [P] [US11] Rewrite `e2e/journeys/groups.journey.spec.ts` in place for GRP-01 to GRP-12 (the list and New Group); each group a test creates is deleted in an `afterEach`
-- [ ] T092 [US11] Add GRP-13 to GRP-25 (a group's page, members, Add Many, Edit, Announce, Delete) to `e2e/journeys/groups.journey.spec.ts`, with unreadable members simulated for GRP-17; GRP-25 carries `@phone`
+- [ ] T092 [US11] Add GRP-13 to GRP-25 (a group's page, members, Add Many, Edit, Announce, Delete) to `e2e/journeys/groups.journey.spec.ts`, with unreadable members simulated for GRP-17; GRP-25 carries `@phone`, and GRP-13 sets the phone width inside the test for its phone clause
 
 ### Implementation for User Story 11
 
@@ -381,7 +385,7 @@ the test student; as the test student, read it in the inbox.
 ### Implementation for User Story 12
 
 - [ ] T099 [US12] Course Email in `app/platform/[tenantKey]/messages/page.tsx` and `components/sis/section-picker.tsx`: T018's courses, a course from the address arriving picked (an unknown one showing its id), and an unreadable list saying so (D-22, D-36, MSG-03); a hint while no audience is ticked (D-28, MSG-04; data-model.md Course email.audience, Course email.subject); "course email isn't enabled" instead of a permission error (D-24, MSG-09)
-- [ ] T100 [US12] Read scheduled emails in the Open edX shape — `course_email.subject` and `task_due` — for the picked course only, clearing the rows on a course change (D-23 (inferred), R11, MSG-08; data-model.md Scheduled email), in `lib/sis/lms-api.ts`, `lib/sis/types.ts` and `app/platform/[tenantKey]/messages/page.tsx`, and let `lib/sis/sample/respond.ts` answer in that shape, with `__tests__/sample.test.ts`
+- [ ] T100 [US12] Read scheduled emails in the Open edX shape — `course_email.subject` and `task_due` — for the picked course only, clearing the rows on a course change (D-23 (inferred), R11, MSG-08; data-model.md Scheduled email), in `lib/sis/lms-api.ts`, `lib/sis/types.ts` and `app/platform/[tenantKey]/messages/page.tsx`, and let `lib/sis/sample/respond.ts` answer in that shape, with `__tests__/sample.test.ts`; while a newly picked course's list loads, show the loading indicator instead of its `Skeleton` (D-81, MSG-08)
 - [ ] T101 [US12] Announcement in `app/platform/[tenantKey]/messages/page.tsx`: every group of the platform, read to the last page (D-25, MSG-13); only the channels the platform offers (D-26, MSG-15; data-model.md Announcement.channels); no Send for a preview that reaches nobody (D-27, MSG-18; data-model.md Announcement.preview); custom text the platform doesn't allow named as such (D-24, MSG-16)
 
 **Checkpoint**: `pnpm test:e2e messages.journey` passes.
@@ -423,7 +427,7 @@ request the seeded course's roster.
 ### Implementation for User Story 14
 
 - [ ] T105 [US14] Follow a running report by its own status until it ends, driving its pill and Run from that status and stopping when the page closes (D-31 (inferred), R12, RPT-03; data-model.md Report.state), in `app/platform/[tenantKey]/reports/page.tsx`
-- [ ] T106 [US14] In `app/platform/[tenantKey]/reports/page.tsx`: say why a download failed and offer none for an expired report (D-32, RPT-04; data-model.md Report.download); label From and To visibly and refuse From after To (D-33; RPT-01, RPT-03); name course tasks in words, and bring in new downloads and task states on Refresh (D-34; RPT-07, RPT-08; data-model.md Course report)
+- [ ] T106 [US14] In `app/platform/[tenantKey]/reports/page.tsx`: say why a download failed and offer none for an expired report (D-32, RPT-04; data-model.md Report.download); label From and To visibly and refuse From after To (D-33; RPT-01, RPT-03); name course tasks in words, and bring in new downloads and task states on Refresh (D-34; RPT-07, RPT-08; data-model.md Course report); show the loading indicator in place of the downloads' and tasks' `Skeleton`s while a picked course loads (D-81, RPT-07)
 
 **Checkpoint**: `pnpm test:e2e reports.journey` passes.
 
@@ -440,12 +444,12 @@ platform neither test account holds.
 
 ### Tests for User Story 15
 
-- [ ] T107 [P] [US15] Rewrite `e2e/journeys/house.journey.spec.ts` in place for HOUSE-01 to HOUSE-12 as the community-only account on `/platform/main` (R5), writing nothing there; HOUSE-09 simulates the return from the $0 checkout instead of completing one, so no platform is made per run; HOUSE-10 and HOUSE-11 use the preview membership; HOUSE-12 carries `@phone`
+- [ ] T107 [P] [US15] Rewrite `e2e/journeys/house.journey.spec.ts` in place for HOUSE-01 to HOUSE-12 as the community-only account on `/platform/main` (R5), writing nothing there; HOUSE-03 tries an invitation (Invite Student and `?invite=1`) and expects the upgrade dialog, nothing sent; HOUSE-09 simulates the return from the $0 checkout instead of completing one, so no platform is made per run; HOUSE-10 and HOUSE-11 use the preview membership; HOUSE-12 carries `@phone`
 - [ ] T108 [US15] Add ONB-01 to ONB-10 to `e2e/journeys/house.journey.spec.ts`, with the admin onboarding record, the member form and agent-only onboarding simulated; ONB-10 checks the link T038 copies
 
 ### Implementation for User Story 15
 
-- [ ] T109 [US15] On the community platform (D-21; HOUSE-03 to HOUSE-05; data-model.md Sample school): a write opens only the upgrade dialog — no "Something went wrong", nothing sent, changes kept on screen; a sample record that doesn't exist shows its not-found state; footer Notifications opens the visitor's inbox — in `lib/sis/sample/respond.ts` with `__tests__/sample.test.ts`, `lib/sis/base-query.ts` and `components/sis/app-sidebar.tsx`
+- [ ] T109 [US15] On the community platform (D-21; HOUSE-03 to HOUSE-05; data-model.md Sample school): a write opens only the upgrade dialog — no "Something went wrong", nothing sent, changes kept on screen; a sample record that doesn't exist shows its not-found state; footer Notifications opens the visitor's inbox — in `lib/sis/sample/respond.ts` with `__tests__/sample.test.ts`, `lib/sis/base-query.ts` and `components/sis/app-sidebar.tsx`; and `?invite=1` on Students and Staff, where Invite, Invite Staff and the palette's Invite Student and Invite Staff lead, opens the upgrade dialog instead of the SDK's `InviteUserDialog`, on the trial flag `onFooterAction` uses, in `app/platform/[tenantKey]/students/page.tsx` and `app/platform/[tenantKey]/staff/page.tsx`
 - [ ] T110 [US15] Open one plan choice from every entry — the notice, the footer, a write, the credit badge — through `components/house/upgrade-modal.tsx` (D-21, HOUSE-06); until T114 lands, the credit badge's Upgrade keeps the SDK's plan list (R10)
 - [ ] T111 [P] [US15] Name a previewed platform by its public name (D-51, HOUSE-10): `components/house/organization-preview.tsx` reads `useGetTenantMetadataQuery([{ org: key }])`, shows the key until the name arrives, and never holds the preview back for it (R10)
 - [ ] T112 [P] [US15] Never send a member back after agent-only onboarding (D-71 (inferred), ONB-07; data-model.md Member onboarding form, Admin onboarding record.completed): `onboardingFlow` and `firstRunTarget` in `lib/iblai/house-journeys.ts` with `__tests__/house-journeys.test.ts`, and `components/house/first-run-gate.tsx`
@@ -490,7 +494,8 @@ port.
 - [ ] T124 [P] Update `README.md`, `docs/development.md` and `CONTRIBUTING.md`: gaps live under Waiting on the Platform in `specs/001-port-existing-sis/spec.md` (no `TODOS.md`), agent guidance in the constitution (no `AGENTS.md`), the journey gate and `pnpm e2e:gate` instead of the coverage ledger, English only, the accounts (the second admin; the community-only account made once through sign-up), `e2e/hand-checks.md`, and journeys run on a developer's machine, never in CI
 - [ ] T125 Check SC-011 against Waiting on the Platform in `specs/001-port-existing-sis/spec.md`: nothing it lists as removed, off or never built appears in the app, and each workaround it keeps has a passing journey
 - [ ] T126 Run the full suite against the build that would ship on the throwaway platform (quickstart §4–§5: `pnpm e2e:accounts`, the seed project of `e2e/playwright.config.ts`, `pnpm build && pnpm start`, `pnpm test:e2e`) and name the run — build, browser, passed, skipped with reasons, failed, the page-load summary — in the hand-over, with AUTH-22 and AUTH-23's hand checks from `e2e/hand-checks.md` before a release (FR-057, R6)
-- [ ] T127 Walk the journeys without a `D-nn` tag side by side on the first SIS's build of `42a9317` plus the snapshot and on this build, against the same throwaway platform (`specs/001-port-existing-sis/quickstart.md` §7; SC-004, SC-012); any difference the Deliberate Differences table doesn't hold is a defect, fixed in the story it belongs to
+- [ ] T127 Run the journeys without a `D-nn` tag against the first SIS's build of `42a9317` plus the snapshot and against this build, on the same throwaway platform, with T013's accessibility and alignment checks off for the first SIS's build, and compare the results (`specs/001-port-existing-sis/quickstart.md` §7; SC-004, SC-012); any difference the Deliberate Differences table doesn't hold is a defect, fixed in the story it belongs to
+- [ ] T128 Delete `components/ui/skeleton.tsx` once nothing imports it (D-81, constitution I), so `pnpm typecheck` fails on any new skeleton
 
 ---
 
@@ -503,7 +508,7 @@ port.
   T013 → T014 (one file); T013, T015 and T016 → T017; T005, T006, T007, T008 and T018 stand alone.
 - **User stories (Phases 3–18)**: after Phase 2, in priority order or in parallel. Each story writes
   its journey file before its implementation tasks.
-- **Polish (Phase 19)**: after every story; T123 needs every journey's test.
+- **Polish (Phase 19)**: after every story; T123 needs every journey's test, and T128 every D-81 task (T054, T065, T081, T082, T088, T090, T100, T106).
 
 ### User Story Dependencies
 
@@ -522,8 +527,8 @@ port.
 - **US12 (P3)**: none beyond T018.
 - **US13 (P3)**: CRD-03 relies on T047 (US4).
 - **US14 (P3)**: none beyond T018.
-- **US15 (P3)**: T109 edits `components/sis/app-sidebar.tsx` after US2's T034 and T035; T114 waits on
-  an SDK release carrying T113.
+- **US15 (P3)**: T109 edits `components/sis/app-sidebar.tsx` after US2's T034 and T035, and the Students and
+  Staff pages after T046 and T087; T114 waits on an SDK release carrying T113.
 - **US16 (P4)**: T118 edits files T110 and T111 touch (US15); T121 edits US8's journey file.
 - **Inferred rows**: every task carrying `(inferred)` waits on T005.
 
@@ -623,9 +628,9 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [P] tasks touch different files, `messages/en.json` counted, and depend on no unfinished task.
 - The [Story] label maps each task to its user story; every `D-nn` row and every journey ID appears
   in at least one task.
-- `/speckit-implement` checks the feature's checklists first: 57 items are open in
+- `/speckit-implement` checks the feature's checklists first: 53 items are open in
   `checklists/consistency-and-tests.md`, `failure-and-privacy.md` and `ux-and-clarity.md`. These
-  tasks take a position on the ones that shape them: CHK007 (T005), CHK011 (T005), CHK013
+  tasks take a position on the ones that shape them: CHK011 (T005), CHK013
   (HOUSE-09 simulated, T107), CHK015 (restores in `afterEach`), CHK017 (terms simulated, T014),
   CHK019 (one home per NAT ID, T120 and T121), CHK006 (D-21's badge step waits on T114).
 - Leave each task with the tree green; the maintainer commits.

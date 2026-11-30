@@ -1,6 +1,6 @@
 # Feature Specification: Port the First SIS
 
-**Feature Branch**: `001-port-existing-sis` (this repository has no git history yet)
+**Feature Branch**: `001-port-existing-sis`
 
 **Created**: 2026-12-01
 
@@ -28,6 +28,8 @@ its test suite, which skips behaviour and leaves gaps it names itself.
 - Q: Should the course list (Courses, Grades and every course picker) show the catalog's current courses plus every course the school has placed in a term, so that past terms stay reachable? → A: Yes — the catalog's current courses plus every course the school placed in a term (D-36).
 - Q: How should the journeys that run through an email, such as an invited person signing up and a password reset, be tested? → A: Add both journeys and automate them up to the email; check the steps in the email and the sign-in app by hand, from written steps, before each release; automate them fully once the DM's AgentMail API is available.
 - Q: Can the few native-app steps that need a person at the device be checked by hand before each native release, instead of by an automated test? → A: Yes — the shell scripts automate what they can and print those steps (NAT-01, NAT-02, NAT-04, NAT-08) as a checklist tagged with each journey ID, whose result is recorded in each native release's hand-over.
+- Q: Should anything that loads after the first view — a row's progress, a class average, a list, a card — show the first SIS's skeleton? → A: No — the loading indicator alone, as constitution I asks (D-81).
+- Q: At which phone widths must every page work? → A: 320 and 412 px; WCAG 2.1 AA measures reflow at 320 (FR-023, X-01).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -219,9 +221,9 @@ change and restore a field, add and remove a guardian, and deactivate and reacti
 43. **STU-43** — Given no enrollments, then "No courses yet." shows; a part that can't be read says so. _[D-22]_
 44. **STU-44** — Given Grades, then a hint and where-tip, a Term select (with terms in Setup; it starts on the current term) with All Terms, and a "Term GPA" card (two decimals or "—", "{credits} credits counted, {excluded} courses left out", and how it is computed) show above one row per enrollment in the term: Course, Credits, Grade %, Letter, Passing or Not Passing, and Details, which lists each graded assignment with its score. _[was ST9]_
 45. **STU-45** — Given courses the school placed in a past term, then they keep that term and their credits here, for the admin and the student alike; courses placed in no term show under All Terms; with no Setup there is no Term select and the GPA reads "—". _[D-36]_
-46. **STU-46** — Given a row, then it shows a placeholder while loading and "Not Available" when the learning platform refuses its progress; a reload or tab switch returns to the current term.
+46. **STU-46** — Given the rows, then the loading indicator holds until every row's progress has answered, after a term change too, and no row shows a placeholder; a row whose progress the learning platform refuses reads "Not Available"; a reload or tab switch returns to the current term. _[D-81]_
 47. **STU-47** — Given Credentials, then a hint, a where-tip, Issue Credential and every credential the student holds show — name and id, course, issued, expires, and Valid, Revoked or Expired — with Revoke on valid ones; "No credentials issued yet." when none. _[was CR3; D-13, D-25]_
-48. **STU-48** — Given Issue Credential, then "Issue a Credential" opens clean with every credential of the platform (none defined says so), a course and a note; Issue shows "Credential issued" and the list refreshes; a credential the student already holds is reported as already issued. _[was ST11; D-30]_
+48. **STU-48** — Given Issue Credential, then "Issue a Credential" opens clean with every credential of the platform (none defined says so), a course and a note; Issue shows "Credential issued" and the list refreshes; a credential the student already holds is reported as already issued. _[was ST11; D-25, D-30]_
 49. **STU-49** — Given Revoke, then "Revoke “<name>”?" says the credential stays on record as revoked with the reason, offers Reason (blank sends "Revoked by the school"), and on confirming shows "Credential Revoked" and marks the row Revoked; a failure keeps the dialog open; a cancelled reason doesn't return next time. _[was CR3; D-30]_
 50. **STU-50** — Given Guardians (admin in Admin mode only), then the hint "A guardian is a platform user who receives copies of the student’s notifications. Invite them to the platform first.", "Pick the guardian’s account" (any member but the student), Add Guardian, and each guardian's avatar, name, email and what they receive, in words, show; Add Guardian shows "Guardian added". _[was ST10; D-60]_
 51. **STU-51** — Given a guardian, when the admin chooses Remove Guardian, then the SIS asks first, then shows "Guardian removed". _[was ST10; D-60]_
@@ -254,7 +256,7 @@ Settings, undoing every change.
 9. **CRS-09** — Given a search or filters, when the admin reloads, then they reset.
 10. **CRS-10** — Given a phone, then the list shows Course and Term only, the filters sit two to a row, and nothing scrolls sideways. _[was S6]_
 11. **CRS-11** — Given an admin, when they open a course (from the list, the palette, home, a staff member's Courses Taught, or a student's Enrollment or Grades tab), then the header shows its name, "NUMBER · run · Term" and a where-tip; an ended course no longer in the list still opens with its name from the learning platform. _[was C4]_
-12. **CRS-12** — Given any course page, when anyone chooses "Open in the Learning Platform", then the course opens in a new tab, signed in, on this platform. _[was CO3, M5]_
+12. **CRS-12** — Given any course page, when anyone chooses "Open in the Learning Platform", then the course opens in a new tab, signed in, on this platform. _[was CO3, M5; D-02]_
 13. **CRS-13** — Given an admin in Admin mode, then "Instructor Dashboard" opens the learning platform's instructor dashboard for the course in a new tab; nobody else sees it. _[was CO3, M5]_
 14. **CRS-14** — Given an admin in Admin mode, then the course shows the tabs Roster, Gradebook and Settings; choosing one updates the address without a reload, a reload keeps it, an unknown tab shows Roster, and unsaved Settings changes survive a tab switch. _[was C4; D-38]_
 15. **CRS-15** — Given a course the learning platform doesn't know, when every source has answered, then "Course Not Found" shows with "Nothing on this platform matches this link. It may have been removed." and "Back to Courses", and no tools. _[was E4; D-39]_
@@ -263,7 +265,7 @@ Settings, undoing every change.
 18. **CRS-18** — Given the Roster tab, then each learner shows avatar and name (linking to their record), email, enrollment mode and last login ("—" when none), under "{n} learners enrolled". _[was CO4, C4]_
 19. **CRS-19** — Given the roster, when the admin types in "Search the roster…", then it narrows by username, name or email ("No learner matches"); an empty roster reads "No learners enrolled yet." _[was CO4]_
 20. **CRS-20** — Given a roster with learners, when the admin chooses Export CSV, then the whole roster downloads with username, name, email, mode and last login, whatever the search. _[was CO4]_
-21. **CRS-21** — Given the roster, when the admin chooses "Email the Roster", then Messages opens with this course picked. _[was CO4]_
+21. **CRS-21** — Given the roster, when the admin chooses "Email the Roster", then Messages opens with this course picked. _[was CO4; D-02]_
 22. **CRS-22** — Given the roster, when the admin picks a member in "Pick a member to enroll" and chooses Enroll, then "{username} enrolled" shows, the picker clears and the learner appears in the roster without a reload; a refusal says why. _[D-37]_
 23. **CRS-23** — Given the roster can't be read, then "Couldn’t load this" shows.
 24. **CRS-24** — Given the roster, when the admin chooses Import CSV, then "Import Students" opens for this course, says everyone needs an account already, and turns pasted or chosen CSV lines (email, username, name, country; header optional) into "{n} rows ready, {e} with errors" with up to five bad lines shown.
@@ -277,7 +279,7 @@ Settings, undoing every change.
 32. **CRS-32** — Given the editor, when Earned or Possible is empty, Possible is not above 0, or Earned falls outside 0 to Possible, then "Earned runs from 0 to Possible, and Possible is above 0." shows and Save stays unavailable; nothing is sent. _[was CO14]_
 33. **CRS-33** — Given valid values, when the admin saves, then the override goes to the learning platform with the reason (or "Changed in ibl.ai/sis"), a message says it was sent and shows once the learning platform applies it, the editor closes, and the grid and History reload. _[was C5; D-41]_
 34. **CRS-34** — Given the learning platform refuses the override, then its reason (or "The learning platform refused this grade.") shows, no success shows, and the editor stays open; any other failure names its reason. _[was CO15]_
-35. **CRS-35** — Given the editor, when the admin opens History, then each override shows "earned/possible", its own date and time, who made it and its reason; "No overrides yet." when there are none. _[was C5, CO16]_
+35. **CRS-35** — Given the editor, when the admin opens History, then each override shows "earned/possible", its own date and time, who made it and its reason; "No overrides yet." when there are none; while it loads, the loading indicator shows alone. _[was C5, CO16; D-81]_
 36. **CRS-36** — Given the editor, when the admin cancels or clicks outside, then it closes and drops what was typed.
 37. **CRS-37** — Given the Settings tab, then four cards show — Term and Dates, Course, Teachers, Grading Policy — over "Dates and the grading policy live on the course run in Studio; teachers are course roles on the learning platform; the rest is the school’s own data." _[was C4]_
 38. **CRS-38** — Given Term and Dates, then Start, End, Enrollment Start and Enrollment End show the stored days, with Self-Paced and Save; "Use a term’s dates…" fills Start and End from a term without saving, and a reload discards it. _[was CO6]_
@@ -290,7 +292,7 @@ Settings, undoing every change.
 45. **CRS-45** — Given a teacher, when the admin chooses Remove Teacher, then "Remove {name} from this course?" asks, with "They lose their course role here; their account and their other courses stay."; confirming shows "Teacher removed"; Cancel sends nothing; a failure keeps the dialog open with its reason; a teacher without an email can be removed too. _[was CO8, CO13; D-44]_
 46. **CRS-46** — Given the Grading Policy card, then each assignment type shows its name, Count, Drop, Weight % and Remove; "Weights total {n}%" (quiet at 100, red otherwise); Add Type; Letter Cutoffs with Add Letter and a Remove per cutoff; and Save; every input is named for assistive technology. _[was CO9, AX11; D-45]_
 47. **CRS-47** — Given the policy breaks a rule, then Save stays unavailable and the first broken rule shows: "Every assignment type needs a name.", "Count is a whole number of at least 1.", "Drop is a whole number below Count.", "Each weight runs from 0 to 100.", "Each letter appears once among the cutoffs.", "Each cutoff runs from 0 to 100.", "Each cutoff is lower than the one before it.", or the red total when the weights don't make 100 (a total that makes 100 after rounding passes). _[was CO18; D-45]_
-48. **CRS-48** — Given the policy, when the admin adds or removes a type or a cutoff and reloads without saving, then nothing changed; Save stores it with "Saved". _[was CO9]_
+48. **CRS-48** — Given the policy, when the admin adds or removes a type or a cutoff and reloads without saving, then nothing changed; Save stores it with "Saved". _[was CO9; D-45]_
 49. **CRS-49** — Given a phone, then the tabs wrap, the roster hides emails, the gradebook scrolls sideways inside its card with the learner fixed, and the Settings cards stack. _[was S26]_
 50. **CRS-50** — Given a course neither the catalog lists nor the school has placed (one just made in Studio, say), when the admin opens it from a link, then its name comes from the learning platform and its Course card opens empty, ready to place it in a term; once placed it joins the list. _[D-36, D-43]_
 
@@ -362,7 +364,7 @@ inbox, and try every admin address.
 **Acceptance Scenarios**:
 
 1. **MEM-01** — Given a student, when home opens, then the loading indicator holds until their courses, progress and credentials have answered; then a welcome fitting a student, "My Courses" — this platform's active courses only, each with Course (linking to it), Term (hidden on phones), Grade (letter, percent, Passing) and Progress — and "My Credentials" show. _[was M1, M4; D-12, D-46]_
-2. **MEM-02** — Given a course's progress loading or failing, then its row shows a placeholder or says it couldn't be read; enrollments that can't be read show "Couldn’t load this"; no enrollments read "No courses yet." _[D-22]_
+2. **MEM-02** — Given a course's progress failing, then its row says it couldn't be read, and no row shows a placeholder while progress loads; enrollments that can't be read show "Couldn’t load this"; no enrollments read "No courses yet." _[D-22, D-81]_
 3. **MEM-03** — Given My Credentials, then five a page show Credential, Course (hidden on phones), Issued and Valid, Revoked or Expired, with "1–5 of N credentials", Previous and Next, and "Open My Credentials" to their record's Credentials tab; "No credentials issued yet." when none. _[was M1, M2; D-13]_
 4. **MEM-04** — Given Courses, then "The courses you are enrolled in" shows the same table, with no search, filters or count. _[was M4]_
 5. **MEM-05** — Given one of their courses, when they open it, then "My Standing" shows Grade, Letter, Status (Passing or Not Passing), Completion, Certificate (linking to it when one exists) and Ends, over "Graded Work" with each assignment's score ("No graded work yet." when none), and "Open in the Learning Platform"; there are no tabs. _[was M5]_
@@ -388,7 +390,7 @@ profile set to another language; run the accessibility check on every page and d
 
 **Acceptance Scenarios**:
 
-1. **X-01** — Given a phone 412 px wide, when any page opens, then nothing scrolls sideways; wide tables scroll inside their own frame. _[was S6, S28]_
+1. **X-01** — Given a phone 320 or 412 px wide, when any page opens, then nothing scrolls sideways; wide tables scroll inside their own frame. _[was S6, S28]_
 2. **X-02** — Given a phone, then the sidebar is a sheet, the User/Admin switch lives in it, and no language select shows anywhere. _[was S25]_
 3. **LANG-08** — Given any language in the person's browser or profile, then every page is in English; no page says "tenant", "pupil", "section" or "class period"; labels use Title Case and every apostrophe is typographic. _[D-80]_
 4. **A11Y-01** — Given every page, dialog and the palette, then an automated check finds no WCAG 2.1 AA violation, muted text included. _[was AX1–AX11; D-73]_
@@ -420,7 +422,7 @@ demote it again, and check the courses a teacher holds.
 8. **STF-08** — Given a staff member, when the admin opens them, then their name, email, a where-tip saying the teacher role can't be changed here, breadcrumbs "<platform> › Staff › <name>" and Make Admin or Remove Admin (not on their own page) show above "Roles" — Platform Admin, Teacher, Active and Joined — with "In this version teachers are platform admins; the Teacher role prepares the next one." and "The teacher role can’t be changed here yet." _[was SF3, SF4; D-61]_
 9. **STF-09** — Given another member's staff page, when the admin chooses Make Admin, then "Make <name> a platform admin?" asks ("Admins manage the whole school and teach every course"); confirming shows "Made a platform admin"; Cancel sends nothing; a refusal says why. _[was SF4]_
 10. **STF-10** — Given an admin, when the admin chooses Remove Admin, then "Remove <name> as a platform admin?" asks ("They keep their account; only the role goes."); confirming shows "No longer a platform admin", and someone without the teacher role then lists under Students. _[was SF4]_
-11. **STF-11** — Given "Courses Taught", when the admin chooses Check Courses, then the loading state shows, then each course where the person holds a course role, linking to it and marked Instructor or Staff, across current courses and those placed in past terms; "Teaches no course" when none; a failure says so. _[was SF3; D-36, D-61]_
+11. **STF-11** — Given "Courses Taught", when the admin chooses Check Courses, then the loading indicator shows alone, then each course where the person holds a course role, linking to it and marked Instructor or Staff, across current courses and those placed in past terms; "Teaches no course" when none; a failure says so. _[was SF3; D-36, D-61, D-81]_
 12. **STF-12** — Given the address of a student's staff page, then their roles show (Admin No, Teacher No) with Make Admin.
 13. **STF-13** — Given an unknown username, then "Staff Member Not Found" shows with "Back to Staff". _[was E4]_
 14. **STF-14** — Given an admin in User mode, then there are no role buttons or teacher notes; Check Courses works.
@@ -443,10 +445,10 @@ every student of a grade level.
 1. **GRD-01** — Given an admin, when they open Grades (sidebar or palette in Admin mode; the address in User mode), then the loading indicator shows until the courses, the school data and every course average have answered; then "Grades", "Class averages per course, and a term report per grade level" and a where-tip show. _[was S1, S31, GR4]_
 2. **GRD-02** — Given terms in Setup, then the Term select starts on the term containing today, else the latest that has started, else All Terms; picking a term keeps the courses placed in it. _[was GR1]_
 3. **GRD-03** — Given the Courses table, then each course links to its Gradebook and shows its term (hidden on phones) and its average grade, under a column headed for when averages refresh ("refreshes within an hour"). _[was GR1; D-47]_
-4. **GRD-04** — Given each average, then it loads on its own and reads as a percent, "—" when there is none, or "Couldn’t load this" in red. _[was GR5]_
+4. **GRD-04** — Given each average, then it reads as a percent, "—" when there is none, or "Couldn’t load this" in red; after a term change the loading indicator holds until every average has answered, with no placeholder in a row. _[was GR5; D-81]_
 5. **GRD-05** — Given a past term, then the courses the school placed in it show with their averages and in its term report; given no courses, the table reads "No courses in this term." for a term and "No courses." for All Terms; a failed read reads "Couldn’t load this". _[D-36, D-47]_
 6. **GRD-06** — Given an admin in Admin mode, when they choose "Course Grade Report", then "The course grade report is running — find it under Reports" shows with a link to Reports; a refusal says why; in User mode there is no button and no where-tip. _[was GR3; D-47]_
-7. **GRD-07** — Given a term and a grade level with a cohort group in "Term report for…", then "Term Report · <group> (<n> Students)" shows each student's name (linking to their record's Grades tab), one column per course in the term (number, with the name on hover) and a GPA. _[was GR2; D-47]_
+7. **GRD-07** — Given a term and a grade level with a cohort group in "Term report for…", then "Term Report · <group> (<n> Students)" shows each student's name (linking to their record's Grades tab), one column per course in the term (number, with the name on hover) and a GPA; until the group and every cell have answered, the loading indicator shows alone. _[was GR2; D-47, D-81]_
 8. **GRD-08** — Given the term report, then each cell shows the letter and percent ("A 92%"), or "—" when the student doesn't take the course or it can't be read; the GPA is the credit-weighted average on the school's GPA scale over courses with a letter and credits, to two decimals, or "—". _[was GR2]_
 9. **GRD-09** — Given no grade level, All Terms, or a level without a cohort group, then a hint names what is missing: "Pick a term and a grade level with a cohort group to see every student’s letters and GPA.", or, for a level without one, to create it under Setup › Grade Levels. _[D-47]_
 10. **GRD-10** — Given the cohort group is empty, deleted or unreadable, then "The cohort group has no members.", a line saying the group no longer exists, or "Couldn’t load this" shows. _[D-19]_
@@ -514,7 +516,7 @@ test student; as the test student, read it in the inbox.
 5. **MSG-05** — Given Course Email, then Subject stops at 128 characters, Message has no limit, and both must hold text for Send. _[was MS8]_
 6. **MSG-06** — Given a complete email, when the admin chooses Send, then "Email sent" shows and Subject, Message and Schedule clear while the course and audience stay. _[was C8]_
 7. **MSG-07** — Given Schedule For (a local date and time), then the button reads "Schedule"; choosing it shows "Email scheduled" and the Scheduled list gains it; a time the learning platform refuses shows its reason. _[was MS2]_
-8. **MSG-08** — Given a picked course, then its Scheduled list shows each email's subject and send time ("—" when none, "Couldn’t load this" on failure), only for that course, with no edit or cancel. _[was MS2; D-23]_
+8. **MSG-08** — Given a picked course, then its Scheduled list shows each email's subject and send time ("—" when none, "Couldn’t load this" on failure), only for that course, with no edit or cancel; while a newly picked course's list loads, the loading indicator shows in its place. _[was MS2; D-23, D-81]_
 9. **MSG-09** — Given the learning platform refuses an email, then its reason shows; when course email isn't enabled for the course, the message says so, instead of a permission error. _[was C8; D-24]_
 10. **MSG-10** — Given an email sent, then each chosen recipient receives it from the learning platform, as typed, line breaks included.
 11. **MSG-11** — Given Announcement, when its channels can't be read, then "Couldn’t load this" shows atop the card, the form stays editable, and Preview stays unavailable. _[was MS7]_
@@ -578,7 +580,7 @@ request the seeded course's roster.
 4. **RPT-04** — Given a completed report, when the admin (in either mode) chooses Download CSV, then "<report>.csv" downloads; a failed download says why; an expired report offers no download. _[was C7; D-32]_
 5. **RPT-05** — Given a failed run, then the card shows Failed and Run is available again.
 6. **RPT-06** — Given no reports, then "No reports available." shows; reports that can't be read show "Couldn’t load this"; Course Reports shows either way. _[was R1]_
-7. **RPT-07** — Given Course Reports, then a where-tip, "Pick a course" (the platform's courses), "Request Roster CSV" (available once a course is picked), Downloads (links opening in a new tab; "—" when none) and up to 8 Recent Tasks show, each task named and its state given in words. _[was R3; D-34]_
+7. **RPT-07** — Given Course Reports, then a where-tip, "Pick a course" (the platform's courses), "Request Roster CSV" (available once a course is picked), Downloads (links opening in a new tab; "—" when none) and up to 8 Recent Tasks show, each task named and its state given in words; while a picked course's downloads and tasks load, the loading indicator shows in their place. _[was R3; D-34, D-81]_
 8. **RPT-08** — Given a course picked, when the admin chooses Request Roster CSV, then "The roster CSV is being generated" shows, and Refresh brings in new downloads and task states without leaving the page. _[was R3; D-34]_
 9. **RPT-09** — Given an admin in User mode, then pills and Download CSV show without dates, Run, requests or where-tips; a member lands on home. _[was M8]_
 10. **RPT-10** — Given a phone, then cards take one column, fields and buttons wrap, and the course picker spans the width. _[was S6]_
@@ -601,7 +603,7 @@ neither test account holds.
 
 1. **HOUSE-01** — Given a person whose only platform is the community one, when they open the SIS, then `/platform/main` opens in the full shell as the sample school's admin (admin rows, Setup, the switch on Admin) under "You’re looking at Northbridge Academy, a sample school. Your own platform starts empty and is yours to run." with "Create Your Platform", which opens the upgrade dialog. _[was H1, H12, H14]_
 2. **HOUSE-02** — Given the sample school, then every page reads from it: 6 staff (a principal who is admin and 5 teachers), 24 students in grades 9 to 12, 8 current courses with dates, 4 groups, 2 pending invitations, guardians for 3 students, 3 completed reports, 2 credentials, a scheduled email, and a complete Setup; Grades opens on the current term with averages and term reports for grades 9 and 10. _[was H12]_
-3. **HOUSE-03** — Given the sample school, when the visitor saves, sends, issues, runs or exports anything, then only the upgrade dialog opens: nothing is sent, no error shows, and their changes stay on screen. _[was H13; D-21]_
+3. **HOUSE-03** — Given the sample school, when the visitor saves, sends, issues, runs or exports anything, or invites someone (Invite Student, Invite Staff, `?invite=1`), then only the upgrade dialog opens: no invitation dialog, nothing is sent, no error shows, and their changes stay on screen. _[was H13; D-21]_
 4. **HOUSE-04** — Given a link to a sample record that doesn't exist, then its not-found state shows. _[D-21]_
 5. **HOUSE-05** — Given the sidebar footer, then Notifications opens the visitor's inbox, Support opens the documentation, and Invites, Management, API, Secrets, Monetization and Advanced open the upgrade dialog. _[was H2; D-21]_
 6. **HOUSE-06** — Given the upgrade dialog, from any entry point (the notice, the footer, a write, the credit badge), then the same plan choice shows; choosing the free plan opens the $0 checkout with the visitor's email, and Escape closes the dialog. _[was H2, H13, H14, H16; D-21]_
@@ -652,7 +654,7 @@ follow an outside link, export a CSV, sign out; run the shell smoke check on Lin
 13. **NAT-13** — Given a checkout or "Create Your Own Platform", then every app opens it the same way, in the system browser. _[D-78]_
 14. **NAT-14** — Given a phone app, then content respects the notch and home indicator, the page doesn't bounce past its ends, and Android's back key steps back.
 15. **NAT-15** — Given a desktop window, then it is titled "SIS", resizes down to phone width, and offers no developer inspector in a release build. _[D-79]_
-16. **NAT-16** — Given Chrome, Edge, Android or iPhone Safari, when the person installs the web app, then a standalone "SIS" opens at `/` and lands on their platform.
+16. **NAT-16** — Given the installable web app, then its manifest names "SIS", starts at `/` and opens standalone, and `/` lands on the person's platform.
 17. **NAT-17** — Given Linux, macOS and Windows, then the shell smoke check passes: the app's own pages load, a foreign site is refused, and both sign-in returns reach the sign-in landing.
 
 ### Edge Cases
@@ -670,8 +672,8 @@ follow an outside link, export a CSV, sign out; run the shell smoke check on Lin
 - A platform with no school data yet (HOME-02, SET-07, CRS-42).
 - A person removed from a platform while signed in sees its preview on their next page and is never joined back (AUTH-10, D-50).
 - A deactivated member's links still open their record (STU-28).
-- A group holding someone who has left the platform can still be changed, or the SIS names who blocks the change (confirmed during planning).
-- Phones from 320 to 767 px wide (X-01).
+- A group holding someone who has left the platform can still be changed, or the SIS names who blocks the change (confirmed live before implementing).
+- Phones 320 and 412 px wide (X-01), and the breadcrumbs from 640 to 767 px (SHELL-15).
 
 ## Requirements _(mandatory)_
 
@@ -730,7 +732,7 @@ Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` op
 - **FR-020**: A page MUST show only the loading indicator until everything its first view shows has arrived; afterwards its content changes only through the person's own action or a status they started.
 - **FR-021**: A failed read MUST say so where its content would be, with the reason and Try Again, never as an empty state; a refused change MUST say why where the person acted; nothing may report a success the platform hasn't confirmed.
 - **FR-022**: Every page, dialog and message, the shared ibl.ai components included, MUST be in English whatever language the person's browser or profile names; Spanish, French and Chinese are out of scope for now (D-80).
-- **FR-023**: Every page MUST work at 412 px wide without sideways scrolling.
+- **FR-023**: Every page MUST work at 320 and 412 px wide without sideways scrolling.
 - **FR-024**: Every page and dialog MUST meet WCAG 2.1 AA.
 - **FR-025**: The shell, menus, dialogs, profile, notifications and upgrade MUST be the shared ibl.ai components, so the SIS looks and behaves like the ibl.ai OS.
 - **FR-026**: Each session expiry MUST lead to exactly one sign-in round trip, and the page asked for MUST survive sign-in.
@@ -748,21 +750,22 @@ Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` op
 **Testing**
 
 - **FR-050**: Every journey ID in this specification MUST have exactly one automated end-to-end test whose title starts with that ID; a check MUST fail when a journey has no test, a test names no journey, or a route of the Route Inventory is visited by no journey. The one exception: the native steps that need a person at the device — a system security prompt on install, a Google or Apple sign-in sheet, a phone install (NAT-01, NAT-02, NAT-04, NAT-08) — are a checklist the shell scripts print, tagged with each journey ID.
-- **FR-051**: The journeys MUST run against the build that would ship on a throwaway platform — never the community platform or a real school — signed in through the real sign-in app as test accounts created by script: an admin, a second admin (the target of Make Admin and Remove Admin), a student, and a community-only account.
+- **FR-051**: The journeys MUST run against the build that would ship on a throwaway platform — never a real school, and the community platform only for the sample school's journeys, which write nothing there — signed in through the real sign-in app as test accounts: an admin, a second admin (the target of Make Admin and Remove Admin) and a student, created by script, and a community-only account, made once through sign-up because no platform token can create one.
 - **FR-052**: Each test MUST undo what it changes, except what the platform can't undo (an invitation, an imported account, a course run, revoked credentials, override history, reports and learning-platform tasks), which happens only on the throwaway platform.
 - **FR-053**: States the platform can't produce on demand — an expiry mid-page, throttling, server errors, lost connections, refusals, an operator setting turned off, a list changed by another admin, an unknown id — MUST be tested by simulating the platform's answer, so every error and edge journey has its test.
 - **FR-054**: A journey whose precondition the throwaway platform lacks (no credential defined, no completed report, the gradebook off) MUST report a skip naming the precondition; a skip never counts as a pass.
-- **FR-055**: The journeys MUST run at desktop width in a desktop browser, and every page and dialog also at phone width (412 px); every page and dialog they open MUST pass the automated WCAG 2.1 AA check.
+- **FR-055**: The journeys MUST run at desktop width in a desktop browser, and every page and dialog also at phone widths (320 and 412 px); every page and dialog they open MUST pass the automated WCAG 2.1 AA check.
 - **FR-056**: Journeys that pass through the sign-in app — the real sign-out round trip (AUTH-17), an invited person signing up (AUTH-22), a password reset (AUTH-23) — MUST be tested end to end. Where an email is part of the journey, its test runs automatically up to the email, and the steps in the email and the sign-in app are checked by hand from written steps before each release, until the DM's AgentMail API lets the test read the email; then they are automated in full.
-- **FR-057**: A change is done only when the full journey suite has passed against the build that would ship on the throwaway platform and that run — build, browser, counts — is named in the hand-over. The journeys are not run by continuous integration.
+- **FR-057**: A change is done only when the full journey suite has passed against the build that would ship on the throwaway platform (the sample school's journeys on the community platform) and that run — build, browser, counts — is named in the hand-over. The journeys are not run by continuous integration.
 - **FR-058**: The native shell checks — the smoke check on Linux, macOS and Windows, and the touch checks on each platform — MUST pass before a native release, and the result of the checklist FR-050 names MUST be recorded in that release's hand-over.
 - **FR-059**: Test evidence that can carry a session or a person's data (traces, saved sign-ins, screenshots) MUST NOT be published where anyone can read it.
 
 ### Deliberate Differences from the First SIS
 
 Each row changes what the first SIS did; the journeys tagged with its ID say what the SIS does
-instead. "(inferred)" marks a first-SIS behaviour read from its code, to be confirmed live during
-planning; a row whose behaviour doesn't happen is dropped. D-11 and D-72 left with the other
+instead. "(inferred)" marks a first-SIS behaviour read from its code, to be confirmed live before
+implementing; a row whose behaviour doesn't happen is dropped, and its journeys keep their text
+without the tag, since that is then what the first SIS does. D-11 and D-72 left with the other
 languages on 2026-12-01; their numbers are not reused.
 
 | ID   | The SIS now                                                                                                                                                                                 | The first SIS                                                                                                       |
@@ -786,7 +789,7 @@ languages on 2026-12-01; their numbers are not reused.
 | D-18 | blocks Add while members can't be read                                                                                                                                                      | could replace the whole membership (inferred)                                                                       |
 | D-19 | warns before deleting a cohort group; Grades and Setup say it is gone                                                                                                                       | the term report failed; Setup showed "Group #id"                                                                    |
 | D-20 | counts right ("1 group") and never claims "none" under an error                                                                                                                             | "1–1 of 1 groups"; "No groups" under a load error                                                                   |
-| D-21 | on the community platform: only the upgrade dialog on a write, not-found for unknown records, the inbox from footer Notifications, one plan choice from every entry                         | an extra "Something went wrong"; the dialog instead of not-found; two different upgrade dialogs                     |
+| D-21 | on the community platform: only the upgrade dialog on a write, invitations included, not-found for unknown records, the inbox from footer Notifications, one plan choice from every entry   | an extra "Something went wrong"; the dialog instead of not-found; two upgrade dialogs; invites reached `main`       |
 | D-22 | says when a read fails instead of showing it empty (course pickers, Overview, record tabs, the invitations banner, course rows)                                                             | silent "—", "0" or "No course matches"                                                                              |
 | D-23 | lists each scheduled email's subject and time, for the picked course only                                                                                                                   | read the wrong fields (inferred); showed the previous course's rows                                                 |
 | D-24 | names a feature that is turned off when it blocks an action                                                                                                                                 | "You don’t have permission to do that"                                                                              |
@@ -845,6 +848,7 @@ languages on 2026-12-01; their numbers are not reused.
 | D-78 | lands every accepted native sign-in return on the sign-in landing, and opens checkout and Create the same way                                                                               | one return path had no page; one link opened in the window, the other outside                                       |
 | D-79 | ships native releases without the inspector, and builds the MSIX package                                                                                                                    | "Inspect" in releases; a missing logo stopped the MSIX                                                              |
 | D-80 | stays in English whatever language the person's browser or profile names                                                                                                                    | switched to the profile's language                                                                                  |
+| D-81 | shows the loading indicator alone where a list, card, row or cell loads after the first view, never a skeleton                                                                              | a skeleton in its place                                                                                             |
 
 ### Follow-ups Outside This Feature
 
@@ -853,7 +857,7 @@ These belong to the shared ibl.ai components, the sign-in app or the platform, n
 
 - **Notifications**: a failed bell read reads "No new notifications."; "View all" may leave the list open; a deep link on a phone opens no detail; a member's inbox asks for recipients it may not read; an empty admin inbox switches to Alerts without checking the right.
 - **Sidebar**: ⌘B is taken even inside text fields.
-- **Invitations**: Invite Staff can't make the invitee staff; on the community platform the invitation dialogs reach the real platform.
+- **Invitations**: Invite Staff can't make the invitee staff.
 - **Sign-out and sign-in**: sign-out removes the signal sibling apps watch and resets the sidebar choice; the sign-in landing accepts any session it is handed, so a crafted link can sign a visitor in as someone else; identity is written to cookies shared across a parent domain.
 - **Onboarding**: saving agents in Management wipes the questions, which nothing can author; "Meet {agent}" never opens the agent.
 
@@ -911,7 +915,7 @@ and four features have no route:
 
 **Found while specifying (2026-12-01)**
 
-- **Course report downloads** — the learning platform's course report files open as plain links to its media URLs, which look readable by anyone holding the link (inferred from the links; confirmed during planning). Needs downloads that check the requester's rights.
+- **Course report downloads** — the learning platform's course report files open as plain links to its media URLs, which look readable by anyone holding the link (inferred from the links; confirmed live before implementing). Needs downloads that check the requester's rights.
 
 ### Out of Scope
 
@@ -945,11 +949,11 @@ and four features have no route:
 ### Measurable Outcomes
 
 - **SC-001**: 100% of the Route Inventory's routes answer at the same URL shape as in the first SIS.
-- **SC-002**: 100% of journey IDs have exactly one automated test (the four native steps FR-050 excepts have their recorded checklist instead), and every test passes, or reports a skip naming a missing precondition, in one named run against the build that would ship on the throwaway platform; zero tests name no journey.
+- **SC-002**: 100% of journey IDs have exactly one automated test (the four native steps FR-050 excepts have their recorded checklist instead), and every test passes, or reports a skip naming a missing precondition, in one named run against the build that would ship on the throwaway platform (the sample school's journeys on the community platform); zero tests name no journey.
 - **SC-003**: Every route is visited by at least one journey at desktop width and at phone width.
 - **SC-004**: Walked side by side on the first SIS and the new SIS, every journey without a `D-nn` tag ends the same way.
 - **SC-005**: The automated check finds zero WCAG 2.1 AA violations on every page and dialog the journeys open.
-- **SC-006**: Zero pages scroll sideways at 412 px.
+- **SC-006**: Zero pages scroll sideways at 320 or 412 px.
 - **SC-007**: With the browser and the profile set to Spanish, French or Chinese, 100% of pages stay in English, and zero pages show a banned word.
 - **SC-008**: In 100% of journey runs, no page's content changes after its first complete view without the person's action.
 - **SC-009**: In the journey runs, 95% of pages show their complete first view within 10 seconds, and none takes longer than 30.
@@ -966,5 +970,5 @@ and four features have no route:
 - **Test infrastructure**: a throwaway platform with a token that can create accounts; the journeys that pass through email are checked by hand past the email until the DM's AgentMail API is available.
 - **Native apps**: they load the live SIS host, with the signing identities and store accounts the first SIS uses.
 - **The first SIS's tests**: its e2e journeys and checkpoint ledger are a cross-reference only; the journeys here replace them.
-- **Inferred behaviour**: first-SIS behaviours marked "(inferred)" in the differences table are confirmed live during planning.
-- **Constitution**: version 4.0.0 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform), English for now (Principle V), the community sample on `main` (Principles II and III), the first run inside the app shell (Principle I) and read-only admin pages in User mode (Principle IV).
+- **Inferred behaviour**: first-SIS behaviours marked "(inferred)" in the differences table are confirmed live before implementing.
+- **Constitution**: version 5.0.0 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform), English for now (Principle V), the community sample on `main` (Principles II and III), the first run inside the app shell (Principle I) and read-only admin pages in User mode (Principle IV).

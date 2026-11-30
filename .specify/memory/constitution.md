@@ -10,8 +10,6 @@ Modified principles:
       by the journey gate's line reach of ≥ 95 %
 Added sections: none
 Removed sections: none
-Follow-up: specs/001-port-existing-sis still reads 4.0.0 in plan.md's Constitution Check and
-  Testing line, quickstart §3, research R14, and tasks.md's Unit tests and Copy conventions and T007
 Deferred placeholders: none
 -->
 

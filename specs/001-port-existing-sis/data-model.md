@@ -11,7 +11,7 @@ writing, and the states an entity moves through. Journey IDs in brackets point a
 | Data Manager (DM) | `<dmUrl>` with the DM token             | directory and memberships, student records and field definitions, platform metadata (the `sis` school data), groups, invitations, guardian watch groups, credentials, reports, the notification builder, analytics, the course search |
 | Learning platform | the DM's edX proxy, `<dmUrl>/v1/lms`    | rosters, course roles, enrollments, progress, gradebook, course email, course tasks                                                                                                                                                   |
 | Studio            | the DM's edX proxy, `<dmUrl>/v1/studio` | course dates and pacing, grading policy                                                                                                                                                                                               |
-| Browser           | —                                       | the SDK's session, the per-platform User-mode choice and the sidebar cookie — never a student record                                                                                                                                  |
+| Browser           | —                                       | the SDK's session, the page saved before sign-in (`redirect-to`, a path that can name a student's username), the per-platform User-mode choice and the sidebar cookie — never a student record                                        |
 
 ## School data: the platform metadata `sis` block, version 1
 
@@ -42,6 +42,8 @@ was loaded.
   page by the flags (a workaround listed under Waiting on the Platform) [STU-02, STF-02].
 - **Membership** (DM user–platform link): user id, platform key, active, `is_admin`. Moves:
   active ⇄ inactive [STU-26, STU-27]; admin ⇄ not admin [STF-09, STF-10].
+- **Invitation** (DM, to the platform): email and state: pending until used on sign-up, never
+  revoked (Waiting on the Platform) [STU-11 to STU-13].
 - **Student record** (DM demographics per platform and username): date of birth, sex, primary
   language (ISO 639-1), nationality (ISO 3166-1 alpha-3), and the fields the SIS doesn't show
   (country of birth, ethnicity, disability) sent back unchanged; custom values by key, including
@@ -69,7 +71,7 @@ was loaded.
 - **Grading policy** (Studio): assignment types `{ type, short label, count ≥ 1, drop < count,
 weight 0–100 }` whose weights make 100 (after rounding), and letter cutoffs `{ LETTER: 0–1 }`,
   unique and strictly descending [CRS-46 to CRS-48].
-- **Enrollment** (learning platform): course id, mode, since, active or dropped. Dropping is a
+- **Enrollment** (learning platform): course id, mode, since, status (active or dropped). Dropping is a
   link to the learning platform (Waiting on the Platform) [STU-40].
 - **Course invitation** (DM): course id and username; an existing member is enrolled at once
   [CRS-22, STU-42].
@@ -103,11 +105,12 @@ weight 0–100 }` whose weights make 100 (after rounding), and letter cutoffs `{
 
 - **Credential** (DM): id, name, description, type, image [CRD-01].
 - **Issued credential** (DM assertion): id, credential, recipient, course, issued, expires,
-  revoked, revocation reason. Moves: valid → revoked, valid → expired [STU-47 to STU-49, D-13].
+  revoked, revocation reason, and a state: valid, revoked, or expired once `expires` has passed.
+  Moves: valid → revoked, valid → expired [STU-47 to STU-49, D-13].
 - **Certificate generation** (learning platform course task) [CRD-06].
-- **Report** (DM): name, whether it takes dates, state. Moves: pending → running → completed or
-  failed; completed → expired. A download exists only while completed and not expired
-  [RPT-02 to RPT-05].
+- **Report** (DM): name, whether it takes dates, state, download. Moves: pending → running →
+  completed or failed; completed → expired. The download exists only while the report is
+  completed and not expired [RPT-02 to RPT-05].
 - **Course report** (learning platform): download links and recent tasks (type, state, time)
   [RPT-07, RPT-08].
 

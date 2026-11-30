@@ -7,8 +7,8 @@ names a path on a particular machine. Details live in the contracts and the data
 
 - Node.js 26 and pnpm 12; for the native shells, Rust stable and Tauri 2's system prerequisites.
 - A clone of `iblai/sis` (for the import), reachable as `<first-sis>`.
-- A throwaway ibl.ai platform with a token that can create accounts — never the community
-  platform or a real school.
+- A throwaway ibl.ai platform with a token that can create accounts — never a real school; the
+  community platform only for the sample school's journeys, which write nothing there.
 
 ## 1. Import the first SIS
 
@@ -34,8 +34,10 @@ pnpm typecheck && pnpm lint && pnpm format:check && pnpm i18n:check && pnpm test
 ```
 
 **Expected**: all pass on the bare import before any change, and on every change after it; every
-file a change touches holds at least 95 % line coverage; `pnpm test` includes the journey gate
-(contract: journey tests).
+pure module a change touches holds at least 95 % line coverage, and pages and components are
+proven by their journeys (constitution VI); `pnpm test` includes the journey gate once every story
+has its tests (tasks T123), and until then `pnpm e2e:gate` lists what is missing (contract: journey
+tests).
 
 ## 4. Accounts and seed
 
@@ -45,7 +47,8 @@ pnpm exec playwright test --config e2e/playwright.config.ts --project=setup-chro
 ```
 
 **Expected**: the admin, second admin and student exist on the throwaway platform; the
-community-only account exists from its one-time sign-up; the seed is in place, and a second run
+community-only account exists from its one-time sign-up and holds only the community platform,
+where the sample school's journeys run and write nothing; the seed is in place, and a second run
 changes nothing.
 
 ## 5. Journeys
@@ -57,7 +60,7 @@ pnpm test:e2e                     # desktop journeys and the phone pass
 
 **Expected**: the run report lists every journey as passed or skipped-with-reason, none failed;
 the accessibility and alignment checks find nothing (research R20); no page scrolls sideways at
-412 px; the page-load summary shows 95 % of pages complete within 10 seconds. Name this run —
+320 or 412 px; the page-load summary shows 95 % of pages complete within 10 seconds. Name this run —
 build, browser, counts — in the hand-over, with the hand-checked steps of AUTH-22 and AUTH-23
 (research R6) before a release.
 
@@ -74,5 +77,6 @@ run only.
 
 ## 7. Side-by-side walk (SC-004)
 
-Run the first SIS's build of `42a9317` plus the snapshot and the port against the same throwaway
-platform, and walk the journeys without a `D-nn` tag in both; each ends the same way.
+Run the journeys without a `D-nn` tag against the first SIS's build of `42a9317` plus the snapshot
+and against the port, on the same throwaway platform, with the accessibility and alignment checks
+off for the first SIS's build, and compare the results; each journey ends the same way in both.

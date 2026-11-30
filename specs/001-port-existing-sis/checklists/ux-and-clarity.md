@@ -16,8 +16,9 @@
 
 ## Looks Like the OS
 
-- [ ] CHK004 Do MEM-02 and STU-46, which show a placeholder in a row while its progress loads, agree with MEM-01 (the loading indicator holds until progress has answered), FR-020 and constitution I's "never a half-built screen that rearranges as data arrives"? GRD-04's "it loads on its own" sits beside GRD-01's wait for "every course average" the same way. [Conflict, Spec §MEM-01, §MEM-02, §STU-46, §GRD-01, §GRD-04, §FR-020; Constitution I]
+- [x] CHK004 Do MEM-02 and STU-46, which show a placeholder in a row while its progress loads, agree with MEM-01 (the loading indicator holds until progress has answered), FR-020 and constitution I's "never a half-built screen that rearranges as data arrives"? GRD-04's "it loads on its own" sits beside GRD-01's wait for "every course average" the same way. [Conflict, Spec §MEM-01, §MEM-02, §STU-46, §GRD-01, §GRD-04, §FR-020; Constitution I]
 - [ ] CHK005 Does constitution I's "the SDK `Spinner` alone: no caption" govern only a page's first view, or reloads and inline loads too — HOME-06's spinner beside the select over dimmed old numbers, GRP-18's "Searching…", STF-11's loading state? [Ambiguity, Spec §HOME-06, §GRP-18, §STF-11, §FR-020; Constitution I]
+  - Note (2026-12-01): D-81 settles the skeletons — whatever loads after the first view shows the loading indicator alone, STF-11's included; HOME-06's dimmed numbers and GRP-18's "Searching…" are still open.
 - [ ] CHK006 Are constitution I's layout rules carried into the spec with a measure: everything that starts a row on one vertical line (measured on what is painted, not the box), SDK panels in a full-width wrapper with no card, analytics full-bleed on `#f5f7fb`, and the main area owning the scrollbar? FR-025 covers only using the shared components, and no success criterion measures any of these. [Gap, Traceability, Spec §FR-025; Constitution I]
 
 ## Per-Journey Clarity
