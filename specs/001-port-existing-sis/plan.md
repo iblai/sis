@@ -1,0 +1,138 @@
+# Implementation Plan: Port the First SIS
+
+**Branch**: `001-port-existing-sis` (this repository has no git history yet) | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `specs/001-port-existing-sis/spec.md`
+
+## Summary
+
+Rebuild the first SIS in this repository with every route and journey it has, the 79 deliberate
+differences fixed (clarified 2026-12-01: none deferred), and one automated test per journey. The
+approach (research R1): import `iblai/sis` at `42a9317` plus the uncommitted snapshot unchanged,
+prove it passes the static gates, then refactor it in place story by story — the course list
+becomes the catalog's current courses plus every course the school placed in a term (FR-027), the
+first SIS's ledger gives way to a journey gate that reads the spec's IDs (R3), and platform states
+the throwaway platform can't produce are simulated at the network boundary (R4). The SIS stays a
+client of the ibl.ai platform: no backend, no new endpoint, the learning platform and Studio
+through the DM's edX proxy. One difference needs the SDK: the credit badge's checkout link (D-21),
+made in a paired SDK change and taken with the release that carries it (R10).
+
+## Technical Context
+
+**Language/Version**: TypeScript 7 on Node.js 26 with pnpm 12 (the first SIS's `.tool-versions`);
+Rust stable for the Tauri 2 shell
+
+**Primary Dependencies**: Next.js 16.4.6 (App Router), React 19.3.0, `@iblai/iblai-js` 3.1.0
+exact (web-containers 2.1.0, web-utils 3.0.2, data-layer 2.1.0), Redux Toolkit 2.13 with RTK
+Query, next-intl 4.14, Tailwind CSS 4 with shadcn on Base UI 1.8, lucide-react, recharts 2.15,
+cmdk, date-fns 4, sonner; Tauri 2.12 with the opener and os plugins
+
+**Storage**: None of its own. The DM (directory, records, field definitions, the `sis` school data
+in platform metadata, groups, invitations, guardians, credentials, reports, notifications,
+analytics, course search), the learning platform and Studio through the DM's edX proxy; the
+browser holds only the SDK's session, the User-mode choice and the language and sidebar cookies
+(data-model.md)
+
+**Testing**: Vitest 5 with V8 coverage (≥ 95 % lines on touched files); Playwright 1.63 journeys
+(desktop Chromium; phone pass at 412 px) with axe-core at WCAG 2.1 AA; the journey gate (R3);
+`cargo test` and the shell smoke and touch scripts; oxlint, oxfmt, `pnpm i18n:check`
+
+**Target Platform**: Current desktop and phone browsers, installable as a web app; Tauri shells for
+macOS (universal, signed, notarized), Windows (x64 and Arm64 installers, MSIX), Linux (AppImage),
+iOS 15+ and Android 7+
+
+**Project Type**: Web application with no backend of its own, wrapped by native shells
+
+**Performance Goals**: In the journey runs, 95 % of pages show their complete first view within 10
+seconds and none takes longer than 30 (SC-009, measured per R16); nothing changes on a page after
+its first complete view without the person's action (SC-008)
+
+**Constraints**: Constitution 2.0.1 — existing endpoints only; SDK components as shipped;
+spinner-only loading; four languages; WCAG 2.1 AA; 412 px phones; journeys run on the throwaway
+platform against the build that would ship, not in CI; the school-data format stays version 1
+exactly, because the first SIS writes it too during the changeover (data-model.md)
+
+**Scale/Scope**: 21 routes; 16 user stories; 377 journeys, plus 2 if the email journeys are added
+(R6); 79 deliberate differences; four locales of about 714 strings each; about 760 KB of first-SIS
+source to bring over; 5 native targets
+
+## Constitution Check
+
+_GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
+
+| Rule                              | How the plan holds it                                                                                                                                                                                                                                                                            | Before research | After design                                                                                                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I. Looks and Behaves Like the OS  | The imported shell is already the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`; SDK components stay as shipped; an SDK gap found while fixing a difference goes to a paired SDK checkout, never a fork (R10); spinner-only loading kept; WCAG 2.1 AA with nothing excluded (R17) | Pass            | Pass — one difference needs the SDK: D-21's credit badge, through a paired SDK change (R10); every other SDK-touching difference is the SIS's alone |
+| II. Existing Endpoints Only       | Every call is in `contracts/platform-endpoints.md`; no database, no endpoint of the SIS's own; the course list uses the search, the school data and course metadata (R7); gaps live in the spec's Waiting on the Platform                                                                        | Pass            | Pass                                                                                                                                                |
+| III. Fail Loudly, Never Fake      | The differences that silence failures (D-09, D-22, D-24, D-41, D-49, D-50, D-53) are in scope; the learning-platform probe stays for operator settings                                                                                                                                           | Pass            | Pass                                                                                                                                                |
+| IV. Student Records Stay Private  | Sign-in and tokens from the SDK; nothing copied to storage, logs or third parties; fixtures synthetic; test evidence never published (R18)                                                                                                                                                       | Pass            | Pass                                                                                                                                                |
+| V. Four Languages, One Vocabulary | next-intl catalogs in en, es, fr and zh; `i18n:check` bans "tenant", "pupil", "section" and "class period"; locale-aware formatting (D-11, D-72)                                                                                                                                                 | Pass            | Pass                                                                                                                                                |
+| VI. Done Means Proven End to End  | The six static gates and ≥ 95 % lines on every change; one journey test per ID passing in a named run against the build that would ship on the throwaway platform; shell smoke before a native release; no `--no-verify`; an SDK upgrade is its own change                                       | Pass            | Pass, with R19 open: native steps that need a person aren't automated                                                                               |
+| Platform & Stack Constraints      | Next.js App Router, TypeScript, `@iblai/iblai-js` pinned exactly, next-intl, Vitest, Playwright, pnpm; learning platform and Studio only through the DM's edX proxy; the shell loads the live host; dev and e2e on a throwaway platform                                                          | Pass            | Pass                                                                                                                                                |
+| Development Workflow              | Spec Kit flow; endpoints named in the plan; paired checkouts for SDK changes; every task names what it touches                                                                                                                                                                                   | Pass            | Pass — the SIS takes the SDK change only in the release that carries it, as its own change                                                          |
+
+No violation; Complexity Tracking stays empty.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/001-port-existing-sis/
+├── spec.md
+├── plan.md               # this file
+├── research.md           # Phase 0: R1–R19
+├── data-model.md         # Phase 1
+├── quickstart.md         # Phase 1: validation guide
+├── contracts/
+│   ├── routes.md               # the URLs the SIS answers
+│   ├── platform-endpoints.md   # the existing endpoints it uses
+│   ├── journey-tests.md        # test titles, the journey gate, runs
+│   └── native-shell.md         # the Tauri shell's behaviour
+├── reference/
+│   └── first-sis-uncommitted.diff
+├── checklists/
+│   └── requirements.md
+└── tasks.md              # Phase 2 (/speckit-tasks)
+```
+
+### Source Code (repository root)
+
+The first SIS's layout, imported and refactored in place, so each route keeps its file:
+
+```text
+app/                          # routes (contracts/routes.md)
+├── layout.tsx  page.tsx  manifest.ts
+├── [...legacy]/  api/auth-redirect/  error/[code]/  sso-login-complete/
+└── platform/[tenantKey]/     # layout, home, students, staff, courses, grades, groups,
+                              # messages, notifications, credentials, reports, setup, onboarding
+components/
+├── sis/                      # shell, shared widgets; students/ courses/ groups/ setup/ dashboard/
+├── house/                    # first run, preview, sample notice, upgrade, credit badge
+└── ui/                       # shadcn primitives on Base UI
+hooks/
+lib/
+├── iblai/                    # config, sign-in, platform resolution
+└── sis/                      # API slices, course list, school data, grades, CSV, sample school
+providers/  store/  i18n/
+messages/                     # en.json es.json fr.json zh.json
+proxy.ts  next.config.ts
+src-tauri/                    # the shell (gen/android kept; gen/apple regenerated)
+scripts/                      # i18n check, learning-platform probe, shell tests, mobile init
+__tests__/                    # Vitest
+e2e/
+├── journeys/                 # one spec per user story; titles start with the journey ID
+├── helpers.ts  auth.setup.ts  create-accounts.mjs  login.mjs  playwright.config.ts
+└── gate.mjs                  # the journey gate (R3)
+docs/development.md  README.md  CONTRIBUTING.md  LICENSE
+.github/workflows/            # static gates, release, security, native builds — no e2e workflow
+```
+
+**Structure Decision**: One Next.js application with its Tauri shell, as in the first SIS. Keeping
+the layout makes the side-by-side walk (SC-004) and every route's file obvious, and leaves the
+refactor to the code that changes. Not imported: `TODOS.md`, the old coverage ledger, `AGENTS.md`
+and its `CLAUDE.md` link (research R1).
+
+## Complexity Tracking
+
+No constitution violation needs justifying.

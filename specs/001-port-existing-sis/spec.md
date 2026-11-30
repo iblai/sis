@@ -11,7 +11,7 @@ existing SIS (its `main` checkout in the workspace). still, do not specify any m
 paths. if you need a file, copy it over. make sure the user's every single route / journey is
 specified and tested etc etc" — then, for the same feature: "come up with every journey for the spec
 by yourself. the existing journeys are not complete"; "take the 19 files of uncommitted work from
-today of SIS into consideration"; and "do not include CI e2e".
+today of SIS into consideration"; "do not include CI e2e"; and "remove i18n for now pls".
 
 **The first SIS** is the student information system in the `iblai/sis` repository at commit
 `42a9317`, plus the uncommitted work on its `main` on 2026-11-30 (copied into this feature as
@@ -25,6 +25,9 @@ its test suite, which skips behaviour and leaves gaps it names itself.
 ### Session 2026-12-01
 
 - Q: Should the port fix the first SIS's defects listed in the Deliberate Differences table (D-01 to D-79), or copy the first SIS exactly and fix them later? → A: Fix all 79 in the port; none is deferred to a later spec.
+- Q: Should the course list (Courses, Grades and every course picker) show the catalog's current courses plus every course the school has placed in a term, so that past terms stay reachable? → A: Yes — the catalog's current courses plus every course the school placed in a term (D-36).
+- Q: How should the journeys that run through an email, such as an invited person signing up and a password reset, be tested? → A: Add both journeys and automate them up to the email; check the steps in the email and the sign-in app by hand, from written steps, before each release; automate them fully once the DM's AgentMail API is available.
+- Q: Can the few native-app steps that need a person at the device be checked by hand before each native release, instead of by an automated test? → A: Yes — the shell scripts automate what they can and print those steps (NAT-01, NAT-02, NAT-04, NAT-08) as a checklist tagged with each journey ID, whose result is recorded in each native release's hand-over.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -77,6 +80,8 @@ admin and as the test student, sign out, and make the session and the platform's
 25. **ERR-04** — Given no network, then a read shows "No connection to the server." with Try Again, a write says the same where the person acted, and reads refresh by themselves when the connection returns. _[D-53]_
 26. **ERR-05** — Given a link to a student, staff member, group or course the platform doesn't know, then "<X> Not Found", "Nothing on this platform matches this link. It may have been removed." and "Back to <list>" show, without the page's tools. _[was E4]_
 27. **ERR-06** — Given a failed courses or members read on home, then that card shows "Couldn’t load this" with "—". _[was E3]_
+28. **AUTH-22** — Given an admin invites someone new to the platform, when that person opens the invitation email, signs up in the sign-in app and signs in, then they land on the platform's home as a member. _[was C2, up to the invitation]_
+29. **AUTH-23** — Given a person who forgot their password, when they reset it from the sign-in app's email and sign in, then they land on their platform's home.
 
 ---
 
@@ -122,7 +127,7 @@ row, footer action, palette action, profile-menu item and help tip at desktop an
 28. **SHELL-28** — Given a phone, then the palette's list takes at most half the screen.
 29. **SHELL-29** — Given an admin, when they open the avatar menu ("More options"), then it lists Profile, Account, the current platform (only with more than one platform; it opens Account › Organization, and is a plain label on the community platform), Organizations, Help (when the platform offers help) and Log Out; an unnamed platform reads "Platform <its key's first 8 characters>". _[was S15, S3, S20]_
 30. **SHELL-30** — Given a member, then the menu lists Profile, the current platform as a label (with more than one platform), Organizations, Help and Log Out; a community trial user gets Profile, Organizations, Help and Log Out. _[was M7]_
-31. **SHELL-31** — Given anyone, when they choose Profile, then the User Profile dialog opens on Basic with their identity filled in and the sections Basic, Overview and Social; Education, Experience and Resume (and Purchases on a platform that charges); History and Usage; Privacy (when configured) and Security; no Gradebook and no Memory; its Language field lists English, Spanish and French, and saving switches the SIS to that language; a profile with no social links opens too. _[was S16, S17, S22, S29, S30]_
+31. **SHELL-31** — Given anyone, when they choose Profile, then the User Profile dialog opens on Basic with their identity filled in and the sections Basic, Overview and Social; Education, Experience and Resume (and Purchases on a platform that charges); History and Usage; Privacy (when configured) and Security; no Gradebook and no Memory; its Language field lists English, Spanish and French, and whatever is saved there, the SIS and its shared menus and dialogs stay in English; a profile with no social links opens too. _[was S16, S17, S22, S29, S30; D-80]_
 32. **SHELL-32** — Given an admin, when they choose Account, then the account window opens on Organization, and its Onboarding tab copies the same onboarding link the footer's account window copies. _[was S20; D-07]_
 33. **SHELL-33** — Given anyone, when they choose Organizations, then the sign-in app's platform chooser opens in its own window while this tab stays put; closing it changes nothing; picking a platform brings the person to it; where a second window can't open, the chooser opens in place. _[was S32]_
 34. **SHELL-34** — Given anyone, when they choose Help, then the platform's support page opens in a new tab (else its help center, else ibl.ai's support page). _[was S18]_
@@ -151,9 +156,8 @@ make each read fail in turn.
 5. **HOME-05** — Given home, then Active Learners and Enrollments chart each day of the period ("Analytics refresh within an hour"; a bar's tooltip gives its date and count); Most Active Courses lists the top 6 by time spent, each linking to its course, with "View All" to Courses; Learners lists the 8 most recently seen, each linking to their record, with "View All" to Students; an empty chart or list reads "Nothing in this period yet." _[was S34]_
 6. **HOME-06** — Given home, when the admin picks another period, then Active Learners, registrations, Enrollments and Most Active Courses reload for the last N days including today, a spinner shows beside the select, and cards and panels dim with their old numbers until the new ones arrive; Members, Courses, Average Grade and Learners stay; a reload returns to 30 days. _[was S5, S35]_
 7. **HOME-07** — Given one read fails, then only its card shows "—" with "Couldn’t load this", or only its panel shows the error — "You don’t have permission to do that" for a refusal, "No connection to the server." offline, else the platform's words or "Something went wrong"; a failed registration count says so instead of "0 registered"; a failed school-data read keeps the rest of the dashboard and says the school data couldn't be read. _[was E1, E2, E3; D-09, D-10]_
-8. **HOME-08** — Given home in Spanish, French or Chinese, then chart dates, time spent and counts read in that language. _[D-11]_
-9. **HOME-09** — Given the Learners panel with nobody to show, then its empty text doesn't mention a period. _[D-12]_
-10. **HOME-10** — Given a phone, then cards and panels stack, the toolbar wraps, Learners hides emails, and nothing scrolls sideways. _[was S6, S34]_
+8. **HOME-09** — Given the Learners panel with nobody to show, then its empty text doesn't mention a period. _[D-12]_
+9. **HOME-10** — Given a phone, then cards and panels stack, the toolbar wraps, Learners hides emails, and nothing scrolls sideways. _[was S6, S34]_
 
 ---
 
@@ -173,7 +177,7 @@ change and restore a field, add and remove a guardian, and deactivate and reacti
 1. **STU-01** — Given an admin in Admin mode, when they open Students (sidebar, palette, home's Learners "View All", a record's breadcrumb or "Back to Students"), then the loading indicator shows until the directory and the invitations have answered; then "Students", a where-tip, "Every member of the platform the directory lists as a student", Import CSV, Invite Student and a search show. _[was S1, S12, AX2]_
 2. **STU-02** — Given the list, when the admin types in "Search by username or email…", then after a short pause the matching students show from page 1 (usernames and emails, not names: Waiting on the Platform), and "No student matches" when none do, also when only staff match. _[was ST1, ST17]_
 3. **STU-03** — Given no students, then "No students yet" invites the admin to invite a student, or to import existing members into a course. _[D-57]_
-4. **STU-04** — Given the list, then each row shows the name (avatar, linking to the record), email, and the joined date in the active language ("—" when unknown). _[was ST1]_
+4. **STU-04** — Given the list, then each row shows the name (avatar, linking to the record), email, and the joined date ("—" when unknown). _[was ST1]_
 5. **STU-05** — Given more than 25 students, then the list pages by 25 with "{from}–{to} of {count} students", "Page p of n", Previous and Next. _[was ST13]_
 6. **STU-06** — Given the directory can't be read, then "Couldn’t load this" shows with the reason, and the pager doesn't claim "No students". _[D-20]_
 7. **STU-07** — Given an admin in User mode, then the list and its search work, without Import, Invite, the invitations banner or where-tips, and `?invite=1` or `?import=1` opens nothing. _[D-14]_
@@ -185,7 +189,7 @@ change and restore a field, add and remove a guardian, and deactivate and reacti
 13. **STU-13** — Given the invitations can't be read, then the banner says so instead of disappearing. _[D-22]_
 14. **STU-14** — Given an admin in Admin mode, when they choose the footer's Invites, then the same invitation dialog opens. _[was S19]_
 15. **STU-15** — Given an admin in Admin mode, when they choose Import CSV (button, palette Import Students, or `?import=1`), then "Import Students" opens with "One line per student: email, username, name, country. Everyone in the file needs an account on the platform already: invite new students first.", "Into Course" (the platform's courses; a list that can't be read says so), CSV Rows, and "Or Pick a CSV File". _[was ST3; D-22]_
-16. **STU-16** — Given CSV text, then a header row naming "email" may come in any column order, otherwise columns are email, username, name, country; quotes, doubled quotes, commas and line breaks inside quotes work, blank lines are skipped, a blank username comes from the email's local part, a blank name becomes the username, and the preview reads "{n} rows ready, {m} with errors" with the first five bad lines, in the active language. _[was ST3; D-57]_
+16. **STU-16** — Given CSV text, then a header row naming "email" may come in any column order, otherwise columns are email, username, name, country; quotes, doubled quotes, commas and line breaks inside quotes work, blank lines are skipped, a blank username comes from the email's local part, a blank name becomes the username, and the preview reads "{n} rows ready, {m} with errors" with the first five bad lines. _[was ST3]_
 17. **STU-17** — Given a course and readable rows, when the admin chooses "Import {n} Students", then "What the Learning Platform Said" lists general errors, each refused row and warnings (or "Every row was accepted."), "{n} students imported, {m} refused" counts only rows actually imported, and the dialog keeps its text. _[was ST4; D-57]_
 18. **STU-18** — Given someone in the file isn't a member of the platform yet, then the import says that the whole file was refused for that reason and to invite them first; a refusal because automated sign-ups or course-staff rights are off names that reason. _[D-24, D-57]_
 19. **STU-19** — Given the import dialog, when the admin cancels or presses Escape, then its text, result and course clear and the address returns to `/students`. _[was ST3]_
@@ -200,9 +204,9 @@ change and restore a field, add and remove a guardian, and deactivate and reacti
 28. **STU-28** — Given a deactivated member, then they no longer appear in lists, pickers or the palette, and their record still opens from a link, showing Inactive and Reactivate.
 29. **STU-29** — Given Overview, then "Summary" shows Status (Active or Inactive), Student ID, Grade Level, Enrollment Status (in words), Homeroom, Date of Birth, Joined and Last Access (with "From the platform analytics; refreshes within an hour"), and "Courses and Contacts" shows the number of courses, the guardians, Guardian Name and Phone, and Emergency Contact Name and Phone; "—" for blanks. _[was ST6]_
 30. **STU-30** — Given a read behind Overview fails, then the card says which part couldn't be read, instead of "—" or "0". _[D-22]_
-31. **STU-31** — Given the Record tab, then "The student can read this record too — nothing here is hidden from them.", a where-tip, Personal (Date of Birth, Sex, Primary Language, Nationality, Country of Residence, with names in the active language) and School Record (one control per active Student Field from Setup, in order, required ones marked, a required choice offering no "None", Grade Level from Setup's grade levels, Enrollment Status in words) show above Save. _[was AX3, C9, ST7, ST18]_
+31. **STU-31** — Given the Record tab, then "The student can read this record too — nothing here is hidden from them.", a where-tip, Personal (Date of Birth, Sex, Primary Language, Nationality, Country of Residence, with country and language names in English) and School Record (one control per active Student Field from Setup, in order, required ones marked, a required choice offering no "None", Grade Level from Setup's grade levels, Enrollment Status in words) show above Save. _[was AX3, C9, ST7, ST18]_
 32. **STU-32** — Given changes, when the admin saves, then "Record saved" shows, a reload shows the saved values, and fields not touched keep their values. _[was ST7, C9]_
-33. **STU-33** — Given a required field left empty, or a value the platform refuses, then the SIS names the field and the reason in the active language ("Field ’enrollment_status’ is required.") and nothing else is saved. _[was ST18; D-66]_
+33. **STU-33** — Given a required field left empty, or a value the platform refuses, then the SIS names the field and the reason ("Field ’enrollment_status’ is required.") and nothing else is saved. _[was ST18; D-66]_
 34. **STU-34** — Given no Student Fields, then "No school record fields yet — add them under Setup → Student Fields." links to Setup; definitions that can't be read say so and leave Save unavailable. _[D-59, D-69]_
 35. **STU-35** — Given a first save carrying a Country of Residence on a platform without that field, then the field is created first and the record saved.
 36. **STU-36** — Given a grade level that isn't among the Grade Level field's choices, then the choices follow Setup's grade levels before the record is saved.
@@ -332,9 +336,9 @@ add, toggle and delete a Student Field.
 25. **SET-25** — Given a list another admin changed since it was opened, when the admin saves, then "Someone else changed this list meanwhile — reload and try again." shows, nothing is saved, their changes stay on screen, and Reload shows the other change. _[was SU12; D-63]_
 26. **SET-26** — Given two admins saving different lists, then both saves stand.
 27. **SET-27** — Given no network, when the admin saves, then "No connection to the server." shows and the changes stay for another try. _[D-53]_
-28. **SET-28** — Given Student Fields, then "The fields of the student record. Seed the defaults, or add your own." heads a table of Name (in the active language for the defaults), Key, Type (Text, Number, Date, Choice List, Checkbox), Choices, Required, Active and Delete, in display order; "No fields yet." when none; "Couldn’t load this" on failure. _[was SU9, SU15]_
+28. **SET-28** — Given Student Fields, then "The fields of the student record. Seed the defaults, or add your own." heads a table of Name, Key, Type (Text, Number, Date, Choice List, Checkbox), Choices, Required, Active and Delete, in display order; "No fields yet." when none; "Couldn’t load this" on failure. _[was SU9, SU15]_
 29. **SET-29** — Given a field, when the admin toggles Required, then the student record marks and enforces it; when they toggle Active off, then it leaves the record form.
-30. **SET-30** — Given a field, when the admin chooses Delete, then "Delete “{name}”?" (the name as listed) says "Values already stored on students stay in their records."; confirming shows "Field deleted"; a failure keeps the dialog open. _[was SU9; D-67]_
+30. **SET-30** — Given a field, when the admin chooses Delete, then "Delete “{name}”?" (the name as listed) says "Values already stored on students stay in their records."; confirming shows "Field deleted"; a failure keeps the dialog open. _[was SU9]_
 31. **SET-31** — Given the Add form, when the admin enters a Name, then the Key fills in lowercase with underscores (typed underscores kept), Type and Required are set, Choices ("Comma-separated choices") appear for a Choice List, and Add Field shows "Field “{name}” added". _[was SU9, SU15]_
 32. **SET-32** — Given a Name that yields no key (in Chinese, say) and no Key typed, then the SIS asks for a key; a key already taken shows the platform's reason. _[D-67]_
 33. **SET-33** — Given a field, then only Required and Active change after it is created.
@@ -372,32 +376,25 @@ inbox, and try every admin address.
 
 ---
 
-### User Story 8 - Use the SIS on a phone, in any of four languages, with assistive technology (Priority: P2)
+### User Story 8 - Use the SIS on a phone and with assistive technology (Priority: P2)
 
-Everyone gets the same SIS on a phone as on a desktop, in English, Spanish, French or Chinese, and
-with a screen reader or a keyboard alone.
+Everyone gets the same SIS on a phone as on a desktop, and with a screen reader or a keyboard
+alone. For now the SIS is in English only.
 
 **Why this priority**: it decides whether the rest is usable at all for many people.
 
-**Independent Test**: open every page at phone width; switch the test student's language through
-the Profile dialog; run the accessibility check on every page and dialog.
+**Independent Test**: open every page at phone width, with the browser and the test student's
+profile set to another language; run the accessibility check on every page and dialog.
 
 **Acceptance Scenarios**:
 
 1. **X-01** — Given a phone 412 px wide, when any page opens, then nothing scrolls sideways; wide tables scroll inside their own frame. _[was S6, S28]_
 2. **X-02** — Given a phone, then the sidebar is a sheet, the User/Admin switch lives in it, and no language select shows anywhere. _[was S25]_
-3. **LANG-01** — Given a first visit with no saved preference, then the SIS speaks the browser's language when it is one of the four, else English. _[D-72]_
-4. **LANG-02** — Given a language saved in another ibl.ai app, then the SIS uses it from the first page; regional variants fold (zh-CN, zh-Hans and zh-TW to Chinese, fr-FR to French), and an unsupported one doesn't override the SIS's own choice. _[D-72]_
-5. **LANG-03** — Given a signed-in person whose profile names a language, then every page that knows them — error pages and the preview included — shows it. _[D-72]_
-6. **LANG-04** — Given the Profile dialog, when the person picks Español and saves, then the whole SIS and the shared ibl.ai menus and dialogs switch to Spanish in one refresh (Home reads "Inicio"); Français gives "Accueil"; English restores it. _[was S22, S29]_
-7. **LANG-05** — Given a reload, or a return within a year, then the same language shows and the page declares it.
-8. **LANG-06** — Given Chinese chosen in another ibl.ai app, then every SIS string shows in Chinese (the shared Profile dialog lists only English, Spanish and French — an SDK follow-up).
-9. **LANG-07** — Given any of the four languages, then every SIS string, date, time, percentage, number, duration, country and language name reads in it; no key is missing in any language. _[D-11]_
-10. **LANG-08** — Given any language, then no page says "tenant", "pupil", "section" or "class period" (or their Spanish, French or Chinese equivalents); English labels use Title Case and every apostrophe is typographic.
-11. **A11Y-01** — Given every page, dialog and the palette, then an automated check finds no WCAG 2.1 AA violation, muted text included. _[was AX1–AX11; D-73]_
-12. **A11Y-02** — Given any control, then it has a name for assistive technology; help tips are named for what they explain; inputs in repeated rows are named by row. _[D-08, D-45]_
-13. **A11Y-03** — Given an open dialog, then the page behind it is hidden from assistive technology, and focus returns to where it was when the dialog closes.
-14. **A11Y-04** — Given a keyboard alone, then every action can be reached and done.
+3. **LANG-08** — Given any language in the person's browser or profile, then every page is in English; no page says "tenant", "pupil", "section" or "class period"; labels use Title Case and every apostrophe is typographic. _[D-80]_
+4. **A11Y-01** — Given every page, dialog and the palette, then an automated check finds no WCAG 2.1 AA violation, muted text included. _[was AX1–AX11; D-73]_
+5. **A11Y-02** — Given any control, then it has a name for assistive technology; help tips are named for what they explain; inputs in repeated rows are named by row. _[D-08, D-45]_
+6. **A11Y-03** — Given an open dialog, then the page behind it is hidden from assistive technology, and focus returns to where it was when the dialog closes.
+7. **A11Y-04** — Given a keyboard alone, then every action can be reached and done.
 
 ---
 
@@ -581,7 +578,7 @@ request the seeded course's roster.
 4. **RPT-04** — Given a completed report, when the admin (in either mode) chooses Download CSV, then "<report>.csv" downloads; a failed download says why; an expired report offers no download. _[was C7; D-32]_
 5. **RPT-05** — Given a failed run, then the card shows Failed and Run is available again.
 6. **RPT-06** — Given no reports, then "No reports available." shows; reports that can't be read show "Couldn’t load this"; Course Reports shows either way. _[was R1]_
-7. **RPT-07** — Given Course Reports, then a where-tip, "Pick a course" (the platform's courses), "Request Roster CSV" (available once a course is picked), Downloads (links opening in a new tab; "—" when none) and up to 8 Recent Tasks show, each task named and its state given in the active language. _[was R3; D-34]_
+7. **RPT-07** — Given Course Reports, then a where-tip, "Pick a course" (the platform's courses), "Request Roster CSV" (available once a course is picked), Downloads (links opening in a new tab; "—" when none) and up to 8 Recent Tasks show, each task named and its state given in words. _[was R3; D-34]_
 8. **RPT-08** — Given a course picked, when the admin chooses Request Roster CSV, then "The roster CSV is being generated" shows, and Refresh brings in new downloads and task states without leaving the page. _[was R3; D-34]_
 9. **RPT-09** — Given an admin in User mode, then pills and Download CSV show without dates, Run, requests or where-tips; a member lands on home. _[was M8]_
 10. **RPT-10** — Given a phone, then cards take one column, fields and buttons wrap, and the course picker spans the width. _[was S6]_
@@ -732,11 +729,12 @@ Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` op
 
 - **FR-020**: A page MUST show only the loading indicator until everything its first view shows has arrived; afterwards its content changes only through the person's own action or a status they started.
 - **FR-021**: A failed read MUST say so where its content would be, with the reason and Try Again, never as an empty state; a refused change MUST say why where the person acted; nothing may report a success the platform hasn't confirmed.
-- **FR-022**: Every string, date, time, number, percentage and duration MUST be available in English, Spanish, French and Chinese and follow the person's language (User Story 8).
+- **FR-022**: Every page, dialog and message, the shared ibl.ai components included, MUST be in English whatever language the person's browser or profile names; Spanish, French and Chinese are out of scope for now (D-80).
 - **FR-023**: Every page MUST work at 412 px wide without sideways scrolling.
 - **FR-024**: Every page and dialog MUST meet WCAG 2.1 AA.
 - **FR-025**: The shell, menus, dialogs, profile, notifications and upgrade MUST be the shared ibl.ai components, so the SIS looks and behaves like the ibl.ai OS.
 - **FR-026**: Each session expiry MUST lead to exactly one sign-in round trip, and the page asked for MUST survive sign-in.
+- **FR-027**: Every list and picker of courses (Courses, Grades, the palette, Messages, Credentials, Reports, Import, Enroll, Courses Taught) MUST hold the catalog's current courses plus every course the school has placed in a term; a course neither listed nor placed opens only from a link.
 
 **Community platform and preview**
 
@@ -749,22 +747,23 @@ Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` op
 
 **Testing**
 
-- **FR-050**: Every journey ID in this specification MUST have exactly one automated end-to-end test whose title starts with that ID; a check MUST fail when a journey has no test, a test names no journey, or a route of the Route Inventory is visited by no journey.
+- **FR-050**: Every journey ID in this specification MUST have exactly one automated end-to-end test whose title starts with that ID; a check MUST fail when a journey has no test, a test names no journey, or a route of the Route Inventory is visited by no journey. The one exception: the native steps that need a person at the device — a system security prompt on install, a Google or Apple sign-in sheet, a phone install (NAT-01, NAT-02, NAT-04, NAT-08) — are a checklist the shell scripts print, tagged with each journey ID.
 - **FR-051**: The journeys MUST run against the build that would ship on a throwaway platform — never the community platform or a real school — signed in through the real sign-in app as test accounts created by script: an admin, a second admin (the target of Make Admin and Remove Admin), a student, and a community-only account.
 - **FR-052**: Each test MUST undo what it changes, except what the platform can't undo (an invitation, an imported account, a course run, revoked credentials, override history, reports and learning-platform tasks), which happens only on the throwaway platform.
 - **FR-053**: States the platform can't produce on demand — an expiry mid-page, throttling, server errors, lost connections, refusals, an operator setting turned off, a list changed by another admin, an unknown id — MUST be tested by simulating the platform's answer, so every error and edge journey has its test.
 - **FR-054**: A journey whose precondition the throwaway platform lacks (no credential defined, no completed report, the gradebook off) MUST report a skip naming the precondition; a skip never counts as a pass.
 - **FR-055**: The journeys MUST run at desktop width in a desktop browser, and every page and dialog also at phone width (412 px); every page and dialog they open MUST pass the automated WCAG 2.1 AA check.
-- **FR-056**: Journeys that pass through the sign-in app — an invited person signing up, a password reset, the real sign-out round trip — MUST be tested end to end, with a test mailbox where an email is part of the journey.
+- **FR-056**: Journeys that pass through the sign-in app — the real sign-out round trip (AUTH-17), an invited person signing up (AUTH-22), a password reset (AUTH-23) — MUST be tested end to end. Where an email is part of the journey, its test runs automatically up to the email, and the steps in the email and the sign-in app are checked by hand from written steps before each release, until the DM's AgentMail API lets the test read the email; then they are automated in full.
 - **FR-057**: A change is done only when the full journey suite has passed against the build that would ship on the throwaway platform and that run — build, browser, counts — is named in the hand-over. The journeys are not run by continuous integration.
-- **FR-058**: The native shell checks — the smoke check on Linux, macOS and Windows, and the touch checks on each platform — MUST pass before a native release.
+- **FR-058**: The native shell checks — the smoke check on Linux, macOS and Windows, and the touch checks on each platform — MUST pass before a native release, and the result of the checklist FR-050 names MUST be recorded in that release's hand-over.
 - **FR-059**: Test evidence that can carry a session or a person's data (traces, saved sign-ins, screenshots) MUST NOT be published where anyone can read it.
 
 ### Deliberate Differences from the First SIS
 
 Each row changes what the first SIS did; the journeys tagged with its ID say what the SIS does
 instead. "(inferred)" marks a first-SIS behaviour read from its code, to be confirmed live during
-planning; a row whose behaviour doesn't happen is dropped.
+planning; a row whose behaviour doesn't happen is dropped. D-11 and D-72 left with the other
+languages on 2026-12-01; their numbers are not reused.
 
 | ID   | The SIS now                                                                                                                                                                                 | The first SIS                                                                                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -778,7 +777,6 @@ planning; a row whose behaviour doesn't happen is dropped.
 | D-08 | names help tips for their subject and keeps where-tips out of headings                                                                                                                      | eight identical names; "Home Where does this come from?"                                                            |
 | D-09 | says when the registration count can't be read                                                                                                                                              | showed "0 registered"                                                                                               |
 | D-10 | keeps home's other parts when school data can't be read                                                                                                                                     | replaced the whole dashboard with one error                                                                         |
-| D-11 | writes chart dates, durations and counts in the active language                                                                                                                             | "MM-DD" and "2h 05m" everywhere                                                                                     |
 | D-12 | fixes home copy: Learners' empty text, a student's welcome                                                                                                                                  | named a period it ignores; told students about "your school"                                                        |
 | D-13 | shows expired credentials as Expired                                                                                                                                                        | showed Valid                                                                                                        |
 | D-14 | offers every change only in Admin mode, address flags included                                                                                                                              | opened write dialogs in User mode from `?new=1`, `?invite=1`, `?import=1`                                           |
@@ -787,7 +785,7 @@ planning; a row whose behaviour doesn't happen is dropped.
 | D-17 | matches Add Many exactly (emails ignoring case) at any rank, counts new members only, names who was already in or not found, saves nothing when nobody was found, keeps the list on failure | cleared the list on failure, miscounted, missed matches past the fifth hit                                          |
 | D-18 | blocks Add while members can't be read                                                                                                                                                      | could replace the whole membership (inferred)                                                                       |
 | D-19 | warns before deleting a cohort group; Grades and Setup say it is gone                                                                                                                       | the term report failed; Setup showed "Group #id"                                                                    |
-| D-20 | counts right in every language and never claims "none" under an error                                                                                                                       | "1–1 of 1 groups"; "No groups" under a load error                                                                   |
+| D-20 | counts right ("1 group") and never claims "none" under an error                                                                                                                             | "1–1 of 1 groups"; "No groups" under a load error                                                                   |
 | D-21 | on the community platform: only the upgrade dialog on a write, not-found for unknown records, the inbox from footer Notifications, one plan choice from every entry                         | an extra "Something went wrong"; the dialog instead of not-found; two different upgrade dialogs                     |
 | D-22 | says when a read fails instead of showing it empty (course pickers, Overview, record tabs, the invitations banner, course rows)                                                             | silent "—", "0" or "No course matches"                                                                              |
 | D-23 | lists each scheduled email's subject and time, for the picked course only                                                                                                                   | read the wrong fields (inferred); showed the previous course's rows                                                 |
@@ -801,7 +799,7 @@ planning; a row whose behaviour doesn't happen is dropped.
 | D-31 | follows a running report to its end                                                                                                                                                         | could spin forever (inferred)                                                                                       |
 | D-32 | says why a download failed; offers none for an expired report                                                                                                                               | a generic error; a dead link                                                                                        |
 | D-33 | labels report dates visibly and refuses From after To                                                                                                                                       | hidden labels; reversed ranges                                                                                      |
-| D-34 | names course tasks in the active language and refreshes downloads on request                                                                                                                | raw identifiers; files only on a later visit                                                                        |
+| D-34 | names course tasks in words and refreshes downloads on request                                                                                                                              | raw identifiers; files only on a later visit                                                                        |
 | D-35 | offers no New Course while the rerun waits on the platform                                                                                                                                  | a permanently disabled button and a dialog that could never create                                                  |
 | D-36 | lists the catalog's current courses (the uncommitted work) plus every course the school placed in a term                                                                                    | with the uncommitted work alone, past terms vanished from Grades and courses with closed enrollment from every list |
 | D-37 | shows an enrollment made in the SIS at once, on the roster and the record                                                                                                                   | after a reload (inferred)                                                                                           |
@@ -824,7 +822,7 @@ planning; a row whose behaviour doesn't happen is dropped.
 | D-54 | shows its own error page on a crash                                                                                                                                                         | the framework's default page                                                                                        |
 | D-55 | opens every error page signed out; the sign-in hop goes only to sign-in, sign-out and join, refusing with a readable page                                                                   | some codes asked for sign-in; raw JSON; any path on the sign-in host                                                |
 | D-56 | updates the invitations banner at once and reads "50+" past 50                                                                                                                              | stale after an invite; silently capped                                                                              |
-| D-57 | describes import as it works and counts only imported rows, in the active language                                                                                                          | promised adding new students; miscounted; "(empty)" in English                                                      |
+| D-57 | describes import as it works and counts only imported rows                                                                                                                                  | promised adding new students; miscounted                                                                            |
 | D-58 | offers Drop only on enrolled rows                                                                                                                                                           | on dropped rows too                                                                                                 |
 | D-59 | shows a student their own record with names and values; stops Save when definitions can't be read; retries a failed cohort move                                                             | raw keys; Save over an error; no retry                                                                              |
 | D-60 | asks before removing a guardian, says in words what they receive, refuses the student as their own guardian, never duplicates the guardian group                                            | silent removal; raw codes; self-guardian; duplicates past 100 groups (inferred)                                     |
@@ -834,12 +832,11 @@ planning; a row whose behaviour doesn't happen is dropped.
 | D-64 | names the courses and students a Setup removal or rename affects                                                                                                                            | they silently lost the value                                                                                        |
 | D-65 | creates a cohort group only with no other unsaved change, and says it is linked                                                                                                             | silently saved everything, then told the admin to save                                                              |
 | D-66 | names every problem, blank required cells and required record fields included, in its own words; Terms' Year has no "None"                                                                  | first problem only; silent blanks; browser bubbles                                                                  |
-| D-67 | asks for a key when a name yields none, re-imports the same file, names the field as listed when deleting                                                                                   | did nothing; ignored the file; English name                                                                         |
+| D-67 | asks for a key when a name yields none, re-imports the same file                                                                                                                            | did nothing; ignored the file                                                                                       |
 | D-68 | reads newer-format school data the same way on home and Setup                                                                                                                               | home offered "Set Up Your School"                                                                                   |
 | D-69 | links pointers to Setup and to cohort groups                                                                                                                                                | plain text                                                                                                          |
 | D-70 | describes School's fields without promising they are shown                                                                                                                                  | "shown to staff", shown nowhere                                                                                     |
 | D-71 | never sends a member back after agent-only onboarding                                                                                                                                       | an endless loop (inferred)                                                                                          |
-| D-72 | follows the browser's language on a first visit and the profile language on every page that knows the person                                                                                | English first; error pages and the preview ignored the profile                                                      |
 | D-73 | gives muted text 4.5:1 contrast                                                                                                                                                             | left it out of the accessibility check                                                                              |
 | D-74 | opens new-window links in the system browser from every native app                                                                                                                          | Help, Organizations and Support did nothing on desktop and iOS (inferred)                                           |
 | D-75 | saves exports in every native app                                                                                                                                                           | blocked on Linux, dropped on macOS (inferred)                                                                       |
@@ -847,6 +844,7 @@ planning; a row whose behaviour doesn't happen is dropped.
 | D-77 | says a native app launched offline can't reach the SIS, with Retry                                                                                                                          | a blank or engine error page                                                                                        |
 | D-78 | lands every accepted native sign-in return on the sign-in landing, and opens checkout and Create the same way                                                                               | one return path had no page; one link opened in the window, the other outside                                       |
 | D-79 | ships native releases without the inspector, and builds the MSIX package                                                                                                                    | "Inspect" in releases; a missing logo stopped the MSIX                                                              |
+| D-80 | stays in English whatever language the person's browser or profile names                                                                                                                    | switched to the profile's language                                                                                  |
 
 ### Follow-ups Outside This Feature
 
@@ -854,11 +852,10 @@ These belong to the shared ibl.ai components, the sign-in app or the platform, n
 (constitution I: an SDK gap is fixed in the SDK):
 
 - **Notifications**: a failed bell read reads "No new notifications."; "View all" may leave the list open; a deep link on a phone opens no detail; a member's inbox asks for recipients it may not read; an empty admin inbox switches to Alerts without checking the right.
-- **Profile dialog**: Chinese can't be chosen.
 - **Sidebar**: ⌘B is taken even inside text fields.
 - **Invitations**: Invite Staff can't make the invitee staff; on the community platform the invitation dialogs reach the real platform.
-- **Sign-out and sign-in**: sign-out removes the signal sibling apps watch and resets the language and sidebar choices; the sign-in landing accepts any session it is handed, so a crafted link can sign a visitor in as someone else; identity is written to cookies shared across a parent domain.
-- **Onboarding**: sector names are English in every language; saving agents in Management wipes the questions, which nothing can author; "Meet {agent}" never opens the agent.
+- **Sign-out and sign-in**: sign-out removes the signal sibling apps watch and resets the sidebar choice; the sign-in landing accepts any session it is handed, so a crafted link can sign a visitor in as someone else; identity is written to cookies shared across a parent domain.
+- **Onboarding**: saving agents in Management wipes the questions, which nothing can author; "Meet {agent}" never opens the agent.
 
 ### Waiting on the Platform
 
@@ -922,6 +919,7 @@ and four features have no route:
 - Any feature the first SIS doesn't have — cancelling or editing a scheduled email, showing a credential's revocation reason, and enforcing a course's seats among them.
 - Moving production: the web address, store listings, retiring the first SIS; signing certificates and store submissions.
 - Running the journeys in continuous integration.
+- Spanish, French and Chinese, for now (removed 2026-12-01): the four languages return in a later feature, which also meets two shared-component gaps — the Profile dialog can't choose Chinese, and onboarding's sector names are English in every language.
 
 ### Key Entities
 
@@ -947,12 +945,12 @@ and four features have no route:
 ### Measurable Outcomes
 
 - **SC-001**: 100% of the Route Inventory's routes answer at the same URL shape as in the first SIS.
-- **SC-002**: 100% of journey IDs have exactly one automated test, and every test passes, or reports a skip naming a missing precondition, in one named run against the build that would ship on the throwaway platform; zero tests name no journey.
+- **SC-002**: 100% of journey IDs have exactly one automated test (the four native steps FR-050 excepts have their recorded checklist instead), and every test passes, or reports a skip naming a missing precondition, in one named run against the build that would ship on the throwaway platform; zero tests name no journey.
 - **SC-003**: Every route is visited by at least one journey at desktop width and at phone width.
 - **SC-004**: Walked side by side on the first SIS and the new SIS, every journey without a `D-nn` tag ends the same way.
 - **SC-005**: The automated check finds zero WCAG 2.1 AA violations on every page and dialog the journeys open.
 - **SC-006**: Zero pages scroll sideways at 412 px.
-- **SC-007**: 100% of strings exist in all four languages, and zero pages show a banned word.
+- **SC-007**: With the browser and the profile set to Spanish, French or Chinese, 100% of pages stay in English, and zero pages show a banned word.
 - **SC-008**: In 100% of journey runs, no page's content changes after its first complete view without the person's action.
 - **SC-009**: In the journey runs, 95% of pages show their complete first view within 10 seconds, and none takes longer than 30.
 - **SC-010**: Each native app installs, signs in with a password, opens an outside link and saves an export, and the shell smoke check passes on Linux, macOS and Windows.
@@ -965,8 +963,8 @@ and four features have no route:
 - **Gaps**: Waiting on the Platform carries the first SIS's `TODOS.md`, with the uncommitted work's update; this repository keeps no `TODOS.md`.
 - **Platform**: the same ibl.ai platform, endpoints and shared ibl.ai components as the first SIS, at the SDK release it runs.
 - **Roles**: a teacher is a platform admin in this version; the learning platform's teacher role is shown, not changed.
-- **Test infrastructure**: a throwaway platform with a token that can create accounts, and a test mailbox for the journeys that pass through email.
+- **Test infrastructure**: a throwaway platform with a token that can create accounts; the journeys that pass through email are checked by hand past the email until the DM's AgentMail API is available.
 - **Native apps**: they load the live SIS host, with the signing identities and store accounts the first SIS uses.
 - **The first SIS's tests**: its e2e journeys and checkpoint ledger are a cross-reference only; the journeys here replace them.
 - **Inferred behaviour**: first-SIS behaviours marked "(inferred)" in the differences table are confirmed live during planning.
-- **Constitution**: version 2.0.0 (2026-12-01) matches this specification on how the SIS reaches the learning platform and Studio, on its vocabulary, and on where the journeys run; four of its lines still name `TODOS.md` as the place for gaps and need amending to name Waiting on the Platform.
+- **Constitution**: version 2.0.1 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform), except Principle V's four languages: the port is English only for now, and Principle V is amended before the plan is redone.

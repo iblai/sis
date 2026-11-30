@@ -1,0 +1,231 @@
+# Research: Port the First SIS
+
+Each decision resolves an open point of the plan's Technical Context or a requirement whose method
+the spec leaves open. Format: Decision · Rationale · Alternatives considered.
+
+## R1. How the code comes over
+
+- **Decision**: Import `iblai/sis` at `42a9317` with `git archive` from the repository (its GitHub
+  remote or any clone), then apply `reference/first-sis-uncommitted.diff` with `git apply`. Leave
+  out what is secret, generated or superseded: `.env*`, `iblai.env`, `e2e/.env.development`,
+  `playwright/`, `test-results/`, `.next/`, `node_modules/`, `.vercel/`, `.mcp.json`,
+  `tsconfig.tsbuildinfo`, `TODOS.md` (now the spec's Waiting on the Platform), `e2e/COVERAGE.md`
+  and `e2e/coverage.json` (replaced by the spec's journey IDs, R3), and `AGENTS.md` with its
+  `CLAUDE.md` link (agent guidance comes from the constitution; lines worth keeping are proposed
+  to the maintainer, never written). Prove the import passes the six static gates unchanged,
+  then refactor in place, story by story.
+- **Rationale**: FR-005 (copy what is needed, no machine paths); SC-004 needs a side-by-side
+  walk, which a file-for-file starting point keeps readable; the diff was taken against
+  `42a9317`, so it applies cleanly.
+- **Alternatives**: rewriting from scratch (760 KB of working code; parity would be guesswork);
+  a submodule of the first SIS (two trees for one app).
+
+## R2. Versions
+
+- **Decision**: Keep the first SIS's exact dependency set and lockfile — Next.js 16.4.6, React
+  19.3.0, `@iblai/iblai-js` 3.1.0 (exact), next-intl 4.14, Vitest 5, Playwright 1.63, Tauri
+  2.12 — on Node.js 26 and pnpm 12, with its `pnpm-workspace.yaml` (one hoisted copy of each
+  `@iblai/*` package). Any upgrade is a change of its own that re-runs every journey.
+- **Rationale**: constitution VI and Platform & Stack Constraints; the lockfile passed the first
+  SIS's gates.
+- **Alternatives**: the base repo starter's versions (`@iblai/iblai-js` ^2.85.1, older than what
+  the first SIS runs).
+
+## R3. One test per journey (FR-050)
+
+- **Decision**: A gate script reads the journey IDs from `spec.md` (lines `N. **ID** — …`), the
+  test titles from `e2e/journeys/*.spec.ts` (`"ID · …"`), and the routes from
+  `app/**/page.tsx` and `app/**/route.ts`, and fails on a journey without a test, a test
+  without a journey, a duplicate, or a route no journey visits. It replaces the first SIS's
+  `coverage.json` ledger and keeps its line-reach measure; `pnpm test` runs it, as the first
+  SIS ran its own.
+- **Rationale**: one source of truth — the spec — instead of a second ledger that drifts.
+- **Alternatives**: keeping `coverage.json` (old IDs, a duplicate list).
+
+## R4. Platform states on demand (FR-053)
+
+- **Decision**: Tests answer the platform's responses at the network boundary with Playwright
+  route handlers — 401 mid-page, 403, 429 with a wait, 500, no connection, a list changed by
+  another admin, a newer school-data version, an unknown id, an operator setting off — one helper
+  per state, as the first SIS's house journey already did for platform-wide states.
+- **Rationale**: the throwaway platform can't produce these on demand, and every error journey
+  needs its test.
+- **Alternatives**: a mock platform server (a second implementation of the platform to keep true).
+
+## R5. Test accounts (FR-051)
+
+- **Decision**: Extend the first SIS's `e2e:accounts` script, which creates accounts with the
+  throwaway platform's token, to an admin, a second admin (the target of Make Admin and Remove
+  Admin) and a student. The community-only account is a real account created once by signing up
+  through the sign-in app (R6), so it holds only the community platform; its credentials join
+  the others in the gitignored e2e environment file. Other platform-wide states (a platform the
+  person doesn't hold; the community platform plus one other) are simulated per R4.
+- **Rationale**: a platform token can't make an account that belongs only to the community
+  platform; a real one exercises the sample school as visitors see it.
+- **Alternatives**: simulating the community-only state for every House journey, which would
+  never touch the real sample path.
+
+## R6. Journeys that pass through email (FR-056)
+
+- **Status**: the clarification on this point ended unanswered; the plan follows the recommended
+  option until the maintainer says otherwise.
+- **Decision**: Add two journeys — an invited person signs up and lands on the platform; a
+  password reset returns to the SIS — and automate them with a test mailbox the suite reads. The
+  provider is the maintainer's choice: a catch-all mailbox on a domain the team controls, read
+  over IMAP, or a hosted test-mail service with an API. Its credentials live only in the
+  gitignored e2e environment file.
+- **Rationale**: every other journey is automated end to end, and an invitation that never leads
+  to a working sign-in is the failure a school notices first.
+- **Alternatives**: a manual check of the sign-in-app part before each release; stopping at the
+  request, as the first SIS did.
+- **Open**: the provider; the two journeys enter the spec through `/speckit-clarify` or
+  `/speckit-specify` with IDs, so the gate (R3) holds them.
+
+## R7. The course list (FR-027, D-36)
+
+- **Decision**: The list is the DM course search, read to its last page, joined with every course
+  the school has placed in a term (`sections` in the school data). A placed course the search
+  doesn't return takes its name, number and run from the learning platform's course metadata —
+  one read per such course, only for the rows shown — and its dates from Studio when a page
+  shows them. The Course card always reads the stored placement by course id (D-43).
+- **Rationale**: no new endpoint; past terms and courses with closed enrollment stay reachable;
+  the uncommitted work's fix for Studio's timeout stays.
+- **Alternatives**: storing course names in the school data — the first SIS's parser keeps only
+  known fields, so it would drop them on its next save while both apps share the platform;
+  Studio's own list — it outlasts the DM proxy's 20-second timeout for edX global staff.
+
+## R8. Confirming the inferred differences
+
+- **Decision**: Before implementing a difference marked "(inferred)" — D-05, D-07, D-18, D-23,
+  D-29, D-31, D-37, D-38, D-39, D-46, D-48, D-49, D-50, D-60, D-71, D-74, D-75 — reproduce the
+  first SIS's behaviour on a scratch build of `42a9317` plus the snapshot against the throwaway
+  platform (never the `sis` checkout's own working tree), and record the result here. A row that
+  doesn't reproduce leaves the spec through `/speckit-specify`.
+- **Rationale**: the spec's assumption; a fix for a behaviour that doesn't happen is scope without
+  value.
+
+## R9. Sign-in landing and expired sessions (D-48, D-49)
+
+- **Decision**: The landing takes the page saved before sign-in first, then an explicit return
+  path from the sign-in app other than `/`, then `/` — each accepted only as a plain same-origin
+  path — and the page is saved under the key the landing reads (R10). Every "not signed in"
+  answer triggers one sign-in round trip, shared by concurrent failures and forced past the SDK's
+  login guard (R10).
+- **Rationale**: the first SIS's resolver lets the sign-in app's default `/` beat the saved deep
+  link (`lib/iblai/sso-redirect.ts:20-21` at `42a9317`), and the SDK's default keys for saving and
+  reading that page don't match.
+
+## R10. What the SDK allows for the SDK-touching differences
+
+Read at the releases the SIS pins: web-utils 3.0.2, web-containers 2.1.0, data-layer 2.1.0.
+
+- **Membership outage (D-50) — the SIS alone.** The SDK's platform provider has no switch that
+  stops it joining a person to the platform in the address, and it reads a failed membership
+  lookup as "member of nothing" (`web-utils/src/providers/tenant-provider.tsx:202-216, 487-545`).
+  Decision: the SIS reads the membership list itself (the data layer's `useUserPlatformsQuery`)
+  and shows the error with Try Again when that read fails; it hands the provider only a platform
+  the list holds, with the custom-domain override off; it renders the "not a member" preview
+  outside the provider; and it gives the provider its own sign-in function, which turns the
+  provider's log-out redirect and its `onAuthFailure` into that same error. A root fix in the SDK
+  (report the failed read; a switch for joining) is a follow-up, not a dependency.
+- **Expired sessions (D-49) — the SIS alone.** `redirectToAuthSpa` silently skips the redirect
+  when a sign-in is newer than the last sign-out and the access token hasn't expired; its
+  `hasNonExpiredAuthToken` option is ignored; `forceRedirect: true` skips the check
+  (`web-utils/src/utils/auth.ts:332, 416, 456-487`). Decision: one SIS sign-in function with a
+  latch, shared by every caller — the data layer's 401 handler, both providers' redirect props,
+  the chat socket's 401, the platform switch — calling `redirectToAuthSpa` with
+  `forceRedirect: true`, `logout: false` and `redirectPathStorageKey: "redirect-to"`. A second
+  401 straight after the round trip shows an error instead of looping. No token refresher is
+  passed.
+- **Upgrade dialogs (D-21) — needs an SDK change.** `UpgradePackageModal` takes one checkout link
+  (`checkoutUrl`), but `CreditBalance` takes none and its Upgrade always opens the plan list
+  (`web-containers/src/components/credit-balance.tsx:50-58, 389-404`). Decision: a paired SDK
+  change adds an optional `checkoutUrl` to `CreditBalance`, forwarded for a trial's Upgrade only,
+  and to the navbar's credit-badge settings. The SIS takes it with the SDK release that carries
+  it, as a change of its own that re-runs every journey; until then the badge's Upgrade keeps the
+  plan list, and that step of HOUSE-06 waits for the release.
+- **A previewed platform's name (D-51) — the SIS alone.** `useTenantMetadata` reads only the
+  person's own platforms; the data layer's `useGetTenantMetadataQuery([{ org: key }])` reads the
+  public `GET /api/core/orgs/<key>/metadata/`, open to anyone, and returns `platform_name`
+  (`data-layer/src/features/tenant/api-slice.ts:19-22, 71-77`). Decision: use it, show the key
+  until the name arrives, and never hold the preview back for it — an unknown key keeps it loading
+  for about 31 seconds while the data layer retries.
+- **The sign-in landing (D-48) — the SIS alone.** `SsoLogin` accepts a `resolveRedirectPath`, and
+  its own order already puts the saved page first (`web-containers/src/components/sso-login.tsx:179, 203`).
+  But `redirectToAuthSpa` saves the page under `redirect_to` by default, while `SsoLogin` reads
+  `redirect-to` (`web-utils/src/utils/auth.ts:403, 552`), so with both defaults the saved page is
+  never found. Decision: every sign-in redirect passes `redirectPathStorageKey: "redirect-to"`, and
+  `SsoLogin` gets the SIS's resolver (R9).
+- **Chinese in the Profile dialog — needs an SDK change, outside this port.** The dialog's Language
+  list is fixed to English, Spanish and French (`web-containers/src/components/profile/index.tsx:937-941`),
+  though the SDK's own strings already ship in Chinese. It stays in the spec's follow-ups.
+
+One paired SDK change follows from this research: `checkoutUrl` on `CreditBalance` (D-21).
+
+## R11. Scheduled emails (D-23)
+
+- **Decision**: Read each scheduled email's subject and send time from the Open edX schedule
+  shape (`course_email.subject`, `task_due`), and let the sample school answer in that same shape;
+  confirm on the throwaway platform before the change (R8).
+- **Rationale**: the first SIS read `courseEmail.subject` and `schedule`, a shape only its own
+  sample answered.
+
+## R12. A running report (D-31)
+
+- **Decision**: Poll the running report's own status until it ends, and drive both its pill and
+  its Run button from that status; stop polling when the page closes.
+- **Rationale**: the first SIS drove the button from the list while polling the report, so the
+  button could spin after the report finished.
+
+## R13. Unsaved changes across tabs (D-38)
+
+- **Decision**: Keep tab panels mounted on course Settings, the student Record and Setup, and key
+  each Setup list on its own data, so saving one list doesn't reset its sibling.
+- **Rationale**: the tab component unmounts inactive panels by default, which drops edits.
+
+## R14. Language (D-72)
+
+- **Decision**: With no language cookie, the server reads the browser's preferred languages and
+  picks the first of en, es, fr, zh; the profile-language sync runs on every page that has a
+  session, error pages and the preview included; an unsupported shared choice doesn't override
+  the SIS's own.
+- **Rationale**: four-language parity (constitution V) from the first page.
+
+## R15. The native shells (D-74 to D-79)
+
+- **Decision**: In the Tauri shell, open new-window requests in the system browser; save
+  downloads; send navigations the desktop window refuses to the system browser; bundle an offline
+  page with Retry; route the `/mobile-sso-login` return to the sign-in landing; build releases
+  without the inspector; add the MSIX wide-tile logo.
+- **Rationale**: the shell sets no new-window handler (`git grep on_new_window 42a9317 --
+src-tauri` finds nothing) and treats blob downloads as navigations.
+
+## R16. Page-load measure (SC-009)
+
+- **Decision**: The journeys record, per page, the time from navigation to the first complete
+  view (the moment the page's loading gate opens) and print a summary with each named run; it is
+  a reported measure, not a merge gate.
+
+## R17. Muted text contrast (D-73)
+
+- **Decision**: Raise the muted text colour to at least 4.5:1 on white and on `#f5f7fb` while it
+  still reads as secondary; the accessibility check then excludes nothing. If the colour comes
+  from a shared SDK component, the change goes to the SDK through a paired checkout.
+
+## R18. Test evidence (FR-059)
+
+- **Decision**: Traces, videos and saved sign-ins stay in gitignored folders on the machine that
+  ran the journeys; nothing uploads them; a failure report names files, not their contents.
+
+## R19. Native journeys and FR-050
+
+- **Decision**: The shell scripts assert, unattended, every native check they can: launch on the
+  live host, the navigation table, both sign-in returns, deep links, downloads, the offline page.
+  The steps that need a person at the device — a system security prompt on install, a Google or
+  Apple sign-in sheet, a phone install — are printed as numbered checklist items carrying their
+  journey ID, and recorded in each native release's hand-over.
+- **Rationale**: no tool drives operating-system prompts and sign-in sheets reliably; the first
+  SIS's touch scripts already work this way.
+- **Alternatives**: device automation frameworks per platform, heavy for a handful of steps.
+- **Open**: FR-050 says every journey has an automated test; the spec needs a carve-out naming
+  these steps (NAT-01, NAT-02, NAT-04, NAT-08) before tasks are generated.

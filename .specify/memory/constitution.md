@@ -1,12 +1,11 @@
 <!--
 Sync Impact Report
-Version change: 2.0.0 → 2.0.1 (PATCH: where gaps are recorded, no rule changed)
+Version change: 2.0.1 → 3.0.0 (MAJOR: Principle V redefined)
 Modified principles:
-  II. Existing Endpoints Only: new routes and waiting features go under "Waiting on the Platform"
-      in the feature's spec, no longer TODOS.md
-  IV. Student Records Stay Private: a credential the platform withholds is a gap there too
-Modified sections:
-  Development Workflow: a gap found while planning is added there
+  V. Four Languages, One Vocabulary → V. English for Now, One Vocabulary: English only until a
+     later feature brings Spanish, French and Chinese back; strings stay message keys, in `en`;
+     the locale-formatting rule leaves with the other languages
+Modified sections: none
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
@@ -88,19 +87,21 @@ Rationale: an SIS that fakes a save loses a grade or an enrollment without anyon
 Rationale: an SIS holds education records; the platform's permissions are the boundary, and
 the app keeps no second copy to leak.
 
-### V. Four Languages, One Vocabulary
+### V. English for Now, One Vocabulary
 
-- Every user-visible string MUST be a message key in `en`, `es`, `fr` and `zh`: all four or
-  none. Copy is short and plain, with typographic `’` and `…`.
+- For now every user-visible string MUST be in English, the shared ibl.ai components included,
+  whatever language the browser or the profile names; Spanish, French and Chinese return in a
+  later feature.
+- Every user-visible string MUST still be a message key in `en`, so the languages come back
+  without a rewrite. Copy is short and plain, with typographic `’` and `…`.
 - The house vocabulary is students, staff, courses (a course is one course run on the learning
   platform), groups and terms. Users never see "tenant" (it is "platform"), "pupil", "section"
-  or "class period", in any of the four languages; SDK identifiers such as `tenantKey` keep
-  their names.
-- `pnpm i18n:check` MUST fail on a missing key or a banned word.
-- Dates, numbers and grades MUST be formatted for the active locale, never by hand.
+  or "class period"; SDK identifiers such as `tenantKey` keep their names.
+- `pnpm i18n:check` MUST fail on a missing `en` key or a banned word.
 
-Rationale: the SDK and the OS ship the same four locales, and one vocabulary keeps every SIS
-screen consistent with them.
+Rationale: the maintainer deferred the other three languages on 2026-12-01; until they return,
+this principle departs on purpose from the workspace rule "i18n is not optional" that it used to
+restate. One vocabulary keeps every screen consistent with the OS.
 
 ### VI. Done Means Proven End to End
 
@@ -160,4 +161,4 @@ only a journey on a real platform proves that.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p sis <term>`), which holds the first SIS's lessons.
 
-**Version**: 2.0.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
+**Version**: 3.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01

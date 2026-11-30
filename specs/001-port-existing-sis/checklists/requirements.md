@@ -49,3 +49,12 @@
   pull requests of the ledger are in the spec.
 - Before `/speckit-plan`: amend the four constitution lines that still name `TODOS.md` as the place
   for gaps (Principle II twice, Principle IV, Development Workflow).
+- Iteration 4 (2026-12-01, "remove i18n for now pls"): the port is English only. Removed HOME-08
+  and LANG-01 to LANG-07, retired D-11 and D-72, added D-80 (SHELL-31, LANG-08), narrowed D-20,
+  D-34, D-57 and D-67 to their English parts, and rewrote FR-022 and SC-007; Spanish, French and
+  Chinese moved to Out of Scope with the two shared-component gaps that were follow-ups. Every item
+  still passes. Checked mechanically: 371 journeys, no duplicate IDs; 78 `D-nn` rows, each used by a
+  journey and none missing; no checkpoint citation of the first SIS's ledger lost.
+- Before `/speckit-plan` again: amend constitution Principle V, which still requires four languages
+  (the spec's Assumptions name the exception), and the workspace rule it restates; plan.md's
+  Technical Context and Constitution Check and research R14 still assume four languages.

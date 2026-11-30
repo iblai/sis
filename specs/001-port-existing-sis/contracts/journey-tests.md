@@ -1,0 +1,71 @@
+# Contract: Journey Tests
+
+How the spec's journeys become tests, and what the journey gate holds every change to (FR-050 to
+FR-059).
+
+## Titles and files
+
+- One test per journey ID, titled `"<ID> · <short sentence>"` — for example
+  `"STU-12 · the pending invitations banner counts a new invitation"`.
+- One file per user story under `e2e/journeys/` (`auth`, `shell`, `home`, `students`, `courses`,
+  `setup`, `member`, `devices`, `staff`, `grades`, `groups`, `messages`, `credentials`,
+  `reports`, `house`). Native journeys (NAT) live in the shell scripts (below).
+- Shared steps live in `e2e/helpers.ts`; a test opens pages with the helper that records which
+  route it visited.
+
+## The journey gate
+
+`pnpm test` runs it. It reads the journey IDs from `specs/001-port-existing-sis/spec.md`, the
+test titles from `e2e/journeys/*.spec.ts` and the NAT check names from the shell scripts, and the
+routes from `app/`, and fails when:
+
+- a journey has no test, or more than one;
+- a test or check names no journey in the spec;
+- a route has no journey that visits it;
+- the journeys reach under 95 % of the app's lines (the first SIS's measure, kept).
+
+## Accounts and data
+
+- The throwaway platform, never the community platform or a real school. Accounts made by script
+  with the platform's token: an admin, a second admin, a student; plus one community-only account
+  made once through sign-up (research R5). Credentials live in the gitignored e2e environment
+  file and are never printed.
+- A seed, once per platform and idempotent: a school year and term in 2099 (never current), a
+  grade level with its cohort group, the default student fields, the test student's required
+  values and one enrollment.
+- Each test undoes what it changes; what the platform can't undo (FR-052) happens only there.
+
+## States on demand
+
+Route handlers answer the platform for states it can't produce (research R4): an expiry
+mid-page, 403, 429 with a wait, 500, no connection, a list changed meanwhile, a newer school-data
+version, an unknown id, an operator setting off, the community platform's and the preview's
+membership lists.
+
+## Skips
+
+A test whose real precondition is missing calls a skip that names it ("no credential defined on
+the platform"). The run report counts skips apart; a skip never counts as a pass.
+
+## Runs
+
+- Desktop: every journey in Chromium.
+- Phone (Pixel 7, 412 px): every page and dialog opened for sideways overflow and accessibility,
+  plus the phone journeys (SHELL-07 to SHELL-09, SHELL-12, SHELL-15, SHELL-28, X-01, X-02 and each
+  story's phone journey).
+- Accessibility: axe at WCAG 2.1 AA on every page and dialog the journeys open, nothing excluded.
+- Against the build that would ship, on the throwaway platform, on a developer's machine — not in
+  continuous integration.
+
+## Run report
+
+Each run prints: the build (commit or snapshot), the browser, journeys passed, skipped (with
+reasons) and failed, the duration, and the page-load summary (research R16). The hand-over names
+that run. Traces, videos and saved sign-ins stay in gitignored folders and are never uploaded.
+
+## Native journeys (NAT)
+
+`pnpm shell:smoke` and the `shell:touch` scripts name their checks `"NAT-xx · …"`. Checks a script
+can assert run unattended; steps that need a person at the device — a system security prompt, a
+Google or Apple sign-in sheet, a store install — are printed as a numbered checklist with the
+journey ID and recorded in the native release's hand-over (research R19).
