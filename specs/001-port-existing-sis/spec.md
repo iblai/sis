@@ -28,7 +28,7 @@ its test suite, which skips behaviour and leaves gaps it names itself.
 - Q: Should the course list (Courses, Grades and every course picker) show the catalog's current courses plus every course the school has placed in a term, so that past terms stay reachable? → A: Yes — the catalog's current courses plus every course the school placed in a term (D-36).
 - Q: How should the journeys that run through an email, such as an invited person signing up and a password reset, be tested? → A: Add both journeys and automate them up to the email; check the steps in the email and the sign-in app by hand, from written steps, before each release; automate them fully once the DM's AgentMail API is available.
 - Q: Can the few native-app steps that need a person at the device be checked by hand before each native release, instead of by an automated test? → A: Yes — the shell scripts automate what they can and print those steps (NAT-01, NAT-02, NAT-04, NAT-08) as a checklist tagged with each journey ID, whose result is recorded in each native release's hand-over.
-- Q: Should anything that loads after the first view show the first SIS's skeleton, or a caption such as "Searching…"? → A: No — the loading indicator alone, as constitution I asks (D-81). HOME-06's dimmed cards with a spinner beside the select stay: no caption, nothing half-built.
+- Q: Should anything that loads show the first SIS's skeleton, or a caption such as "Searching…" or "Completing sign-in…"? → A: No — the loading indicator alone, as constitution I asks (D-81). HOME-06's dimmed cards with a spinner beside the select stay: no caption, nothing half-built.
 - Q: At which phone widths must every page work? → A: 320 and 412 px; WCAG 2.1 AA measures reflow at 320 (FR-023, X-01).
 
 ## User Scenarios & Testing _(mandatory)_
@@ -55,7 +55,7 @@ admin and as the test student, sign out, and make the session and the platform's
 
 **Acceptance Scenarios**:
 
-1. **AUTH-01** — Given a signed-out visitor, when they open the SIS, then only the loading indicator shows until the sign-in app opens, asking for no particular platform; after sign-in they land on their own platform's home, never the community platform when they hold another. _[was A1, A1b]_
+1. **AUTH-01** — Given a signed-out visitor, when they open the SIS, then only the loading indicator shows until the sign-in app opens, asking for no particular platform; after sign-in, the sign-in landing shows the loading indicator alone (named "Completing sign-in…" for assistive technology), then they land on their own platform's home, never the community platform when they hold another. _[was A1, A1b; D-81]_
 2. **AUTH-02** — Given a signed-out visitor following a link to a page on a platform, when they sign in, then they land on that page of that platform. _[was A7; D-48]_
 3. **AUTH-03** — Given a signed-in person, when they open `/`, then they land on the platform they last used, else the first platform they hold that isn't the community one, else the community platform, with no extra history entry. _[was A1b, H1]_
 4. **AUTH-04** — Given a link without a platform (`/students?invite=1#row`), when a signed-in person opens it, then that page opens on their platform with its query and fragment; a signed-out visitor signs in first and then lands there. _[was A3; D-48]_
@@ -705,6 +705,8 @@ Every route of the first SIS, kept at the same URL shape. `<key>` is the platfor
 | `/platform/<key>/setup`                  | Setup                                                                                | admin in Admin mode                      | others: home                |
 | `/platform/<key>/onboarding[/<agentId>]` | First run and the member form                                                        | every member                             | —                           |
 
+On the community platform's sample school (`/platform/main`), a community-only person counts as its admin (HOUSE-01): the admin rows, Setup and the switch show, and every change opens the upgrade dialog (FR-030).
+
 Query parameters are part of the routes: `?tab=` on a student, a course and Setup; `?invite=1` on
 Students and Staff; `?import=1` on Students; `?new=1` on Groups; `?course=` and `?group=` on
 Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` opens nothing any more
@@ -722,8 +724,8 @@ Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` op
 
 **Access**
 
-- **FR-010**: Each route MUST open only for those the Route Inventory names; anyone else lands on their platform's home.
-- **FR-011**: Every change MUST be offered only to an admin in Admin mode, including when reached through an address (`?new=1`, `?invite=1`, `?import=1`).
+- **FR-010**: Each route MUST open only for those the Route Inventory names; anyone else lands on their platform's home. On the community platform's sample school, a community-only person counts as its admin (HOUSE-01).
+- **FR-011**: Every change MUST be offered only to an admin in Admin mode, including when reached through an address (`?new=1`, `?invite=1`, `?import=1`). On the sample school every change opens the upgrade dialog instead (FR-030).
 - **FR-012**: Every page and every request MUST belong to the platform in the address; nothing defaults to the community platform for someone who holds another, and nothing joins anyone to a platform from a link.
 - **FR-013**: A student's record MUST be shown only to the platform's admins and to the student.
 
@@ -848,7 +850,7 @@ languages on 2026-12-01; their numbers are not reused.
 | D-78 | lands every accepted native sign-in return on the sign-in landing, and opens checkout and Create the same way                                                                               | one return path had no page; one link opened in the window, the other outside                                       |
 | D-79 | ships native releases without the inspector, and builds the MSIX package                                                                                                                    | "Inspect" in releases; a missing logo stopped the MSIX                                                              |
 | D-80 | stays in English whatever language the person's browser or profile names                                                                                                                    | switched to the profile's language                                                                                  |
-| D-81 | replaces each skeleton and loading caption with the loading indicator alone, wherever something loads after the first view                                                                  | a skeleton in its place, or the caption "Searching…"                                                                |
+| D-81 | replaces each skeleton and loading caption with the loading indicator alone, wherever something loads                                                                                       | a skeleton in its place, or a caption ("Searching…", "Completing sign-in…")                                         |
 
 ### Follow-ups Outside This Feature
 
@@ -971,4 +973,4 @@ and four features have no route:
 - **Native apps**: they load the live SIS host, with the signing identities and store accounts the first SIS uses.
 - **The first SIS's tests**: its e2e journeys and checkpoint ledger are a cross-reference only; the journeys here replace them.
 - **Inferred behaviour**: first-SIS behaviours marked "(inferred)" in the differences table are confirmed live before implementing.
-- **Constitution**: version 5.0.0 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform), English for now (Principle V), the community sample on `main` (Principles II and III), the first run inside the app shell (Principle I) and read-only admin pages in User mode (Principle IV).
+- **Constitution**: version 6.0.0 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform), English for now (Principle V), the community sample on `main` (Principles II, III and IV), the first run inside the app shell (Principle I) and read-only admin pages in User mode (Principle IV).

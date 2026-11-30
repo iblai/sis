@@ -28,7 +28,7 @@ routes from `app/`, and fails when:
 ## Accounts and data
 
 - The throwaway platform, never a real school; the community platform only for the sample
-  school's journeys, which write nothing there (constitution 5.0.0). Accounts made by script with
+  school's journeys, which write nothing there (constitution 6.0.0). Accounts made by script with
   the platform's token: an admin, a second admin, a student; plus one community-only account made
   once through sign-up (research R5). Credentials live in the gitignored e2e environment file and
   are never printed.

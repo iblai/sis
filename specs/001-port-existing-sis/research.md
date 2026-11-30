@@ -58,7 +58,7 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 - **Decision**: Extend the first SIS's `e2e:accounts` script, which creates accounts with the
   throwaway platform's token, to an admin, a second admin (the target of Make Admin and Remove
   Admin) and a student. The community-only account is a real account created once by signing up
-  through the sign-in app, the one exception constitution 5.0.0's Platform & Stack Constraints
+  through the sign-in app, the one exception constitution 6.0.0's Platform & Stack Constraints
   allow for the sample school's journeys, so it holds only the community platform; its
   credentials join the others in the gitignored e2e environment file. Other platform-wide states (a platform the
   person doesn't hold; the community platform plus one other) are simulated per R4.

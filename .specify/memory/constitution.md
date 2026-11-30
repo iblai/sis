@@ -1,13 +1,11 @@
 <!--
 Sync Impact Report
-Version change: 4.0.0 → 5.0.0 (MAJOR: Principle VI's coverage rule redefined)
+Version change: 5.0.0 → 6.0.0 (MAJOR: Principle IV's access rule gains the sample-school exception,
+as 4.0.0 gave it to II and III)
 Modified principles:
-  V. English for Now, One Vocabulary: `pnpm typecheck` fails on a missing `en` key; `pnpm
-     i18n:check` fails on a banned word, an empty value, an ASCII apostrophe or a label not in
-     Title Case
-  VI. Done Means Proven End to End: ≥ 95 % line coverage on every pure module a change touches;
-      pages and components are proven by journeys that fail before a change and pass after, and
-      by the journey gate's line reach of ≥ 95 %
+  IV. Student Records Stay Private: on the community platform's sample school a community-only
+      person acts as its admin; every write opens the upgrade dialog and nothing they do reaches
+      the platform's admin checks
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
@@ -84,6 +82,9 @@ Rationale: an SIS that fakes a save loses a grade or an enrollment without anyon
   `is_admin` there; every write and every admin-only tool (Setup, Messages, the footer's admin
   actions) needs admin AND Admin mode, while an admin in User mode keeps read-only access to the
   other admin pages. The UI gate mirrors the platform's permission check and never replaces it.
+  The one exception is the community platform's sample school (Principle II): a community-only
+  person acts as its admin there (admin rows, Setup and the mode switch), every write opens the
+  upgrade dialog, and nothing they do reaches the platform's admin checks.
 - Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. The SIS MUST NOT mint,
   refresh or store a credential of its own; a credential the platform does not hand over is a
   gap under "Waiting on the Platform" in the feature's spec.
@@ -94,7 +95,8 @@ Rationale: an SIS that fakes a save loses a grade or an enrollment without anyon
   deterministic.
 
 Rationale: an SIS holds education records; the platform's permissions are the boundary, and
-the app keeps no second copy to leak.
+the app keeps no second copy to leak. The sample school holds no real records, so acting as its
+admin crosses no boundary.
 
 ### V. English for Now, One Vocabulary
 
@@ -180,4 +182,4 @@ changed file by line.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p sis <term>`), which holds the first SIS's lessons.
 
-**Version**: 5.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
+**Version**: 6.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01

@@ -7,7 +7,7 @@ description: "Task list for porting the first SIS"
 **Input**: Design documents from `specs/001-port-existing-sis/`
 
 **Prerequisites**: plan.md, spec.md, research.md (R1–R20), data-model.md, contracts/ (routes,
-platform-endpoints, journey-tests, native-shell), quickstart.md; constitution 5.0.0
+platform-endpoints, journey-tests, native-shell), quickstart.md; constitution 6.0.0
 
 **Tests**: Required. FR-050 asks for exactly one automated end-to-end test per journey ID (371),
 and constitution VI for ≥ 95 % line coverage on the pure modules a change touches. Each story
@@ -114,7 +114,7 @@ test admin and as the test student, sign out, and make the session and the platf
 - [ ] T023 [P] [US1] Narrow the sign-in hop (D-55, AUTH-09): `app/api/auth-redirect/route.ts` and `lib/iblai/auth-redirect.ts` forward only to the sign-in app's sign-in, sign-out and join pages, and answer anything else with a readable error page, such as the existing `/error/400`, instead of JSON; extend `__tests__/auth-redirect.test.ts`
 - [ ] T024 [US1] Open every `/error/<code>` page signed out, kept out of the sign-in check around it, with "Something went wrong" and "Please try again." for an unknown code (D-55, AUTH-19), and give the 403 page "No access to this platform" naming the platform, with Organizations, Go Home and Sign In Again (D-52, AUTH-14), in `app/error/[code]/page.tsx`
 - [ ] T025 [US1] Add `app/error.tsx`: the SIS's own card for a page that crashes, the `NoticeCard` of `components/notice-card.tsx` with Go Home and Sign In Again, as `app/error/[code]/page.tsx` renders it (D-54, AUTH-20)
-- [ ] T026 [P] [US1] Land on the page asked for after any sign-in (D-48 (inferred), R9; AUTH-02, AUTH-04, AUTH-13): `resolveSsoRedirectPath` in `lib/iblai/sso-redirect.ts` takes the page saved before sign-in first, then an explicit return path other than `/`, then `/`, each only as a plain same-origin path; `app/sso-login-complete/page.tsx` hands it to `SsoLogin` as `resolveRedirectPath`; extend `__tests__/sso-redirect.test.ts`
+- [ ] T026 [P] [US1] Land on the page asked for after any sign-in (D-48 (inferred), R9; AUTH-02, AUTH-04, AUTH-13): `resolveSsoRedirectPath` in `lib/iblai/sso-redirect.ts` takes the page saved before sign-in first, then an explicit return path other than `/`, then `/`, each only as a plain same-origin path; `app/sso-login-complete/page.tsx` hands it to `SsoLogin` as `resolveRedirectPath`; extend `__tests__/sso-redirect.test.ts`; and the landing shows the loading indicator alone: `components/loading-screen.tsx` stops rendering its `message` as text and keeps it as the accessible name, so "Completing sign-in…" is no longer a visible caption (D-81, AUTH-01)
 - [ ] T027 [US1] Create `lib/iblai/sign-in.ts`, one sign-in function with a latch (D-49 (inferred), R10, AUTH-16): concurrent "not signed in" answers share one round trip through `redirectToAuthSpa` with `forceRedirect: true`, `logout: false` and `redirectPathStorageKey: "redirect-to"`, and a second 401 straight after the round trip shows an error instead of looping; no token refresher (data-model.md Session.tokens: never minted, refreshed or stored); add `__tests__/sign-in.test.ts` and its coverage entry
 - [ ] T028 [US1] Route every sign-in caller through T027's function: the 401 handler, both `redirectToAuthSpa` props and `onAuthFailure` in `providers/iblai-providers.tsx`, `redirectToAuthSpa` and `handleTenantSwitch` in `lib/iblai/auth-utils.ts`, `lib/sis/base-query.ts`, `components/tenant-redirect.tsx`, and the chat socket's 401 where the SIS wires one (R10)
 - [ ] T029 [US1] Check memberships in the SIS (D-50 (inferred), R10; AUTH-10, AUTH-15): `app/platform/[tenantKey]/layout.tsx` reads the list with the data layer's `useUserPlatformsQuery`, and a failed read shows a load error with Try Again — never "no access", never a sign-out; the `TenantProvider` in `providers/iblai-providers.tsx` gets only a platform the list holds, with the custom-domain override off; `components/house/organization-preview.tsx` renders outside the provider, so nothing joins a person from a link; the decisions live in `lib/iblai/tenant.ts` with `__tests__/tenant.test.ts`
@@ -628,7 +628,7 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [P] tasks touch different files, `messages/en.json` counted, and depend on no unfinished task.
 - The [Story] label maps each task to its user story; every `D-nn` row and every journey ID appears
   in at least one task.
-- `/speckit-implement` checks the feature's checklists first: 52 items are open in
+- `/speckit-implement` checks the feature's checklists first: 51 items are open in
   `checklists/consistency-and-tests.md`, `failure-and-privacy.md` and `ux-and-clarity.md`. These
   tasks take a position on the ones that shape them: CHK011 (T005), CHK013
   (HOUSE-09 simulated, T107), CHK015 (restores in `afterEach`), CHK017 (terms simulated, T014),
