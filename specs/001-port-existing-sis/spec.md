@@ -967,4 +967,4 @@ and four features have no route:
 - **Native apps**: they load the live SIS host, with the signing identities and store accounts the first SIS uses.
 - **The first SIS's tests**: its e2e journeys and checkpoint ledger are a cross-reference only; the journeys here replace them.
 - **Inferred behaviour**: first-SIS behaviours marked "(inferred)" in the differences table are confirmed live during planning.
-- **Constitution**: version 3.0.0 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform) and English for now (Principle V).
+- **Constitution**: version 4.0.0 (2026-12-01) matches this specification, including where platform gaps are recorded (Waiting on the Platform), English for now (Principle V), the community sample on `main` (Principles II and III), the first run inside the app shell (Principle I) and read-only admin pages in User mode (Principle IV).

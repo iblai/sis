@@ -1,21 +1,22 @@
 # Implementation Plan: Port the First SIS
 
-**Branch**: `001-port-existing-sis` (this repository has no git history yet) | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
+**Branch**: `001-port-existing-sis` | **Date**: 2026-12-01 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/001-port-existing-sis/spec.md`
 
 ## Summary
 
-Rebuild the first SIS in this repository with every route and journey it has, the 79 deliberate
-differences fixed (clarified 2026-12-01: none deferred), and one automated test per journey. The
-approach (research R1): import `iblai/sis` at `42a9317` plus the uncommitted snapshot unchanged,
-prove it passes the static gates, then refactor it in place story by story — the course list
-becomes the catalog's current courses plus every course the school placed in a term (FR-027), the
-first SIS's ledger gives way to a journey gate that reads the spec's IDs (R3), and platform states
-the throwaway platform can't produce are simulated at the network boundary (R4). The SIS stays a
-client of the ibl.ai platform: no backend, no new endpoint, the learning platform and Studio
-through the DM's edX proxy. One difference needs the SDK: the credit badge's checkout link (D-21),
-made in a paired SDK change and taken with the release that carries it (R10).
+Rebuild the first SIS in this repository with every route and journey it has, the 78 deliberate
+differences fixed (clarified 2026-12-01: none deferred), English only for now (D-80), and one
+automated test per journey. The approach (research R1): import `iblai/sis` at `42a9317` plus the
+uncommitted snapshot unchanged, prove it passes the static gates, then refactor it in place story
+by story — the course list becomes the catalog's current courses plus every course the school
+placed in a term (FR-027), the locale is pinned to English with every string kept as an `en` key
+(R14), the first SIS's ledger gives way to a journey gate that reads the spec's IDs (R3), and
+platform states the throwaway platform can't produce are simulated at the network boundary (R4).
+The SIS stays a client of the ibl.ai platform: no backend, no new endpoint, the learning platform
+and Studio through the DM's edX proxy. One difference needs the SDK: the credit badge's checkout
+link (D-21), made in a paired SDK change and taken with the release that carries it (R10).
 
 ## Technical Context
 
@@ -30,12 +31,12 @@ cmdk, date-fns 4, sonner; Tauri 2.12 with the opener and os plugins
 **Storage**: None of its own. The DM (directory, records, field definitions, the `sis` school data
 in platform metadata, groups, invitations, guardians, credentials, reports, notifications,
 analytics, course search), the learning platform and Studio through the DM's edX proxy; the
-browser holds only the SDK's session, the User-mode choice and the language and sidebar cookies
-(data-model.md)
+browser holds only the SDK's session, the User-mode choice and the sidebar cookie (data-model.md)
 
 **Testing**: Vitest 5 with V8 coverage (≥ 95 % lines on touched files); Playwright 1.63 journeys
-(desktop Chromium; phone pass at 412 px) with axe-core at WCAG 2.1 AA; the journey gate (R3);
-`cargo test` and the shell smoke and touch scripts; oxlint, oxfmt, `pnpm i18n:check`
+(desktop Chromium; phone pass at 412 px) with axe-core at WCAG 2.1 AA and the alignment check
+(R20); the journey gate (R3); `cargo test` and the shell smoke and touch scripts; oxlint, oxfmt,
+`pnpm i18n:check` (`en` keys and banned words)
 
 **Target Platform**: Current desktop and phone browsers, installable as a web app; Tauri shells for
 macOS (universal, signed, notarized), Windows (x64 and Arm64 installers, MSIX), Linux (AppImage),
@@ -47,31 +48,33 @@ iOS 15+ and Android 7+
 seconds and none takes longer than 30 (SC-009, measured per R16); nothing changes on a page after
 its first complete view without the person's action (SC-008)
 
-**Constraints**: Constitution 2.0.1 — existing endpoints only; SDK components as shipped;
-spinner-only loading; four languages; WCAG 2.1 AA; 412 px phones; journeys run on the throwaway
-platform against the build that would ship, not in CI; the school-data format stays version 1
+**Constraints**: Constitution 4.0.0 — existing endpoints only, with the community sample on `main`
+its one exception; SDK components as shipped; spinner-only loading; English only for now; WCAG
+2.1 AA; 412 px phones; journeys run on the throwaway platform against the build that would ship,
+not in CI, and the sample school's journeys on `main`; the school-data format stays version 1
 exactly, because the first SIS writes it too during the changeover (data-model.md)
 
-**Scale/Scope**: 21 routes; 16 user stories; 377 journeys, plus 2 if the email journeys are added
-(R6); 79 deliberate differences; four locales of about 714 strings each; about 760 KB of first-SIS
-source to bring over; 5 native targets
+**Scale/Scope**: 21 routes; 16 user stories; 371 journeys; 78 deliberate differences; one `en`
+catalog of 714 strings (R14); about 760 KB of first-SIS source to bring over; 5 native targets
 
 ## Constitution Check
 
 _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 
-| Rule                              | How the plan holds it                                                                                                                                                                                                                                                                            | Before research | After design                                                                                                                                        |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I. Looks and Behaves Like the OS  | The imported shell is already the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`; SDK components stay as shipped; an SDK gap found while fixing a difference goes to a paired SDK checkout, never a fork (R10); spinner-only loading kept; WCAG 2.1 AA with nothing excluded (R17) | Pass            | Pass — one difference needs the SDK: D-21's credit badge, through a paired SDK change (R10); every other SDK-touching difference is the SIS's alone |
-| II. Existing Endpoints Only       | Every call is in `contracts/platform-endpoints.md`; no database, no endpoint of the SIS's own; the course list uses the search, the school data and course metadata (R7); gaps live in the spec's Waiting on the Platform                                                                        | Pass            | Pass                                                                                                                                                |
-| III. Fail Loudly, Never Fake      | The differences that silence failures (D-09, D-22, D-24, D-41, D-49, D-50, D-53) are in scope; the learning-platform probe stays for operator settings                                                                                                                                           | Pass            | Pass                                                                                                                                                |
-| IV. Student Records Stay Private  | Sign-in and tokens from the SDK; nothing copied to storage, logs or third parties; fixtures synthetic; test evidence never published (R18)                                                                                                                                                       | Pass            | Pass                                                                                                                                                |
-| V. Four Languages, One Vocabulary | next-intl catalogs in en, es, fr and zh; `i18n:check` bans "tenant", "pupil", "section" and "class period"; locale-aware formatting (D-11, D-72)                                                                                                                                                 | Pass            | Pass                                                                                                                                                |
-| VI. Done Means Proven End to End  | The six static gates and ≥ 95 % lines on every change; one journey test per ID passing in a named run against the build that would ship on the throwaway platform; shell smoke before a native release; no `--no-verify`; an SDK upgrade is its own change                                       | Pass            | Pass, with R19 open: native steps that need a person aren't automated                                                                               |
-| Platform & Stack Constraints      | Next.js App Router, TypeScript, `@iblai/iblai-js` pinned exactly, next-intl, Vitest, Playwright, pnpm; learning platform and Studio only through the DM's edX proxy; the shell loads the live host; dev and e2e on a throwaway platform                                                          | Pass            | Pass                                                                                                                                                |
-| Development Workflow              | Spec Kit flow; endpoints named in the plan; paired checkouts for SDK changes; every task names what it touches                                                                                                                                                                                   | Pass            | Pass — the SIS takes the SDK change only in the release that carries it, as its own change                                                          |
+| Rule                               | How the plan holds it                                                                                                                                                                                                                                                                                                                                                                                                                                 | Before research | After design                                                                                                                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I. Looks and Behaves Like the OS   | The imported shell is already the SDK's `SidebarProvider` → `PlatformSidebar` + `SidebarInset`; SDK components stay as shipped, and an SDK gap found while fixing a difference goes to a paired SDK checkout, never a fork (R10); spinner-only loading kept; the first run stays the SDK `OnboardingShell` inside the app shell, as 4.0.0 allows; every page a journey opens is measured for alignment (R20); WCAG 2.1 AA with nothing excluded (R17) | Pass            | Pass — one difference needs the SDK: D-21's credit badge (R10); the per-row placeholders of STU-46 and MEM-02 against spinner-only loading are a spec question (`checklists/ux-and-clarity.md` CHK004) |
+| II. Existing Endpoints Only        | Every call is in `contracts/platform-endpoints.md`; no database, no endpoint of the SIS's own; the course list uses the search, the school data and course metadata (R7); gaps live in the spec's Waiting on the Platform; a community-only person lands on the sample school on `main`, 4.0.0's one exception, where every SIS write opens the upgrade dialog                                                                                        | Pass            | Pass                                                                                                                                                                                                   |
+| III. Fail Loudly, Never Fake       | The differences that silence failures (D-09, D-22, D-24, D-41, D-49, D-50, D-53) are in scope; the sample school is the one stand-in allowed; the learning-platform probe (`scripts/probe-lms.mjs`) stays for operator settings                                                                                                                                                                                                                       | Pass            | Pass — where the spec is silent on a failure (`checklists/failure-and-privacy.md` CHK001–CHK009), the build follows this principle                                                                     |
+| IV. Student Records Stay Private   | Sign-in and tokens from the SDK; every write, Setup and Messages need Admin mode, and the other admin pages open read-only in User mode, as 4.0.0 reads it; nothing copied to storage, logs or third parties; fixtures synthetic; test evidence never published (R18)                                                                                                                                                                                 | Pass            | Pass — the sign-in landing's weaknesses are SDK follow-ups (`checklists/failure-and-privacy.md` CHK010)                                                                                                |
+| V. English for Now, One Vocabulary | The locale is pinned to `en`, the profile-language sync and the other three catalogs go, and every string stays an `en` key (R14); `i18n:check` checks `en` keys and bans "tenant", "pupil", "section" and "class period"                                                                                                                                                                                                                             | Pass            | Pass                                                                                                                                                                                                   |
+| VI. Done Means Proven End to End   | The six static gates and ≥ 95 % lines on every change; one journey test per ID passing in a named run against the build that would ship on the throwaway platform; the hand-checked steps — AUTH-22 and AUTH-23 past the email (R6), the native steps FR-050 names (R19) — recorded in the hand-over; shell smoke before a native release; no `--no-verify`; an SDK upgrade is its own change                                                         | Pass            | Pass                                                                                                                                                                                                   |
+| Platform & Stack Constraints       | Next.js App Router, TypeScript, `@iblai/iblai-js` pinned exactly, next-intl with `en` only, Vitest, Playwright, pnpm; learning platform and Studio only through the DM's edX proxy; the shell loads the live host; dev and e2e on a throwaway platform, and the sample school's journeys on `main` with the sign-up account 4.0.0 allows (R5)                                                                                                         | Pass            | Pass                                                                                                                                                                                                   |
+| Development Workflow               | Spec Kit flow; endpoints named in the plan; paired checkouts for SDK changes; every task names what it touches                                                                                                                                                                                                                                                                                                                                        | Pass            | Pass — the SIS takes the SDK change only in the release that carries it, as its own change                                                                                                             |
 
-No violation; Complexity Tracking stays empty.
+Checked against constitution 4.0.0 on 2026-12-01. The first plan marked I to IV Pass against 2.0.1,
+which forbade the first run inside the shell, the sample school on `main` and read-only admin pages
+in User mode; 4.0.0 allows all three. No violation; Complexity Tracking stays empty.
 
 ## Project Structure
 
@@ -81,7 +84,7 @@ No violation; Complexity Tracking stays empty.
 specs/001-port-existing-sis/
 ├── spec.md
 ├── plan.md               # this file
-├── research.md           # Phase 0: R1–R19
+├── research.md           # Phase 0: R1–R20
 ├── data-model.md         # Phase 1
 ├── quickstart.md         # Phase 1: validation guide
 ├── contracts/
@@ -115,7 +118,7 @@ lib/
 ├── iblai/                    # config, sign-in, platform resolution
 └── sis/                      # API slices, course list, school data, grades, CSV, sample school
 providers/  store/  i18n/
-messages/                     # en.json es.json fr.json zh.json
+messages/                     # en.json only (R14)
 proxy.ts  next.config.ts
 src-tauri/                    # the shell (gen/android kept; gen/apple regenerated)
 scripts/                      # i18n check, learning-platform probe, shell tests, mobile init
@@ -123,6 +126,7 @@ __tests__/                    # Vitest
 e2e/
 ├── journeys/                 # one spec per user story; titles start with the journey ID
 ├── helpers.ts  auth.setup.ts  create-accounts.mjs  login.mjs  playwright.config.ts
+├── hand-checks.md            # AUTH-22 and AUTH-23 past the email (R6)
 └── gate.mjs                  # the journey gate (R3)
 docs/development.md  README.md  CONTRIBUTING.md  LICENSE
 .github/workflows/            # static gates, release, security, native builds — no e2e workflow

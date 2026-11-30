@@ -8,7 +8,7 @@ names a path on a particular machine. Details live in the contracts and the data
 - Node.js 26 and pnpm 12; for the native shells, Rust stable and Tauri 2's system prerequisites.
 - A clone of `iblai/sis` (for the import), reachable as `<first-sis>`.
 - A throwaway ibl.ai platform with a token that can create accounts — never the community
-  platform or a real school — and a test mailbox the suite can read (research R6).
+  platform or a real school.
 
 ## 1. Import the first SIS
 
@@ -56,9 +56,10 @@ pnpm test:e2e                     # desktop journeys and the phone pass
 ```
 
 **Expected**: the run report lists every journey as passed or skipped-with-reason, none failed;
-the accessibility check finds no violation; no page scrolls sideways at 412 px; the page-load
-summary shows 95 % of pages complete within 10 seconds. Name this run — build, browser, counts —
-in the hand-over.
+the accessibility and alignment checks find nothing (research R20); no page scrolls sideways at
+412 px; the page-load summary shows 95 % of pages complete within 10 seconds. Name this run —
+build, browser, counts — in the hand-over, with the hand-checked steps of AUTH-22 and AUTH-23
+(research R6) before a release.
 
 ## 6. Native shell
 

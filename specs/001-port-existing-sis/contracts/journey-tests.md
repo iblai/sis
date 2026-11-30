@@ -26,10 +26,11 @@ routes from `app/`, and fails when:
 
 ## Accounts and data
 
-- The throwaway platform, never the community platform or a real school. Accounts made by script
-  with the platform's token: an admin, a second admin, a student; plus one community-only account
-  made once through sign-up (research R5). Credentials live in the gitignored e2e environment
-  file and are never printed.
+- The throwaway platform, never a real school; the community platform only for the sample
+  school's journeys, which write nothing there (constitution 4.0.0). Accounts made by script with
+  the platform's token: an admin, a second admin, a student; plus one community-only account made
+  once through sign-up (research R5). Credentials live in the gitignored e2e environment file and
+  are never printed.
 - A seed, once per platform and idempotent: a school year and term in 2099 (never current), a
   grade level with its cohort group, the default student fields, the test student's required
   values and one enrollment.
@@ -54,6 +55,7 @@ the platform"). The run report counts skips apart; a skip never counts as a pass
   plus the phone journeys (SHELL-07 to SHELL-09, SHELL-12, SHELL-15, SHELL-28, X-01, X-02 and each
   story's phone journey).
 - Accessibility: axe at WCAG 2.1 AA on every page and dialog the journeys open, nothing excluded.
+- Alignment: every page the journeys open is measured on what is painted (research R20).
 - Against the build that would ship, on the throwaway platform, on a developer's machine — not in
   continuous integration.
 
@@ -69,3 +71,10 @@ that run. Traces, videos and saved sign-ins stay in gitignored folders and are n
 can assert run unattended; steps that need a person at the device — a system security prompt, a
 Google or Apple sign-in sheet, a store install — are printed as a numbered checklist with the
 journey ID and recorded in the native release's hand-over (research R19).
+
+## Email journeys (AUTH-22, AUTH-23)
+
+Their tests run up to the email — the invitation sent, the reset requested — and pass there. The
+steps in the email and the sign-in app are a numbered list under each ID in `e2e/hand-checks.md`,
+checked by hand before each release and recorded in its hand-over, until the DM's AgentMail API
+lets the tests read the email (FR-056, research R6).

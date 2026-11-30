@@ -11,7 +11,7 @@ writing, and the states an entity moves through. Journey IDs in brackets point a
 | Data Manager (DM) | `<dmUrl>` with the DM token             | directory and memberships, student records and field definitions, platform metadata (the `sis` school data), groups, invitations, guardian watch groups, credentials, reports, the notification builder, analytics, the course search |
 | Learning platform | the DM's edX proxy, `<dmUrl>/v1/lms`    | rosters, course roles, enrollments, progress, gradebook, course email, course tasks                                                                                                                                                   |
 | Studio            | the DM's edX proxy, `<dmUrl>/v1/studio` | course dates and pacing, grading policy                                                                                                                                                                                               |
-| Browser           | —                                       | the SDK's session, the per-platform User-mode choice, the language and sidebar cookies — never a student record                                                                                                                       |
+| Browser           | —                                       | the SDK's session, the per-platform User-mode choice and the sidebar cookie — never a student record                                                                                                                                  |
 
 ## School data: the platform metadata `sis` block, version 1
 
@@ -121,7 +121,8 @@ weight 0–100 }` whose weights make 100 (after rounding), and letter cutoffs `{
   member's answers. A member is sent to the form only while it has questions they haven't
   answered [ONB-06, ONB-07].
 - **Sample school**: Northbridge Academy, fixed data in the SIS's code that answers every SIS read
-  on the community platform; every write opens the upgrade dialog instead [HOUSE-01 to HOUSE-08].
+  on the community platform; every write opens the upgrade dialog instead. It is constitution II's
+  one exception and III's one stand-in [HOUSE-01 to HOUSE-08].
 
 ## States at a glance
 

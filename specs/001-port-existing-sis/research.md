@@ -57,8 +57,9 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 - **Decision**: Extend the first SIS's `e2e:accounts` script, which creates accounts with the
   throwaway platform's token, to an admin, a second admin (the target of Make Admin and Remove
   Admin) and a student. The community-only account is a real account created once by signing up
-  through the sign-in app (R6), so it holds only the community platform; its credentials join
-  the others in the gitignored e2e environment file. Other platform-wide states (a platform the
+  through the sign-in app, the one exception constitution 4.0.0's Platform & Stack Constraints
+  allow for the sample school's journeys, so it holds only the community platform; its
+  credentials join the others in the gitignored e2e environment file. Other platform-wide states (a platform the
   person doesn't hold; the community platform plus one other) are simulated per R4.
 - **Rationale**: a platform token can't make an account that belongs only to the community
   platform; a real one exercises the sample school as visitors see it.
@@ -67,19 +68,16 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 
 ## R6. Journeys that pass through email (FR-056)
 
-- **Status**: the clarification on this point ended unanswered; the plan follows the recommended
-  option until the maintainer says otherwise.
-- **Decision**: Add two journeys — an invited person signs up and lands on the platform; a
-  password reset returns to the SIS — and automate them with a test mailbox the suite reads. The
-  provider is the maintainer's choice: a catch-all mailbox on a domain the team controls, read
-  over IMAP, or a hosted test-mail service with an API. Its credentials live only in the
-  gitignored e2e environment file.
-- **Rationale**: every other journey is automated end to end, and an invitation that never leads
-  to a working sign-in is the failure a school notices first.
-- **Alternatives**: a manual check of the sign-in-app part before each release; stopping at the
-  request, as the first SIS did.
-- **Open**: the provider; the two journeys enter the spec through `/speckit-clarify` or
-  `/speckit-specify` with IDs, so the gate (R3) holds them.
+- **Decision**: As clarified on 2026-12-01: AUTH-22 (an invited person signs up) and AUTH-23 (a
+  password reset) run automatically up to the email — the invitation sent, the reset requested —
+  and pass there. The steps in the email and the sign-in app are a numbered list under each ID in
+  `e2e/hand-checks.md`, checked by hand before each release and recorded in its hand-over, as
+  FR-058 does for the native steps. Once the DM's AgentMail API lets a test read the email, both
+  run end to end and their lists go.
+- **Rationale**: FR-056 and the clarification of 2026-12-01.
+- **Alternatives**: a catch-all mailbox read over IMAP or a hosted test-mail service (the first
+  version of this plan), set aside by the clarification until AgentMail is available; stopping at
+  the request with no hand check, as the first SIS did.
 
 ## R7. The course list (FR-027, D-36)
 
@@ -158,7 +156,8 @@ Read at the releases the SIS pins: web-utils 3.0.2, web-containers 2.1.0, data-l
   `SsoLogin` gets the SIS's resolver (R9).
 - **Chinese in the Profile dialog — needs an SDK change, outside this port.** The dialog's Language
   list is fixed to English, Spanish and French (`web-containers/src/components/profile/index.tsx:937-941`),
-  though the SDK's own strings already ship in Chinese. It stays in the spec's follow-ups.
+  though the SDK's own strings already ship in Chinese. While the SIS is English only it doesn't
+  matter; the spec's Out of Scope keeps it for the languages' return.
 
 One paired SDK change follows from this research: `checkoutUrl` on `CreditBalance` (D-21).
 
@@ -183,13 +182,24 @@ One paired SDK change follows from this research: `checkoutUrl` on `CreditBalanc
   each Setup list on its own data, so saving one list doesn't reset its sibling.
 - **Rationale**: the tab component unmounts inactive panels by default, which drops edits.
 
-## R14. Language (D-72)
+## R14. English only (FR-022, D-80)
 
-- **Decision**: With no language cookie, the server reads the browser's preferred languages and
-  picks the first of en, es, fr, zh; the profile-language sync runs on every page that has a
-  session, error pages and the preview included; an unsupported shared choice doesn't override
-  the SIS's own.
-- **Rationale**: four-language parity (constitution V) from the first page.
+- **Decision**: Pin the locale to `en`. `i18n/request.ts` stops reading the shared
+  `openedx-language-preference` cookie and `NEXT_LOCALE` and always loads `messages/en.json`;
+  `SUPPORTED_LOCALES` keeps `en` alone; `components/language-preference-sync.tsx` and its mount in
+  `app/platform/[tenantKey]/layout.tsx` go, so nothing writes language cookies or refreshes for a
+  profile language; `messages/es.json`, `fr.json` and `zh.json` are deleted. Every string stays a
+  key in `en.json` (714 at `42a9317`), and `scripts/validate-i18n.mjs` checks `en` keys and the
+  banned words. The shared ibl.ai components take the same `en` locale, so no page mixes
+  languages; LANG-08 sets the browser, the shared cookie and the profile to Spanish and expects
+  English everywhere. If an SDK component turns out to read the shared cookie itself, the fix
+  goes to the SDK (constitution I).
+- **Rationale**: at `42a9317` the locale comes from the shared cross-subdomain cookie before the
+  app's own (`i18n/request.ts`), so a language chosen in any ibl.ai app switched the SIS even
+  without the sync; removing the sync alone would leave that path. Keeping the keys makes the
+  languages' return a catalog change, not a rewrite (constitution V).
+- **Alternatives**: inlining the strings (a rewrite now and again later); keeping the three
+  catalogs unused (they drift, and `i18n:check` would hold them to keys nothing reads).
 
 ## R15. The native shells (D-74 to D-79)
 
@@ -227,5 +237,18 @@ src-tauri` finds nothing) and treats blob downloads as navigations.
 - **Rationale**: no tool drives operating-system prompts and sign-in sheets reliably; the first
   SIS's touch scripts already work this way.
 - **Alternatives**: device automation frameworks per platform, heavy for a handful of steps.
-- **Open**: FR-050 says every journey has an automated test; the spec needs a carve-out naming
-  these steps (NAT-01, NAT-02, NAT-04, NAT-08) before tasks are generated.
+- **Status**: settled — FR-050 now names these steps (NAT-01, NAT-02, NAT-04, NAT-08); whether
+  the list is complete is a spec question (`checklists/consistency-and-tests.md` CHK019).
+
+## R20. Alignment (constitution I)
+
+- **Decision**: The helper that opens pages for the journeys measures alignment on every page it
+  opens, at desktop and phone width: the top bar's first item, the page title and the outer edge
+  of each box in the main column start on one x within 1 px, and the top bar's right cluster ends
+  where the content's right edge does. It measures what is painted (text ranges, borders and
+  backgrounds), not boxes, and a miss fails the journey.
+- **Rationale**: constitution I ("checked with `getBoundingClientRect`, not by eye") and the
+  workspace rule to line up what is painted; one check in the shared helper covers every route
+  without a test of its own.
+- **Alternatives**: a separate alignment suite (a second walk of every page); screenshots judged by
+  eye, which the rule forbids.
