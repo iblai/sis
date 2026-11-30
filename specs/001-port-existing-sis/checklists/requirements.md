@@ -58,3 +58,8 @@
 - Before `/speckit-plan` again: amend constitution Principle V, which still requires four languages
   (the spec's Assumptions name the exception), and the workspace rule it restates; plan.md's
   Technical Context and Constitution Check and research R14 still assume four languages.
+- Iteration 5 (2026-12-01): constitution 3.0.0 amended Principle V to "English for Now, One
+  Vocabulary", and the spec's Constitution assumption now names 3.0.0 with no exception. The
+  workspace rule was left unchanged; V's rationale names the departure. Every item still passes.
+- Before `/speckit-plan`: only plan.md's Technical Context and Constitution Check and research R14
+  still assume four languages; `/speckit-plan` rewrites them.

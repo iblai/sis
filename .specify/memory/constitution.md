@@ -1,11 +1,17 @@
 <!--
 Sync Impact Report
-Version change: 2.0.1 → 3.0.0 (MAJOR: Principle V redefined)
+Version change: 3.0.0 → 4.0.0 (MAJOR: Principles I to IV redefined for the Constitution Check)
 Modified principles:
-  V. Four Languages, One Vocabulary → V. English for Now, One Vocabulary: English only until a
-     later feature brings Spanish, French and Chinese back; strings stay message keys, in `en`;
-     the locale-formatting rule leaves with the other languages
-Modified sections: none
+  I. Looks and Behaves Like the OS: the admin's first-run setup is the SDK OnboardingShell inside
+     the app shell, as in the first SIS, departing on purpose from the workspace standing note
+  II. Existing Endpoints Only: the community platform (`main`) is the one exception, for a person
+      who holds no other platform; every SIS write there opens the upgrade dialog
+  III. Fail Loudly, Never Fake: the community sample school is the one stand-in allowed
+  IV. Student Records Stay Private: every write and admin-only tool needs admin AND Admin mode;
+      an admin in User mode keeps read-only access to the other admin pages
+Modified sections:
+  Platform & Stack Constraints: the sample school's journeys visit `main` with a community-only
+  account made through sign-up, and no SIS write reaches it
 Added sections: none
 Removed sections: none
 Deferred placeholders: none
@@ -31,12 +37,15 @@ ibl.ai platform and writes no backend of its own.
 - The UI MUST recede: neutral before accent, and nothing new that competes for attention
   without the maintainer's approval. Everything that starts a row in a column MUST start on one
   vertical line, checked with `getBoundingClientRect`, not by eye.
-- Admin-only setup MUST be an SDK `OnboardingShell` screen outside the app shell, not a tab.
+- The admin's first-run setup MUST be the SDK `OnboardingShell` screen inside the app shell, as
+  in the first SIS, never a tab of another page.
 - Pages MUST meet WCAG 2.1 AA: every control has an accessible name and is reachable by
   keyboard, and the e2e journeys run axe on every page they visit.
 
 Rationale: the workspace's standing requirement for apps on the SDK
-(`smooth notes workspace apps-built-on-the-sdk`, corrected by `smooth show b75be6bf`).
+(`smooth notes workspace apps-built-on-the-sdk`, corrected by `smooth show b75be6bf`). The
+first-run placement departs on purpose from that note, which puts setup outside the shell: the
+first SIS and recruit run it inside (maintainer's decision, 2026-10-31).
 
 ### II. Existing Endpoints Only
 
@@ -51,7 +60,9 @@ Rationale: the workspace's standing requirement for apps on the SDK
   it under "Waiting on the Platform" with what the SIS does today, what it needs, and the pull
   request when one carries it.
 - Every page and request MUST be scoped to the platform in the URL (`/platform/[tenantKey]`);
-  nothing defaults to, lands on or signs in to `main`.
+  nothing defaults to, lands on or signs in to `main`. The one exception is the community
+  platform (`main`) for a person who holds no other platform: they land on the sample school
+  there, and every SIS write opens the upgrade dialog instead.
 
 Rationale: kept from the first SIS (rule of 2026-10-09, confirmed 2026-11-30): a new endpoint
 is the platform's decision, so the SIS proposes it and never writes it.
@@ -61,7 +72,8 @@ is the platform's decision, so the SIS proposes it and never writes it.
 - A failed or blocked operation MUST show its error where the user acted. The UI MUST NOT
   report a success the platform has not confirmed.
 - A stand-in MUST NOT imitate a missing backend; the activity-derived attendance removed on
-  2026-10-09 is the precedent.
+  2026-10-09 is the precedent. The community platform's sample school (Principle II) is the one
+  stand-in allowed: it answers the SIS's reads there and never reaches the platform.
 - A capability that depends on platform settings (the writable gradebook flag, automated
   signups, JWT lifetime) MUST be proven on the target platform by a probe before a feature
   relies on it; when it is off, the UI says so plainly.
@@ -73,8 +85,9 @@ Rationale: an SIS that fakes a save loses a grade or an enrollment without anyon
 ### IV. Student Records Stay Private
 
 - Access MUST follow the signed-in user's role on the platform in the URL. Admin means
-  `is_admin` there, and admin surfaces need admin AND Admin mode. The UI gate mirrors the
-  platform's permission check and never replaces it.
+  `is_admin` there; every write and every admin-only tool (Setup, Messages, the footer's admin
+  actions) needs admin AND Admin mode, while an admin in User mode keeps read-only access to the
+  other admin pages. The UI gate mirrors the platform's permission check and never replaces it.
 - Sign-in, sessions and tokens MUST come from the SDK and the Auth SPA. The SIS MUST NOT mint,
   refresh or store a credential of its own; a credential the platform does not hand over is a
   gap under "Waiting on the Platform" in the feature's spec.
@@ -132,7 +145,9 @@ only a journey on a real platform proves that.
 - A native shell (Tauri), when there is one, points `build.devUrl` and `build.frontendDist` at
   the deployed app's host with no `beforeDevCommand`, and holds no app logic.
 - Development and e2e run on a throwaway platform, never `main`, with test accounts created by
-  script.
+  script. The one exception is the sample school's journeys: they visit `main` with a
+  community-only account made once through sign-up, which no platform token can create, and no
+  SIS write reaches `main`.
 
 ## Development Workflow
 
@@ -161,4 +176,4 @@ only a journey on a real platform proves that.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p sis <term>`), which holds the first SIS's lessons.
 
-**Version**: 3.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
+**Version**: 4.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
