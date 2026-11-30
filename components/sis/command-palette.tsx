@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -25,7 +34,6 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-  CommandSeparator,
 } from "@/components/ui/command";
 import { EntityAvatar } from "@/components/sis/entity-avatar";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
@@ -47,14 +55,22 @@ export function useCommandPalette() {
 /** ⌘K: students and staff from the directory search, courses from the section list, plus navigation and "New …" actions. */
 export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  const open = useCallback(() => setIsOpen(true), []);
+  // Focus goes back to what opened the palette (the sidebar's Search), not to the page.
+  const opener = useRef<HTMLElement | null>(null);
+  const open = useCallback(() => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setIsOpen(true);
+  }, []);
   const close = useCallback(() => setIsOpen(false), []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setIsOpen((v) => !v);
+        setIsOpen((v) => {
+          if (!v) opener.current = document.activeElement as HTMLElement | null;
+          return !v;
+        });
       }
     };
     document.addEventListener("keydown", onKey);
@@ -64,7 +80,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
   return (
     <PaletteContext.Provider value={{ open, close }}>
       {children}
-      <CommandPalette open={isOpen} onOpenChange={setIsOpen} />
+      <CommandPalette open={isOpen} onOpenChange={setIsOpen} opener={opener} />
     </PaletteContext.Provider>
   );
 }
@@ -72,9 +88,11 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
 function CommandPalette({
   open,
   onOpenChange,
+  opener,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
+  opener: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations("palette");
   const tn = useTranslations("nav");
@@ -116,7 +134,6 @@ function CommandPalette({
           ["inviteStudent", "/students?invite=1"],
           ["inviteStaff", "/staff?invite=1"],
           ["importStudents", "/students?import=1"],
-          ["newSection", "/courses?new=1"],
           ["newGroup", "/groups?new=1"],
           ["newEmail", "/messages"],
         ] as const
@@ -149,6 +166,7 @@ function CommandPalette({
       title={tc("search")}
       description={t("description")}
       className="top-4 sm:top-1/3"
+      finalFocus={opener}
     >
       <Command shouldFilter={false} className="rounded-xl">
         <CommandInput
@@ -157,13 +175,14 @@ function CommandPalette({
           value={query}
           onValueChange={setQuery}
         />
+        {/* Outside the list: a listbox holds options and groups only. */}
+        {q && error ? (
+          <p role="alert" className="text-destructive px-3 py-2 text-xs">
+            {errorMessage(error, tc("errorGeneric"))}
+          </p>
+        ) : null}
         <CommandList className="max-h-[50dvh] sm:max-h-[60vh]">
           {query.trim() === q && !isFetching ? <CommandEmpty>{t("noResults")}</CommandEmpty> : null}
-          {q && error ? (
-            <p role="alert" className="text-destructive px-3 py-2 text-xs">
-              {errorMessage(error, tc("errorGeneric"))}
-            </p>
-          ) : null}
           {students.length ? (
             <CommandGroup heading={tn("students")}>
               {students.map((p) => (
@@ -209,7 +228,6 @@ function CommandPalette({
               ))}
             </CommandGroup>
           ) : null}
-          <CommandSeparator />
           {creates.length ? (
             <CommandGroup heading={tc("create")}>
               {creates.map(([key, path]) => (

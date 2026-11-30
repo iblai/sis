@@ -66,3 +66,39 @@ export function average(values: readonly (number | null | undefined)[]): number 
   if (!nums.length) return null;
   return nums.reduce((a, b) => a + b, 0) / nums.length;
 }
+
+export type PolicyError =
+  | "type"
+  | "count"
+  | "drop"
+  | "weight"
+  | "total"
+  | "duplicate"
+  | "cutoff"
+  | "order";
+
+/**
+ * What would make Studio's grading policy wrong, or null: every assignment
+ * type named, counted (≥ 1), dropping fewer than it counts and weighted 0–100,
+ * the weights adding up to 100; each cutoff letter once, 0–100 and lower than
+ * the one listed before it. A blank letter is a cutoff the save drops.
+ */
+export function gradingPolicyError(
+  graders: readonly { type: string; min_count: number; drop_count: number; weight: number }[],
+  cutoffs: readonly { letter: string; cut: string }[],
+): PolicyError | null {
+  for (const g of graders) {
+    if (!g.type.trim()) return "type";
+    if (!Number.isInteger(g.min_count) || g.min_count < 1) return "count";
+    if (!Number.isInteger(g.drop_count) || g.drop_count < 0 || g.drop_count >= g.min_count)
+      return "drop";
+    if (!(g.weight >= 0 && g.weight <= 100)) return "weight";
+  }
+  if (graders.length && graders.reduce((s, g) => s + g.weight, 0) !== 100) return "total";
+  const kept = cutoffs.filter((c) => c.letter.trim());
+  if (new Set(kept.map((c) => c.letter.trim())).size !== kept.length) return "duplicate";
+  const cuts = kept.map((c) => (c.cut.trim() === "" ? NaN : Number(c.cut)));
+  if (cuts.some((c) => !(c >= 0 && c <= 100))) return "cutoff";
+  if (cuts.some((c, i) => i > 0 && c >= cuts[i - 1])) return "order";
+  return null;
+}

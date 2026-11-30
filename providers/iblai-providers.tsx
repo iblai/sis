@@ -85,6 +85,9 @@ function Providers({ children }: { children: ReactNode }) {
         storageService,
         { 401: () => redirectToAuthSpa(undefined, undefined, true) },
         config.studioUrl(),
+        undefined,
+        // The SDK's LMS and Studio calls (the Profile save) go through the DM's edX proxy too.
+        { edxProxy: true },
       );
     } catch (e) {
       console.error("[ibl.ai] initializeDataLayer failed:", e);

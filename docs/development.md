@@ -22,8 +22,7 @@ allowed redirect origin of that platform (ask your operator otherwise). Open
 ## Environment
 
 Nothing is required against hosted `iblai.app`. Copy `.env.example` to
-`.env.local` to override the service URLs (self-hosting) or the micro-frontend
-host (`NEXT_PUBLIC_MFE_URL`, the embedded gradebook). `iblai.env` holds the
+`.env.local` to override the service URLs (self-hosting). `iblai.env` holds the
 platform shorthand used by the vibe skills (`DOMAIN`, `PLATFORM`, `TOKEN`) — it is
 gitignored. `/iblai-vibe-connect` writes it: run that from an empty directory and move the
 file here, never from this root (it would set `NEXT_PUBLIC_MAIN_TENANT_KEY` to the picked
@@ -40,7 +39,7 @@ platform).
    `tenant=` is added only when the URL or the session names a platform; the
    community platform is never named.
 3. The Auth SPA returns to `/sso-login-complete?data=…`; the SDK's `SsoLogin`
-   stores `axd_token`, `dm_token`, `edx_jwt_token`, `userData`, `current_tenant`.
+   stores `axd_token`, `dm_token`, `userData`, `current_tenant`.
    `lib/iblai/sso-redirect.ts` sanitizes the landing path and resets it to `/`
    when it names another platform.
 4. `/` and any path without a platform (`/students`, `/courses/…`) go through
@@ -60,11 +59,11 @@ platform).
 
 ## The three backends
 
-| Slice                   | Base               | Auth                                             | Carries                                                                                                                                                             |
-| ----------------------- | ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `lib/sis/api.ts`        | `<apiBase>/dm`     | `Authorization: Token <dm_token>`                | directory (platform users), demographics, field definitions, platform metadata, groups, invitations, watched groups, reports, credentials, announcements, analytics |
-| `lib/sis/lms-api.ts`    | `<apiBase>/lms`    | `Authorization: JWT <edx_jwt_token>`, no cookies | roster, course roles, import, enrollments, progress, course home header, gradebook, course email, tasks, org roles                                                  |
-| `lib/sis/studio-api.ts` | `<apiBase>/studio` | same                                             | the section list (`home/courses`), reruns (`/api/ibl/manage/course/`), course details, grading policy                                                               |
+| Slice                   | Base                | Auth                                                               | Carries                                                                                                                                                             |
+| ----------------------- | ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/sis/api.ts`        | `<apiBase>/dm`      | `Authorization: Token <dm_token>`                                  | directory (platform users), demographics, field definitions, platform metadata, groups, invitations, watched groups, reports, credentials, announcements, analytics |
+| `lib/sis/lms-api.ts`    | `<dmUrl>/v1/lms`    | `Authorization: Token <dm_token>`, no cookies (the DM's edX proxy) | roster, course roles, import, enrollments, progress, course home header, gradebook, course email, tasks                                                             |
+| `lib/sis/studio-api.ts` | `<dmUrl>/v1/studio` | same                                                               | the section list (`home/courses`), course details, grading policy                                                                                                   |
 
 All three share `lib/sis/base-query.ts`: `credentials: "omit"` (the gateway answers
 `Access-Control-Allow-Origin: *`), a stale-tab guard, a 401 → sign in again.
@@ -83,9 +82,10 @@ changed meanwhile (last writer wins otherwise).
   the LMS) manages the whole school and, through ibl's implied-rights patch, is
   course staff/instructor on every course of the org — the roster, gradebook,
   teachers, import, email and Studio calls all pass on that.
-- A **teacher** in this version is a platform admin. The Staff page can grant the
-  LMS `org-staff` role (`POST /api/ibl/users/manage/roles/`), which the next
-  version will use as the Teacher role.
+- A **teacher** in this version is a platform admin. The LMS `org-staff` role
+  (`POST /api/ibl/users/manage/roles/`), which the next version will use as the
+  Teacher role, has no route through the DM's edX proxy yet (`TODOS.md`): the
+  Staff page shows it and cannot change it.
 - A **student** opens home, their own record (`/students/<self>`, "Details" in the
   sidebar, read-only), courses and notifications; everything else redirects home
   (`lib/sis/permissions.ts`).

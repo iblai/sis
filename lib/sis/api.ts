@@ -84,7 +84,7 @@ const axd = (family: string, { platformKey, ...params }: AxdParams, rest = "") =
 
 export const sisApi = createApi({
   reducerPath: "sisApi",
-  baseQuery: makeBaseQuery(config.dmUrl(), LOCAL_STORAGE_KEYS.DM_TOKEN, "Token"),
+  baseQuery: makeBaseQuery(config.dmUrl(), LOCAL_STORAGE_KEYS.DM_TOKEN),
   tagTypes: SIS_TAG_TYPES,
   keepUnusedDataFor: 60,
   endpoints: (b) => ({
@@ -563,7 +563,11 @@ export const sisApi = createApi({
       query: ({ courseId, ...p }) =>
         axd("performance", p, `courses/${enc(courseId)}/grading/summary`),
     }),
-    courseGradingAverage: b.query<AxdValue<number | null>, AxdParams & { courseId: string }>({
+    /** The value is a number or `{ average }`, as the platform's overview average is. */
+    courseGradingAverage: b.query<
+      AxdValue<number | { average?: number | null } | null>,
+      AxdParams & { courseId: string }
+    >({
       query: ({ courseId, ...p }) =>
         axd("performance", p, `courses/${enc(courseId)}/grading/average`),
     }),

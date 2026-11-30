@@ -14,7 +14,6 @@ const PUBLIC_KEYS = [
   "NEXT_PUBLIC_MAIN_TENANT_KEY",
   "NEXT_PUBLIC_TAURI_CUSTOM_SCHEME",
   "NEXT_PUBLIC_IBL_PLATFORM",
-  "NEXT_PUBLIC_MFE_URL",
   "NEXT_PUBLIC_APP_NAME",
   "NEXT_PUBLIC_APP_URL",
   "NEXT_PUBLIC_SUPPORT_EMAIL",
@@ -52,7 +51,6 @@ describe("hosted iblai.app defaults", () => {
     expect(config.lmsUrl()).toBe("https://api.iblai.app/lms");
     expect(config.studioUrl()).toBe("https://api.iblai.app/studio");
     expect(config.axdUrl()).toBe("https://api.iblai.app/axd");
-    expect(config.mfeUrl()).toBe("https://apps.learn.iblai.app");
   });
 
   it("names `main` as the community platform", async () => {
@@ -104,15 +102,13 @@ describe("build-time env overrides", () => {
     expect(config.axdUrl()).toBe("https://api.example.org/axd");
   });
 
-  it("honors the community platform key, the sign-in app and the MFE host", async () => {
+  it("honors the community platform key, the sign-in app and the learner app", async () => {
     process.env.NEXT_PUBLIC_MAIN_TENANT_KEY = "community";
     process.env.NEXT_PUBLIC_IBL_PLATFORM = "sis";
-    process.env.NEXT_PUBLIC_MFE_URL = "https://apps.example.org";
     process.env.NEXT_PUBLIC_LMS_APP_URL = "https://lms.example.org";
     const config = await loadConfig();
     expect(config.mainTenantKey()).toBe("community");
     expect(config.iblPlatform()).toBe("sis");
-    expect(config.mfeUrl()).toBe("https://apps.example.org");
     expect(config.lmsAppUrl()).toBe("https://lms.example.org");
   });
 
@@ -142,7 +138,6 @@ describe("distributed (self-hosted) mode", () => {
     expect(config.axdUrl()).toBe("https://base.manager.example.org");
     expect(config.lmsUrl()).toBe("https://learn.example.org");
     expect(config.studioUrl()).toBe("https://studio.learn.example.org");
-    expect(config.mfeUrl()).toBe("https://apps.learn.example.org");
     expect(config.authUrl()).toBe("https://login.example.org");
     expect(config.baseWsUrl()).toBe("wss://asgi.data.example.org");
   });

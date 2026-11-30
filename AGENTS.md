@@ -54,10 +54,11 @@ Three backends carry the data, all through existing endpoints:
    popover search inputs `autoFocus`). Custom components last.
 3. **Three backends are the contract.** DM calls in `lib/sis/api.ts`
    (`Authorization: Token <dm_token>`), LMS calls in `lib/sis/lms-api.ts` and
-   Studio calls in `lib/sis/studio-api.ts` (`Authorization: JWT
-   <edx_jwt_token>`, `credentials: "omit"`, through the gateway
-   `<apiBase>/lms` and `<apiBase>/studio` — never the direct `learn.` hosts,
-   never the SDK's Studio service). Every call names the platform or the
+   Studio calls in `lib/sis/studio-api.ts`: the LMS and Studio through the DM's
+   edX proxy (`<dmUrl>/v1/lms`, `<dmUrl>/v1/studio`) with `Authorization: Token
+   <dm_token>` and `credentials: 'omit'`; never the edX JWT or the direct hosts.
+   The SDK's own LMS and Studio calls take the same route (`initializeDataLayer`'s
+   `{ edxProxy: true }`). Every call names the platform or the
    course. Lists are server-paged; the Courses list (a bounded run list) is
    the one client-side exception. The directory is `GET /api/core/platform/users/`
    (the DM users search is a résumé search and returns no users); the course
@@ -141,7 +142,7 @@ Three backends carry the data, all through existing endpoints:
 
 | Concern                            | File                                                                                          |
 | ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| Config & service URLs              | `lib/iblai/config.ts` (`dmUrl`, `lmsUrl`, `studioUrl`, `mfeUrl`)                              |
+| Config & service URLs              | `lib/iblai/config.ts` (`dmUrl`, `lmsUrl`, `studioUrl`)                                        |
 | Platform resolution, admin check   | `lib/iblai/tenant.ts`, `components/tenant-redirect.tsx`                                       |
 | First run (house journeys)         | `lib/iblai/house-journeys.ts`, `components/house/`                                            |
 | Sample school (community platform) | `lib/sis/sample/school.ts`, `lib/sis/sample/respond.ts`, `components/house/sample-notice.tsx` |

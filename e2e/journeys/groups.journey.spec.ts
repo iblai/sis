@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { STUDENT, open, pickUser, toast } from "../helpers";
+import { STUDENT, open, pickUser, seeded, toast } from "../helpers";
 
 /**
  * Groups journey — DM user groups on the throwaway platform: one group is
@@ -118,5 +118,85 @@ test.describe("groups journey", () => {
     await page.waitForURL((url) => /\/groups\/?$/.test(url.pathname), { timeout: 15_000 });
     await page.getByLabel("Search", { exact: true }).fill(NAME);
     await expect(page.getByText("No group matches")).toBeVisible({ timeout: 15_000 });
+  });
+});
+
+test.describe("groups journey — touch pass", () => {
+  const LONG = "W".repeat(255);
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("G8 · with the member read failed, the group page offers no Add, Add All or Remove", async ({
+    page,
+  }) => {
+    const seed = seeded();
+    test.skip(!seed, "run the setup project first");
+    const id = seed!.cohortGroupId;
+    await page.route(new RegExp(`/api/core/user-groups/${id}/\\?include_users=true`), (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { detail: "E2E outage" } })
+        : route.abort(),
+    );
+    await open(page, `/groups/${id}`);
+    await expect(page.getByText("E2E outage")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "Add a Member" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Add All" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove", exact: true })).toHaveCount(0);
+  });
+
+  test("G9 · a 255-character group name keeps the Delete confirmation's buttons on screen", async ({
+    page,
+  }) => {
+    const id = 987_654_321;
+    await page.route(new RegExp(`/api/core/user-groups/${id}/`), (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            json: { id, name: LONG, platform: 1, platform_key: "e2e", description: "", users: [] },
+          })
+        : route.abort(),
+    );
+    await open(page, `/groups/${id}`);
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm).toBeVisible();
+    const width = page.viewportSize()!.width;
+    for (const name of ["Delete", "Cancel"]) {
+      const box = await confirm.getByRole("button", { name, exact: true }).boundingBox();
+      expect((box?.x ?? width) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+    }
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toHaveCount(0);
+  });
+
+  test("G10 · a group's name stops at the platform's 255 characters", async ({ page }) => {
+    await open(page, "/groups?new=1", { dialog: "New Group" });
+    await expect(page.locator("#group-name")).toHaveAttribute("maxlength", "255");
+    await page.keyboard.press("Escape");
+  });
+
+  test("G11 · a long group name ends in an ellipsis instead of widening the Groups table", async ({
+    page,
+  }) => {
+    await page.route(/\/api\/core\/user-groups\/\?/, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({
+            json: {
+              count: 1,
+              next: null,
+              previous: null,
+              results: [
+                { id: 987_654_321, name: LONG, platform: 1, platform_key: "e2e", description: "" },
+              ],
+            },
+          })
+        : route.abort(),
+    );
+    await open(page, "/groups", /^Groups\b/);
+    const table = page.locator("table");
+    await expect(table.getByRole("link")).toBeVisible({ timeout: 30_000 });
+    expect((await table.boundingBox())?.width ?? Infinity).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
   });
 });

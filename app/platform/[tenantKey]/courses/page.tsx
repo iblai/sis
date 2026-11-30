@@ -85,13 +85,13 @@ function CoursesView() {
         description={t("description")}
         actions={
           isLiveAdmin ? (
-            <Button
-              size="sm"
-              className="ibl-button-primary"
-              onClick={() => router.replace(href("/courses?new=1"))}
-            >
-              <Plus data-icon="inline-start" /> {t("newSection")}
-            </Button>
+            <>
+              {/* Studio's rerun has no route through the DM's edX proxy yet (TODOS.md). */}
+              <span className="text-muted-foreground text-xs">{t("newCourseUnavailable")}</span>
+              <Button size="sm" className="ibl-button-primary" disabled>
+                <Plus data-icon="inline-start" /> {t("newSection")}
+              </Button>
+            </>
           ) : null
         }
         toolbar={

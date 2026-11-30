@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/sis/page-header";
 import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { EmptyState } from "@/components/sis/empty-state";
 import { LoadError } from "@/components/sis/load-error";
+import { NotFoundState, isNotFound } from "@/components/sis/not-found-state";
 import { EntityAvatar } from "@/components/sis/entity-avatar";
 import { UserPicker } from "@/components/sis/user-picker";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
@@ -37,11 +38,13 @@ export default function GroupPage() {
   const tc = useTranslations("common");
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
+  const valid = Number.isInteger(id) && id > 0;
   const router = useRouter();
   const { tenantKey, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
-  const group = useUserGroupQuery(id, { skip: !Number.isFinite(id) });
+  const group = useUserGroupQuery(id, { skip: !valid });
+  const missing = !valid || isNotFound(group.error);
   const [update, updateState] = useUpdateUserGroupMutation();
   const [remove, removeState] = useDeleteUserGroupMutation();
   const [search] = useLazyPlatformUsersQuery();
@@ -51,10 +54,14 @@ export default function GroupPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const users = group.data?.users ?? [];
-  useBreadcrumbs([
-    { label: tn("groups"), href: href("/groups") },
-    { label: group.data?.name ?? String(id), href: href(`/groups/${id}`) },
-  ]);
+  useBreadcrumbs(
+    missing
+      ? [{ label: tn("groups"), href: href("/groups") }]
+      : [
+          { label: tn("groups"), href: href("/groups") },
+          { label: group.data?.name ?? String(id), href: href(`/groups/${id}`) },
+        ],
+  );
 
   const setMembers = async (ids: number[], message: string) => {
     try {
@@ -107,6 +114,16 @@ export default function GroupPage() {
     }
   };
 
+  if (missing) {
+    return (
+      <NotFoundState
+        icon={<UsersRound />}
+        title={t("notFound")}
+        list={{ href: href("/groups"), label: tn("groups") }}
+      />
+    );
+  }
+
   return (
     <PageGate loading={group.isLoading}>
       <PageHeader
@@ -157,7 +174,7 @@ export default function GroupPage() {
                     >
                       {displayName(u)}
                     </Link>
-                    <span className="text-muted-foreground hidden truncate text-xs sm:inline">
+                    <span className="text-muted-foreground hidden max-w-[50%] truncate text-xs sm:inline">
                       {u.email}
                     </span>
                     {isLiveAdmin ? (
@@ -181,7 +198,8 @@ export default function GroupPage() {
               </ul>
             )}
           </section>
-          {isLiveAdmin ? (
+          {/* Writes replace the whole member list: none without the list they start from. */}
+          {isLiveAdmin && group.data ? (
             <div className="space-y-4">
               <section className="space-y-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
                 <h2 className="text-sm font-semibold text-gray-900">{t("addMember")}</h2>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { LoadError } from "@/components/sis/load-error";
 import { SimpleSelect } from "@/components/sis/simple-select";
 import { UserPicker } from "@/components/sis/user-picker";
@@ -24,6 +25,7 @@ import {
   useUpdateCourseDetailsMutation,
   useUpdateCourseGradingMutation,
 } from "@/lib/sis/studio-api";
+import { gradingPolicyError, type PolicyError } from "@/lib/sis/grades";
 import { WEEKDAYS, type Section, type SisMetadata, type Weekday } from "@/lib/sis/metadata";
 import { upsertSection, type SectionRow } from "@/lib/sis/sections";
 import type { CourseGrading, CourseRole, PlatformUser, StudioCourseDetails } from "@/lib/sis/types";
@@ -61,6 +63,9 @@ export function SettingsTab({ courseId, row }: { courseId: string; row?: Section
 }
 
 const day = (v?: string | null) => (v ? v.slice(0, 10) : "");
+/** A date as Studio stores it: an unchanged day sends the stored value back, not a rewritten time. */
+const stamp = (value: string, stored: string | null | undefined, time: string) =>
+  !value ? null : stored && value === day(stored) ? stored : `${value}T${time}Z`;
 
 function DatesCard({ courseId }: { courseId: string }) {
   const t = useTranslations("courses.settings");
@@ -102,10 +107,10 @@ function DatesForm({ courseId, details }: { courseId: string; details: StudioCou
         courseId,
         body: {
           ...details,
-          start_date: form.start ? `${form.start}T00:00:00Z` : null,
-          end_date: form.end ? `${form.end}T23:59:59Z` : null,
-          enrollment_start: form.enrollStart ? `${form.enrollStart}T00:00:00Z` : null,
-          enrollment_end: form.enrollEnd ? `${form.enrollEnd}T23:59:59Z` : null,
+          start_date: stamp(form.start, details.start_date, "00:00:00"),
+          end_date: stamp(form.end, details.end_date, "23:59:59"),
+          enrollment_start: stamp(form.enrollStart, details.enrollment_start, "00:00:00"),
+          enrollment_end: stamp(form.enrollEnd, details.enrollment_end, "23:59:59"),
           self_paced: form.selfPaced,
         },
       }).unwrap();
@@ -333,6 +338,7 @@ function TeachersCard({ courseId }: { courseId: string }) {
   const instructors = useRoleMembersQuery({ courseId, rolename: "instructor" });
   useGateLoading(staff.isLoading || instructors.isLoading);
   const [picked, setPicked] = useState<PlatformUser | null>(null);
+  const [removing, setRemoving] = useState<{ email: string; name: string; rolename: CourseRole }>();
   const [modify, { isLoading }] = useModifyAccessMutation();
   const change = async (identifier: string, rolename: CourseRole, action: "allow" | "revoke") => {
     try {
@@ -358,25 +364,28 @@ function TeachersCard({ courseId }: { courseId: string }) {
         <p className="text-muted-foreground mt-1 text-sm">—</p>
       ) : (
         <ul className="mt-1 space-y-1 text-sm">
-          {q.data!.users.map((u) => (
-            <li key={u.username} className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate">
-                {[u.first_name, u.last_name].filter(Boolean).join(" ") || u.username}
-                <span className="text-muted-foreground ml-2 text-xs">{u.email}</span>
-              </span>
-              {isLiveAdmin ? (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  disabled={isLoading}
-                  onClick={() => void change(u.email, rolename, "revoke")}
-                  aria-label={t("removeTeacher")}
-                >
-                  <X />
-                </Button>
-              ) : null}
-            </li>
-          ))}
+          {q.data!.users.map((u) => {
+            const name = [u.first_name, u.last_name].filter(Boolean).join(" ") || u.username;
+            return (
+              <li key={u.username} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate">
+                  {name}
+                  <span className="text-muted-foreground ml-2 text-xs">{u.email}</span>
+                </span>
+                {isLiveAdmin ? (
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={isLoading}
+                    onClick={() => setRemoving({ email: u.email, name, rolename })}
+                    aria-label={t("removeTeacher")}
+                  >
+                    <X />
+                  </Button>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -386,6 +395,19 @@ function TeachersCard({ courseId }: { courseId: string }) {
       <p className="text-muted-foreground text-xs">{t("teachersHint")}</p>
       {list(t("courseStaff"), "staff", staff)}
       {list(t("courseInstructors"), "instructor", instructors)}
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(open) => !open && setRemoving(undefined)}
+        title={t("removeTeacherTitle", { name: removing?.name ?? "" })}
+        description={t("removeTeacherBody")}
+        confirmLabel={t("removeTeacher")}
+        destructive
+        loading={isLoading}
+        onConfirm={async () => {
+          if (removing) await change(removing.email, removing.rolename, "revoke");
+          setRemoving(undefined);
+        }}
+      />
       {isLiveAdmin ? (
         <div className="flex items-end gap-2">
           <div className="min-w-0 flex-1">
@@ -445,7 +467,17 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
   );
   const [save, { isLoading }] = useUpdateCourseGradingMutation();
   const total = graders.reduce((s, g) => s + (Number(g.weight) || 0), 0);
+  const policyError = gradingPolicyError(
+    graders.map((g) => ({
+      ...g,
+      min_count: Number(g.min_count),
+      drop_count: Number(g.drop_count),
+      weight: Number(g.weight),
+    })),
+    cutoffs,
+  );
   const submit = async () => {
+    if (policyError) return;
     try {
       await save({
         courseId,
@@ -498,6 +530,7 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
                       })
                     }
                     className="h-7 min-w-28 text-xs"
+                    aria-label={`${t("assignmentType")} ${i + 1}`}
                   />
                 </td>
                 <td className="py-1 pr-2">
@@ -508,6 +541,7 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
                     disabled={!isLiveAdmin}
                     onChange={(e) => edit(i, { min_count: Number(e.target.value) })}
                     className="h-7 w-16 text-xs"
+                    aria-label={`${t("count")} ${i + 1}`}
                   />
                 </td>
                 <td className="py-1 pr-2">
@@ -518,6 +552,7 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
                     disabled={!isLiveAdmin}
                     onChange={(e) => edit(i, { drop_count: Number(e.target.value) })}
                     className="h-7 w-16 text-xs"
+                    aria-label={`${t("drop")} ${i + 1}`}
                   />
                 </td>
                 <td className="py-1 pr-2">
@@ -529,6 +564,7 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
                     disabled={!isLiveAdmin}
                     onChange={(e) => edit(i, { weight: Number(e.target.value) })}
                     className="h-7 w-16 text-xs"
+                    aria-label={`${t("weight")} ${i + 1}`}
                   />
                 </td>
                 <td className="py-1">
@@ -609,12 +645,18 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
           ) : null}
         </div>
       </div>
+      {/* The red total already says why a total off 100 cannot be saved. */}
+      {policyError && policyError !== "total" ? (
+        <p className="text-destructive text-xs">
+          {t(`policyErrors.${policyError as Exclude<PolicyError, "total">}`)}
+        </p>
+      ) : null}
       {isLiveAdmin ? (
         <div className="flex justify-end">
           <Button
             size="sm"
             className="ibl-button-primary"
-            disabled={isLoading}
+            disabled={isLoading || !!policyError}
             onClick={() => void submit()}
           >
             {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}

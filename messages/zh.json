@@ -31,7 +31,9 @@
     "search": "搜索",
     "showing": "第 {from}–{to} 项，共 {count, plural, one {# {label}} other {# {label}}}",
     "user": "用户",
-    "yes": "是"
+    "yes": "是",
+    "notFoundBody": "此平台上没有与此链接对应的内容，可能已被删除。",
+    "backTo": "返回{page}"
   },
   "shell": {
     "adminMode": "管理模式",
@@ -92,7 +94,6 @@
     "inviteStudent": "邀请学生",
     "newEmail": "新邮件",
     "newGroup": "新建分组",
-    "newSection": "新建课程",
     "noResults": "没有结果。",
     "placeholder": "搜索学生、教职工和课程…",
     "toClose": "关闭",
@@ -130,7 +131,6 @@
     "onboarding": {
       "body": "添加学年、学期和年级，邀请学生，并把课程放入学期。",
       "inviteStudent": "邀请一位学生",
-      "newSection": "创建一门课程",
       "setUp": "设置学校",
       "steps": {
         "sections": {
@@ -246,7 +246,7 @@
     "importDialog": {
       "allGood": "所有行都已接受。",
       "csv": "CSV 行",
-      "description": "每位学生一行：邮箱、用户名、姓名、国家。已有账号会被选课；平台允许自动注册时，新邮箱会获得账号。",
+      "description": "每行一名学生：邮箱、用户名、姓名、国家。文件中的每个人都必须已在平台上拥有账号：请先邀请新学生。",
       "done": "{count, plural, one {已导入 # 位学生} other {已导入 # 位学生}}，{refused} 位被拒绝",
       "file": "或选择一个 CSV 文件",
       "pickSection": "选择一门课程",
@@ -289,9 +289,10 @@
       },
       "visibleToStudent": "学生也能读取这份档案——这里的任何内容都不会对其隐藏。",
       "deactivateTitle": "停用此成员资格？",
-      "deactivateBody": "被停用的成员无法登录此平台，在成员资格重新启用之前其档案在此无法读取。离校的学生应保留成员资格，改为将学籍状态设为“已退学”。"
+      "deactivateBody": "被停用的成员无法登录此平台，在成员资格重新启用之前其档案在此无法读取。离校的学生应保留成员资格，改为将学籍状态设为“已退学”。",
+      "notFound": "未找到该学生"
     },
-    "searchPlaceholder": "搜索学生…",
+    "searchPlaceholder": "按用户名或邮箱搜索…",
     "status": {
       "active": "活跃",
       "all": "任意状态",
@@ -425,7 +426,8 @@
       },
       "generateCertificates": "生成结业证书",
       "issue": "颁发",
-      "pickSection": "选择一门课程"
+      "pickSection": "选择一门课程",
+      "certificatesTitle": "为 {course} 生成结业证书？"
     },
     "revoke": "撤销",
     "revokeBody": "证书会以“已撤销”状态保留在记录中，并附上你给出的原因。",
@@ -491,7 +493,9 @@
       "subject": "科目",
       "submit": "创建课程",
       "term": "学期",
-      "title": "新建课程"
+      "title": "新建课程",
+      "runInvalid": "只能包含字母、数字和 _ - . ~，不能有空格。",
+      "unavailable": "本应用暂时无法创建该课程：目前请在 Studio 中重新运行。"
     },
     "selfPaced": "自定进度",
     "settings": {
@@ -535,7 +539,18 @@
       "teachersHint": "学习平台上的课程人员。添加教师也会为其选课。",
       "term": "学期",
       "weight": "权重 %",
-      "weightTotal": "权重合计 {total}%"
+      "weightTotal": "权重合计 {total}%",
+      "removeTeacherTitle": "将 {name} 从本课程移除？",
+      "removeTeacherBody": "其在本课程中的角色将被移除；账号和其他课程保持不变。",
+      "policyErrors": {
+        "type": "每种作业类型都需要名称。",
+        "count": "数量须为不小于 1 的整数。",
+        "drop": "舍弃须为小于数量的整数。",
+        "weight": "每项权重须在 0 到 100 之间。",
+        "duplicate": "每个等级在分数线中只能出现一次。",
+        "cutoff": "每条分数线须在 0 到 100 之间。",
+        "order": "每条分数线须低于前一条。"
+      }
     },
     "tabs": {
       "gradebook": "成绩册",
@@ -550,7 +565,9 @@
       "thu": "周四",
       "tue": "周二",
       "wed": "周三"
-    }
+    },
+    "notFound": "未找到该课程",
+    "newCourseUnavailable": "目前请在 Studio 中创建新课程。"
   },
   "roster": {
     "columns": {
@@ -583,21 +600,18 @@
       "history": "历史",
       "noHistory": "还没有修改记录。",
       "possible": "满分",
-      "saved": "成绩已保存"
-    },
-    "embed": {
-      "description": "学习平台的成绩册，以你的身份登录。",
-      "title": "成绩册"
+      "saved": "成绩已保存",
+      "invalid": "得分须在 0 到满分之间，满分须大于 0。",
+      "refused": "学习平台拒绝了这个成绩。"
     },
     "flagOff": {
-      "body": "本平台未开放成绩册 API；请改用内嵌的成绩册。",
+      "body": "本平台未开放成绩册 API，因此无法在此查看或修改成绩。",
       "title": "成绩册 API 未启用"
     },
     "frozen": "成绩已冻结",
     "hint": "点击分数即可附原因修改；总分和等级由学习平台计算。",
     "noMatch": "没有匹配的学习者",
     "none": "成绩册里还没有学习者。",
-    "openEmbed": "在成绩册中打开",
     "searchPlaceholder": "查找学习者…"
   },
   "staff": {
@@ -625,25 +639,26 @@
       "courseStaff": "人员",
       "joined": "加入时间",
       "makeAdmin": "设为管理员",
-      "makeTeacher": "设为教师",
       "no": "否",
       "removeAdmin": "取消管理员",
-      "removeTeacher": "取消教师",
       "roles": "角色",
       "sectionsHint": "此人在学习平台上拥有角色的课程。",
       "sectionsTaught": "任教课程",
       "teacher": "教师",
-      "teacherGranted": "已成为教师",
       "teacherHint": "教师在学习平台上拥有 org-staff 角色：每门课程的人员",
-      "teacherRemoved": "不再是教师",
       "v1Note": "在此版本中教师即平台管理员；“教师”角色为下一版本做准备。",
-      "yes": "是"
+      "yes": "是",
+      "notFound": "未找到该教职工",
+      "confirmMakeAdmin": "将 {name} 设为平台管理员？",
+      "confirmRemoveAdmin": "取消 {name} 的平台管理员身份？",
+      "roleRemoveBody": "其账号保留；只移除该角色。",
+      "teacherUnavailable": "教师角色暂时无法在此更改。"
     },
     "roles": {
       "admin": "管理员",
       "teacher": "教师"
     },
-    "searchPlaceholder": "搜索教职工…"
+    "searchPlaceholder": "按用户名或邮箱搜索…"
   },
   "groups": {
     "countLabel": "个分组",
@@ -664,7 +679,8 @@
       "description": "此分组的成员",
       "noMembers": "还没有成员。",
       "pickUser": "选择一位成员",
-      "removed": "成员已移除"
+      "removed": "成员已移除",
+      "notFound": "未找到该分组"
     },
     "dialog": {
       "created": "分组“{name}”已创建",
@@ -752,7 +768,9 @@
       "add": "添加一行",
       "conflict": "其他人同时修改了这个列表——请刷新后重试。",
       "empty": "还没有内容——添加一行。",
-      "saved": "已保存"
+      "saved": "已保存",
+      "outOfRange": "{label}须为 {min} 到 {max} 之间的整数。",
+      "endsBeforeStart": "“{name}”的结束早于开始。"
     },
     "fields": {
       "active": "启用",
@@ -772,7 +790,14 @@
       "seed": "填入默认字段",
       "seeded": "{count, plural, =0 {所有默认字段均已存在} one {已添加 # 个字段} other {已添加 # 个字段}}",
       "slug": "键名",
-      "type": "类型"
+      "type": "类型",
+      "types": {
+        "text": "文本",
+        "number": "数字",
+        "date": "日期",
+        "select": "选项列表",
+        "boolean": "复选框"
+      }
     },
     "invalidVersion": "本平台上的学校数据使用了比本应用更新的格式。",
     "levels": {
@@ -782,7 +807,8 @@
       "groupName": "{name} 年级分组",
       "hint": "每个年级都可以有一个年级分组；学生档案会在分组间移动学生。",
       "name": "年级",
-      "order": "顺序"
+      "order": "顺序",
+      "groupStays": "“{name}”的年级分组仍保留在平台上：如果不再需要，请在“分组”中删除。"
     },
     "periods": {
       "endTime": "结束",
@@ -810,7 +836,8 @@
       "scaleErrors": {
         "empty": "GPA 等级表中至少保留一个等级。",
         "blankLetter": "GPA 等级表的每一行都需要填写等级。",
-        "duplicateLetter": "每个等级在 GPA 等级表中只能出现一次。"
+        "duplicateLetter": "每个等级在 GPA 等级表中只能出现一次。",
+        "points": "GPA 分值须在 0 到 100 之间。"
       }
     },
     "subjects": {
@@ -835,7 +862,8 @@
       "year": "学年",
       "yearName": "学年",
       "years": "学年",
-      "yearsHint": "一个学年包含它的各个学期。"
+      "yearsHint": "一个学年包含它的各个学期。",
+      "yearInUse": "仍有学期属于“{name}”：请先将它们移到其他学年或删除。"
     }
   },
   "where": {

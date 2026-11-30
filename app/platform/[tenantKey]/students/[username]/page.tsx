@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Award, BookOpen, GraduationCap, IdCard, LayoutGrid, User, UsersRound } from "lucide-react";
@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/sis/page-header";
 import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { LoadingScreen } from "@/components/loading-screen";
 import { LoadError } from "@/components/sis/load-error";
+import { NotFoundState, isNotFound } from "@/components/sis/not-found-state";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useAdminMode, useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { OverviewTab } from "@/components/sis/students/overview-tab";
@@ -28,7 +29,7 @@ import {
   useSetUserLinkMutation,
   useUserLinksQuery,
 } from "@/lib/sis/api";
-import { displayName } from "@/lib/sis/format";
+import { displayName, roleOf } from "@/lib/sis/format";
 
 const ADMIN_TABS = [
   "overview",
@@ -90,10 +91,17 @@ function StudentView() {
     const raw = searchParams.get("tab");
     return (tabs as readonly string[]).includes(raw ?? "") ? (raw as Tab) : "overview";
   }, [searchParams, tabs]);
+  // No navigation: a tab switch must not fetch the route (offline it would drop the page).
   const setTab = useCallback(
-    (value: Tab) => router.replace(value === "overview" ? base : `${base}?tab=${value}`),
-    [router, base],
+    (value: Tab) =>
+      window.history.replaceState(null, "", value === "overview" ? base : `${base}?tab=${value}`),
+    [base],
   );
+  // Staff have their own page; a learner list's link lands there (User mode keeps your own record).
+  const staffPage = isLiveAdmin && !!member && roleOf(member) !== "student";
+  useEffect(() => {
+    if (staffPage) router.replace(href(`/staff/${encodeURIComponent(username)}`));
+  }, [staffPage, router, href, username]);
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const toggleActive = async () => {
@@ -120,6 +128,15 @@ function StudentView() {
     guardians: UsersRound,
   } as const;
 
+  if (isNotFound(links.error) || (links.data && !link)) {
+    return (
+      <NotFoundState
+        icon={<User />}
+        title={t("notFound")}
+        list={{ href: href("/students"), label: tn("students") }}
+      />
+    );
+  }
   if (links.error) {
     return (
       <>
@@ -128,6 +145,7 @@ function StudentView() {
       </>
     );
   }
+  if (staffPage) return <LoadingScreen />;
 
   return (
     <PageGate loading={links.isLoading || directory.isLoading || demographics.isLoading}>

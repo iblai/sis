@@ -10,7 +10,9 @@ import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/sis/page-header";
+import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { LoadError } from "@/components/sis/load-error";
+import { NotFoundState, isNotFound } from "@/components/sis/not-found-state";
 import { FieldRow } from "@/components/sis/inline-field";
 import { StatusPill } from "@/components/sis/status-pill";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
@@ -21,7 +23,7 @@ import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import { usePlatformUsersQuery, useSetUserLinkMutation, useUserLinksQuery } from "@/lib/sis/api";
-import { useRoleMembersQuery, useSetOrgRoleMutation } from "@/lib/sis/lms-api";
+import { useRoleMembersQuery } from "@/lib/sis/lms-api";
 import { displayName, formatDate } from "@/lib/sis/format";
 
 /** One staff member: the platform link (admin / staff flags) and the sections they teach. */
@@ -31,7 +33,7 @@ export default function StaffMemberPage() {
   const locale = useLocale();
   const params = useParams<{ username: string }>();
   const username = decodeURIComponent(params.username);
-  const { tenantKey, org, username: me, href } = useSession();
+  const { tenantKey, username: me, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
   const links = useUserLinksQuery({ platformKey: tenantKey, username });
@@ -44,8 +46,8 @@ export default function StaffMemberPage() {
   });
   const member = directory.data?.results.find((u) => u.username === username);
   const [setLink, linkState] = useSetUserLinkMutation();
-  const [setRole, roleState] = useSetOrgRoleMutation();
   const [showSections, setShowSections] = useState(false);
+  const [confirmAdmin, setConfirmAdmin] = useState(false);
   const sections = useSections({ skip: !showSections });
   const name = displayName(member ?? link ?? { username });
   const base = href(`/staff/${encodeURIComponent(username)}`);
@@ -67,17 +69,16 @@ export default function StaffMemberPage() {
       toastError(err);
     }
   };
-  const toggleTeacher = async () => {
-    if (!link) return;
-    try {
-      await setRole({ username, role: "org-staff", org, active: !link.is_staff }).unwrap();
-      toast.success(link.is_staff ? t("teacherRemoved") : t("teacherGranted"));
-      void links.refetch();
-    } catch (err) {
-      toastError(err);
-    }
-  };
 
+  if (isNotFound(links.error) || (links.data && !link)) {
+    return (
+      <NotFoundState
+        icon={<UserCog />}
+        title={t("notFound")}
+        list={{ href: href("/staff"), label: tn("staff") }}
+      />
+    );
+  }
   if (links.error) {
     return (
       <>
@@ -96,29 +97,33 @@ export default function StaffMemberPage() {
         description={link?.email ?? username}
         actions={
           isLiveAdmin && link && username !== me ? (
-            <>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={roleState.isLoading}
-                onClick={() => void toggleTeacher()}
-              >
-                {roleState.isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
-                {link.is_staff ? t("removeTeacher") : t("makeTeacher")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={linkState.isLoading}
-                onClick={() => void toggleAdmin()}
-              >
-                {linkState.isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
-                {link.is_admin ? t("removeAdmin") : t("makeAdmin")}
-              </Button>
-            </>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={linkState.isLoading}
+              onClick={() => setConfirmAdmin(true)}
+            >
+              {linkState.isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+              {link.is_admin ? t("removeAdmin") : t("makeAdmin")}
+            </Button>
           ) : null
         }
       />
+      {link ? (
+        <ConfirmDialog
+          open={confirmAdmin}
+          onOpenChange={setConfirmAdmin}
+          title={t(link.is_admin ? "confirmRemoveAdmin" : "confirmMakeAdmin", { name })}
+          description={link.is_admin ? t("roleRemoveBody") : t("adminHint")}
+          confirmLabel={t(link.is_admin ? "removeAdmin" : "makeAdmin")}
+          destructive={!!link.is_admin}
+          loading={linkState.isLoading}
+          onConfirm={() => {
+            setConfirmAdmin(false);
+            void toggleAdmin();
+          }}
+        />
+      ) : null}
       <div className="flex-1 overflow-auto p-4 md:p-6">
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
@@ -145,6 +150,9 @@ export default function StaffMemberPage() {
               <FieldRow label={t("joined")}>{formatDate(link?.added_on, locale)}</FieldRow>
             </dl>
             <p className="text-muted-foreground mt-3 text-xs">{t("v1Note")}</p>
+            {isLiveAdmin ? (
+              <p className="text-muted-foreground mt-1 text-xs">{t("teacherUnavailable")}</p>
+            ) : null}
           </section>
           <section className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
             <h2 className="flex items-center gap-1 text-sm font-semibold text-gray-900">

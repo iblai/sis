@@ -90,6 +90,7 @@ export function GroupDialog({
               onChange={(e) => setName(e.target.value)}
               autoFocus
               required
+              maxLength={255}
             />
           </div>
           <div className="space-y-1.5">

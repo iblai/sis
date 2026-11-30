@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { PageHeader } from "@/components/sis/page-header";
 import { PaginationBar } from "@/components/sis/pagination-bar";
 import { EmptyState } from "@/components/sis/empty-state";
+import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { LoadError } from "@/components/sis/load-error";
 import { SimpleSelect } from "@/components/sis/simple-select";
 import { SectionPicker } from "@/components/sis/section-picker";
@@ -50,6 +51,7 @@ export default function CredentialsPage() {
   const [page, setPage] = useState(1);
   const [issuing, setIssuing] = useState<Credential | null>(null);
   const [certCourse, setCertCourse] = useState("");
+  const [confirmCertificates, setConfirmCertificates] = useState(false);
   const credentials = useCredentialsQuery({
     platformKey: tenantKey,
     username,
@@ -69,6 +71,8 @@ export default function CredentialsPage() {
       toast.success(t("certificatesStarted"));
     } catch (err) {
       toastError(err);
+    } finally {
+      setConfirmCertificates(false);
     }
   };
 
@@ -96,7 +100,7 @@ export default function CredentialsPage() {
                 variant="outline"
                 size="sm"
                 disabled={!certCourse || generateState.isLoading}
-                onClick={() => void runCertificates()}
+                onClick={() => setConfirmCertificates(true)}
               >
                 {generateState.isLoading ? (
                   <Spinner size="sm" className="size-4 text-current" />
@@ -109,6 +113,17 @@ export default function CredentialsPage() {
             </>
           ) : null
         }
+      />
+      <ConfirmDialog
+        open={confirmCertificates}
+        onOpenChange={setConfirmCertificates}
+        title={t("certificatesTitle", {
+          course: sections.byCourseId.get(certCourse)?.course.name ?? certCourse,
+        })}
+        description={t("certificatesHint")}
+        confirmLabel={t("generateCertificates")}
+        loading={generateState.isLoading}
+        onConfirm={runCertificates}
       />
       <div className="flex-1 overflow-auto p-4 md:p-6">
         {credentials.error ? (

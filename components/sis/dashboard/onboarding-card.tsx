@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Settings, Sparkles, UserPlus } from "lucide-react";
+import { Settings, Sparkles, UserPlus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/hooks/use-session";
@@ -26,9 +26,6 @@ export function OnboardingCard() {
           </Button>
           <Button variant="outline" render={<Link href={href("/students?invite=1")} />}>
             <UserPlus data-icon="inline-start" /> {t("onboarding.inviteStudent")}
-          </Button>
-          <Button variant="outline" render={<Link href={href("/courses?new=1")} />}>
-            <BookOpen data-icon="inline-start" /> {t("onboarding.newSection")}
           </Button>
         </div>
       </div>

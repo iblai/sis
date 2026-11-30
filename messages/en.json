@@ -31,7 +31,9 @@
     "search": "Search",
     "showing": "{from}–{to} of {count, plural, one {# {label}} other {# {label}}}",
     "user": "User",
-    "yes": "Yes"
+    "yes": "Yes",
+    "notFoundBody": "Nothing on this platform matches this link. It may have been removed.",
+    "backTo": "Back to {page}"
   },
   "shell": {
     "adminMode": "Admin Mode",
@@ -92,7 +94,6 @@
     "inviteStudent": "Invite Student",
     "newEmail": "New Email",
     "newGroup": "New Group",
-    "newSection": "New Course",
     "noResults": "No results.",
     "placeholder": "Search students, staff and courses…",
     "toClose": "to close",
@@ -130,7 +131,6 @@
     "onboarding": {
       "body": "Add the school year, terms and grade levels, invite students, and place your courses in terms.",
       "inviteStudent": "Invite a Student",
-      "newSection": "Create a Course",
       "setUp": "Set Up the School",
       "steps": {
         "sections": {
@@ -246,7 +246,7 @@
     "importDialog": {
       "allGood": "Every row was accepted.",
       "csv": "CSV Rows",
-      "description": "One line per student: email, username, name, country. Existing accounts are enrolled; new emails get an account when the platform allows automated sign-ups.",
+      "description": "One line per student: email, username, name, country. Everyone in the file needs an account on the platform already: invite new students first.",
       "done": "{count, plural, one {# student imported} other {# students imported}}, {refused} refused",
       "file": "Or Pick a CSV File",
       "pickSection": "Pick a course",
@@ -289,9 +289,10 @@
       },
       "visibleToStudent": "The student can read this record too — nothing here is hidden from them.",
       "deactivateTitle": "Deactivate this membership?",
-      "deactivateBody": "A deactivated member cannot sign in to this platform, and their record stays unreadable here until the membership is reactivated. A student who leaves the school keeps the membership: set the enrollment status to Withdrawn instead."
+      "deactivateBody": "A deactivated member cannot sign in to this platform, and their record stays unreadable here until the membership is reactivated. A student who leaves the school keeps the membership: set the enrollment status to Withdrawn instead.",
+      "notFound": "Student Not Found"
     },
-    "searchPlaceholder": "Search students…",
+    "searchPlaceholder": "Search by username or email…",
     "status": {
       "active": "Active",
       "all": "Any Status",
@@ -425,7 +426,8 @@
       },
       "generateCertificates": "Generate Certificates",
       "issue": "Issue",
-      "pickSection": "Pick a course"
+      "pickSection": "Pick a course",
+      "certificatesTitle": "Generate certificates for {course}?"
     },
     "revoke": "Revoke",
     "revokeBody": "The credential stays on record as revoked, with the reason you give.",
@@ -491,7 +493,9 @@
       "subject": "Subject",
       "submit": "Create Course",
       "term": "Term",
-      "title": "New Course"
+      "title": "New Course",
+      "runInvalid": "Letters, digits and _ - . ~ only, without spaces.",
+      "unavailable": "This app can’t create the course yet: for now, rerun it in Studio."
     },
     "selfPaced": "self-paced",
     "settings": {
@@ -535,7 +539,18 @@
       "teachersHint": "Course staff on the learning platform. Adding a teacher also enrolls them.",
       "term": "Term",
       "weight": "Weight %",
-      "weightTotal": "Weights total {total}%"
+      "weightTotal": "Weights total {total}%",
+      "removeTeacherTitle": "Remove {name} from this course?",
+      "removeTeacherBody": "They lose their course role here; their account and their other courses stay.",
+      "policyErrors": {
+        "type": "Every assignment type needs a name.",
+        "count": "Count is a whole number of at least 1.",
+        "drop": "Drop is a whole number below Count.",
+        "weight": "Each weight runs from 0 to 100.",
+        "duplicate": "Each letter appears once among the cutoffs.",
+        "cutoff": "Each cutoff runs from 0 to 100.",
+        "order": "Each cutoff is lower than the one before it."
+      }
     },
     "tabs": {
       "gradebook": "Gradebook",
@@ -550,7 +565,9 @@
       "thu": "Thu",
       "tue": "Tue",
       "wed": "Wed"
-    }
+    },
+    "notFound": "Course Not Found",
+    "newCourseUnavailable": "For now, new courses are made in Studio."
   },
   "roster": {
     "columns": {
@@ -583,21 +600,18 @@
       "history": "History",
       "noHistory": "No overrides yet.",
       "possible": "Possible",
-      "saved": "Grade saved"
-    },
-    "embed": {
-      "description": "The learning platform’s gradebook, signed in as you.",
-      "title": "Gradebook"
+      "saved": "Grade saved",
+      "invalid": "Earned runs from 0 to Possible, and Possible is above 0.",
+      "refused": "The learning platform refused this grade."
     },
     "flagOff": {
-      "body": "This platform does not expose the gradebook API; use the embedded gradebook instead.",
+      "body": "This platform does not expose the gradebook API, so grades can’t be shown or changed here.",
       "title": "Gradebook API not enabled"
     },
     "frozen": "Grades Frozen",
     "hint": "Click a score to override it with a reason; totals and letters are the learning platform’s.",
     "noMatch": "No learner matches",
     "none": "No learners in the gradebook yet.",
-    "openEmbed": "Open in Gradebook",
     "searchPlaceholder": "Find a learner…"
   },
   "staff": {
@@ -625,25 +639,26 @@
       "courseStaff": "Staff",
       "joined": "Joined",
       "makeAdmin": "Make Admin",
-      "makeTeacher": "Make Teacher",
       "no": "No",
       "removeAdmin": "Remove Admin",
-      "removeTeacher": "Remove Teacher",
       "roles": "Roles",
       "sectionsHint": "Courses where this person holds a course role on the learning platform.",
       "sectionsTaught": "Courses Taught",
       "teacher": "Teacher",
-      "teacherGranted": "Made a teacher",
       "teacherHint": "Teachers hold the org-staff role on the learning platform: staff in every course",
-      "teacherRemoved": "No longer a teacher",
       "v1Note": "In this version teachers are platform admins; the Teacher role prepares the next one.",
-      "yes": "Yes"
+      "yes": "Yes",
+      "notFound": "Staff Member Not Found",
+      "confirmMakeAdmin": "Make {name} a platform admin?",
+      "confirmRemoveAdmin": "Remove {name} as a platform admin?",
+      "roleRemoveBody": "They keep their account; only the role goes.",
+      "teacherUnavailable": "The teacher role can’t be changed here yet."
     },
     "roles": {
       "admin": "Admin",
       "teacher": "Teacher"
     },
-    "searchPlaceholder": "Search staff…"
+    "searchPlaceholder": "Search by username or email…"
   },
   "groups": {
     "countLabel": "groups",
@@ -664,7 +679,8 @@
       "description": "Members of this group",
       "noMembers": "No members yet.",
       "pickUser": "Pick a member",
-      "removed": "Member removed"
+      "removed": "Member removed",
+      "notFound": "Group Not Found"
     },
     "dialog": {
       "created": "Group “{name}” created",
@@ -752,7 +768,9 @@
       "add": "Add Row",
       "conflict": "Someone else changed this list meanwhile — reload and try again.",
       "empty": "Nothing here yet — add a row.",
-      "saved": "Saved"
+      "saved": "Saved",
+      "outOfRange": "{label} takes a whole number from {min} to {max}.",
+      "endsBeforeStart": "“{name}” ends before it starts."
     },
     "fields": {
       "active": "Active",
@@ -772,7 +790,14 @@
       "seed": "Seed Defaults",
       "seeded": "{count, plural, =0 {Every default field already exists} one {# field added} other {# fields added}}",
       "slug": "Key",
-      "type": "Type"
+      "type": "Type",
+      "types": {
+        "text": "Text",
+        "number": "Number",
+        "date": "Date",
+        "select": "Choice List",
+        "boolean": "Checkbox"
+      }
     },
     "invalidVersion": "The school data on this platform is in a newer format than this app understands.",
     "levels": {
@@ -782,7 +807,8 @@
       "groupName": "{name} cohort",
       "hint": "Each level can have a cohort group; a student’s record moves them between groups.",
       "name": "Level",
-      "order": "Order"
+      "order": "Order",
+      "groupStays": "The cohort group of “{name}” stays on the platform: delete it under Groups if nobody needs it."
     },
     "periods": {
       "endTime": "Ends",
@@ -810,7 +836,8 @@
       "scaleErrors": {
         "empty": "Keep at least one letter on the GPA scale.",
         "blankLetter": "Every row on the GPA scale needs a letter.",
-        "duplicateLetter": "Each letter can appear only once on the GPA scale."
+        "duplicateLetter": "Each letter can appear only once on the GPA scale.",
+        "points": "GPA points run from 0 to 100."
       }
     },
     "subjects": {
@@ -835,7 +862,8 @@
       "year": "Year",
       "yearName": "Year",
       "years": "School Years",
-      "yearsHint": "A school year holds its terms."
+      "yearsHint": "A school year holds its terms.",
+      "yearInUse": "Terms still belong to “{name}”: move them to another year or remove them first."
     }
   },
   "where": {

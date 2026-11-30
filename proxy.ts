@@ -1,13 +1,16 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { applyCsp } from "@iblai/iblai-js/security/next";
-import appConfig from "@/lib/iblai/config";
-
-const mfeOrigin = new URL(appConfig.mfeUrl()).origin;
 
 // Server components don't have direct access to the request URL/pathname.
 // Forward the pathname as a header so layouts can read it via `headers()` and
 // branch on the current route.
 export function proxy(request: NextRequest) {
+  // A malformed percent-encoding would reach the router and answer a bare 500.
+  try {
+    decodeURIComponent(request.nextUrl.pathname);
+  } catch {
+    return NextResponse.redirect(new URL("/error/404", request.url));
+  }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", request.nextUrl.pathname);
 
@@ -27,8 +30,6 @@ export function proxy(request: NextRequest) {
     mode: process.env.NODE_ENV === "development" ? "report-only" : undefined,
     // Nothing embeds the SIS; a same-site page must not frame it either.
     frameAncestors: "none",
-    // The gradebook micro-frontend is embedded from the LMS's apps host.
-    frameSrc: [mfeOrigin],
   });
 }
 

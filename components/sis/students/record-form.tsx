@@ -365,7 +365,7 @@ function CustomField({
           value={typeof value === "string" ? value : ""}
           onChange={onChange}
           options={options}
-          allowEmpty
+          allowEmpty={!f.required}
         />
         {f.description ? <p className="text-muted-foreground text-xs">{f.description}</p> : null}
       </div>

@@ -13,6 +13,7 @@ export function StatCard({
   info,
   icon,
   tone = "default",
+  failed = false,
   className,
 }: {
   label: ReactNode;
@@ -24,9 +25,12 @@ export function StatCard({
   info?: ReactNode;
   icon?: ReactNode;
   tone?: "default" | "brand" | "success" | "warning" | "danger";
+  /** The read behind the number failed: no number, and the card says so. */
+  failed?: boolean;
   className?: string;
 }) {
   const t = useTranslations("fields");
+  const tc = useTranslations("common");
   const tones = {
     default: "bg-gray-100 text-gray-600",
     brand: "bg-[#eef6fc] text-[#0058cc]",
@@ -53,9 +57,13 @@ export function StatCard({
           ) : null}
         </p>
         <p className="mt-1.5 truncate text-2xl font-semibold tracking-tight text-gray-900">
-          {value}
+          {failed ? "—" : value}
         </p>
-        {hint ? <p className="text-muted-foreground mt-1 text-xs">{hint}</p> : null}
+        {failed ? (
+          <p className="text-destructive mt-1 text-xs">{tc("errorLoadTitle")}</p>
+        ) : hint ? (
+          <p className="text-muted-foreground mt-1 text-xs">{hint}</p>
+        ) : null}
       </div>
       {icon ? (
         <span

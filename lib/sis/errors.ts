@@ -8,14 +8,21 @@ export interface SisApiError {
 /**
  * A backend's error body → one human line; "" when it says nothing usable
  * (HTML, empty). Covers DRF (`detail` string or list, field errors), the AXD
- * (`{error: true, message}`), the instructor API (`{error}` / `{message}`) and
- * Studio (`developer_message`).
+ * (`{error: true, message}`), the instructor API (`{error}` / `{message}`),
+ * Studio (`developer_message`) and the DM's validation `details`.
  */
 export function detailFromBody(data: unknown): string {
   if (!data || typeof data !== "object") return "";
   const d = data as Record<string, unknown>;
   if (typeof d.detail === "string") return d.detail;
   if (Array.isArray(d.detail)) return d.detail.join(" ");
+  // The DM's validation shape, `{ error: "Validation failed", details: { field: "msg" } }`, names the field in `details`.
+  if (d.details && typeof d.details === "object" && !Array.isArray(d.details)) {
+    const named = Object.values(d.details)
+      .flat()
+      .filter((v) => typeof v === "string");
+    if (named.length) return named.join(" ");
+  }
   if (typeof d.message === "string") return d.message;
   if (typeof d.error === "string") return d.error;
   if (typeof d.developer_message === "string") return d.developer_message;

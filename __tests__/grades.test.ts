@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { average, gpa, letterGrade, termGpa } from "../lib/sis/grades";
+import { average, gpa, gradingPolicyError, letterGrade, termGpa } from "../lib/sis/grades";
 
 const cutoffs = { A: 0.9, B: 0.8, C: 0.7, D: 0.6 };
 
@@ -70,5 +70,32 @@ describe("average", () => {
   it("averages the finite numbers and ignores the rest", () => {
     expect(average([0.5, null, undefined, Number.NaN, 1])).toBe(0.75);
     expect(average([])).toBeNull();
+  });
+});
+
+describe("gradingPolicyError", () => {
+  const hw = { type: "Homework", min_count: 3, drop_count: 1, weight: 40 };
+  const exam = { type: "Exam", min_count: 1, drop_count: 0, weight: 60 };
+  const cuts = (...pairs: [string, string][]) => pairs.map(([letter, cut]) => ({ letter, cut }));
+
+  it("passes a policy Studio takes, with a blank letter dropped", () => {
+    expect(gradingPolicyError([hw, exam], cuts(["A", "90"], ["", "85"], ["B", "80"]))).toBeNull();
+    expect(gradingPolicyError([], cuts())).toBeNull();
+  });
+  it("names the first grader that is wrong", () => {
+    expect(gradingPolicyError([{ ...hw, type: " " }, exam], [])).toBe("type");
+    expect(gradingPolicyError([{ ...hw, min_count: 0 }, exam], [])).toBe("count");
+    expect(gradingPolicyError([{ ...hw, min_count: 2.5 }, exam], [])).toBe("count");
+    expect(gradingPolicyError([{ ...hw, drop_count: 3 }, exam], [])).toBe("drop");
+    expect(gradingPolicyError([{ ...hw, drop_count: -1 }, exam], [])).toBe("drop");
+    expect(gradingPolicyError([{ ...hw, weight: 150 }, exam], [])).toBe("weight");
+    expect(gradingPolicyError([{ ...hw, weight: -10 }, exam], [])).toBe("weight");
+    expect(gradingPolicyError([hw, { ...exam, weight: 50 }], [])).toBe("total");
+  });
+  it("refuses a letter twice, a cutoff outside 0–100 and cutoffs out of order", () => {
+    expect(gradingPolicyError([], cuts(["A", "90"], ["A", "80"]))).toBe("duplicate");
+    expect(gradingPolicyError([], cuts(["A", "190"]))).toBe("cutoff");
+    expect(gradingPolicyError([], cuts(["A", ""]))).toBe("cutoff");
+    expect(gradingPolicyError([], cuts(["A", "90"], ["C", "95"]))).toBe("order");
   });
 });

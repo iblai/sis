@@ -136,6 +136,17 @@ test.describe("member journey", () => {
     }
   });
 
+  test("M10 · a student's Notifications has no Alerts tab and no New Notification", async ({
+    page,
+  }) => {
+    await open(page, "/notifications", /^Notifications\b/);
+    await expect(page.getByRole("tab", { name: /inbox/i }).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByRole("tab", { name: /alerts/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "New Notification" })).toHaveCount(0);
+  });
+
   test("M9 · the student's notifications page renders the inbox", async ({ page }) => {
     await open(page, "/notifications", /^Notifications\b/);
     await expect(

@@ -172,3 +172,92 @@ export async function setAdminMode(page: Page, on: boolean) {
   if (on) await expect(sw).toBeChecked();
   else await expect(sw).not.toBeChecked();
 }
+
+// The login page is found by structure, not by its copy: a password field, a
+// button named like "password" that reveals it, an email field, a submit
+// button. When the page changes, these four rules are what to update.
+const PASSWORD_FIELD = 'input[type="password"]';
+const PASSWORD_BUTTON = /password/i;
+const EMAIL_FIELD = 'input[type="email"], input[name="email"], input[name="username"]';
+const SUBMIT_BUTTON = /^(continue|sign in|log in)$/i;
+
+const visible = (locator: Locator, timeout: number) =>
+  locator.waitFor({ state: "visible", timeout }).then(
+    () => true,
+    () => false,
+  );
+
+/** The page's controls, for the error that says the login page changed. */
+async function controls(page: Page) {
+  const tree = await page
+    .locator("body")
+    .ariaSnapshot()
+    .catch(() => "");
+  return tree.split("\n").slice(0, 60).join("\n");
+}
+
+/** The Auth SPA's password sign-in, from the app's root back to the app with a token stored. */
+export async function passwordSignIn(page: Page, email: string, password: string) {
+  await page.goto(appHost, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  // AuthProvider sends a signed-out visitor to the login page.
+  await page.waitForURL((url) => !url.href.startsWith(appHost), { timeout: 60_000 });
+
+  const passwordBox = page.locator(PASSWORD_FIELD).first();
+  if (!(await visible(passwordBox, 5_000))) {
+    const reveal = page.getByRole("button", { name: PASSWORD_BUTTON }).first();
+    if (await visible(reveal, 30_000)) await reveal.click();
+  }
+  if (!(await visible(passwordBox, 15_000))) {
+    throw new Error(
+      `The login page offers no password sign-in I recognise. Its controls:\n${await controls(page)}\n` +
+        "— update the four resolver rules above passwordSignIn in e2e/helpers.ts, or ask your ibl.ai " +
+        "operator if the page now needs a code or CAPTCHA.",
+    );
+  }
+  const emailBox = page
+    .locator(EMAIL_FIELD)
+    .or(page.getByRole("textbox", { name: /email|username/i }))
+    .first();
+  await emailBox.fill(email);
+  await passwordBox.fill(password);
+  await passwordBox.press("Enter");
+  // A form that ignores Enter still has a submit button.
+  const submitted = await passwordBox.waitFor({ state: "hidden", timeout: 3_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!submitted) {
+    await page
+      .getByRole("button", { name: SUBMIT_BUTTON })
+      .first()
+      .click({ timeout: 5_000 })
+      .catch(() => {});
+  }
+
+  try {
+    await page.waitForURL((url) => url.href.startsWith(appHost), { timeout: 60_000 });
+  } catch {
+    const refused =
+      (await passwordBox.isVisible().catch(() => false)) ||
+      (await page
+        .getByText(/invalid|incorrect|wrong|not match/i)
+        .first()
+        .isVisible()
+        .catch(() => false));
+    if (refused) {
+      throw new Error(
+        `Sign-in refused for ${email}. If pnpm e2e:accounts just created this account, the platform ` +
+          "did not store its password: ask your ibl.ai operator to let the user API set passwords.",
+      );
+    }
+    const { origin, pathname } = new URL(page.url());
+    throw new Error(
+      `Sign-in did not return to ${appHost} (stopped at ${origin}${pathname}). Add ${appHost} to the ` +
+        "platform's allowed redirect origins, or ask your ibl.ai operator.",
+    );
+  }
+  await page.waitForFunction(
+    () => !!(localStorage.getItem("axd_token") || localStorage.getItem("dm_token")),
+    { timeout: 30_000 },
+  );
+}

@@ -83,7 +83,8 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
       <p className="text-muted-foreground text-xs">
         {t("hint")} <WhereTip k="guardians" />
       </p>
-      {isLiveAdmin ? (
+      {/* Without the guardians read, an add cannot know whether to join or create the group. */}
+      {isLiveAdmin && !guardians.error ? (
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
           <div className="min-w-64 flex-1">
             <UserPicker value={picked} onChange={setPicked} placeholder={t("pickUser")} />

@@ -74,6 +74,34 @@ test.describe("credentials journey", () => {
     await open(page, "/credentials", /^Credentials\b/);
     await pickCourse(page, page.getByRole("button", { name: "Pick a course" }), seed!.courseName);
     await page.getByRole("button", { name: "Generate Certificates" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Generate Certificates" })
+      .click();
     await toast(page, "Certificate generation started");
+  });
+
+  test("CR6 · Generate Certificates asks before it starts, and Cancel sends nothing", async ({
+    page,
+  }) => {
+    test.skip(!seed, "run the setup project first");
+    const writes: string[] = [];
+    await page.route(/\/instructor\/api\/start_certificate_generation/, (route) => {
+      writes.push(route.request().method());
+      return route.fulfill({ json: { task_id: "e2e" } });
+    });
+    await open(page, "/credentials", /^Credentials\b/);
+    await pickCourse(page, page.getByRole("button", { name: "Pick a course" }), seed!.courseName);
+    await page.getByRole("button", { name: "Generate Certificates" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.getByRole("heading", { name: /^Generate certificates for / })).toBeVisible(
+      {
+        timeout: 5_000,
+      },
+    );
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toHaveCount(0);
+    expect(writes).toEqual([]);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });

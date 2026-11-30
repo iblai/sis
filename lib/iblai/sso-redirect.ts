@@ -31,3 +31,15 @@ export function resolveSsoRedirectPath(
 
   return redirectPath;
 }
+
+/** The session payload in `?data=`, or null when it is missing, malformed or not an object. */
+export function parseSsoData(raw: string | null): Record<string, string> | null {
+  try {
+    const parsed: unknown = JSON.parse(raw ?? "");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, string>)
+      : null;
+  } catch {
+    return null;
+  }
+}

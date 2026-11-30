@@ -50,3 +50,32 @@ test.describe("grades journey", () => {
     await expect(page.getByRole("heading", { name: /^Courses\b/ })).toBeVisible();
   });
 });
+
+test.describe("grades journey — touch pass", () => {
+  test("GR5 · a course average reads in the platform's {data: {average}} shape, and a failed read says so", async ({
+    page,
+  }) => {
+    test.skip(!seed, "run the setup project first");
+    const AVERAGE = /\/api\/performance\/orgs\/[^/]+\/courses\/[^/]+\/grading\/average/;
+    const row = () => page.getByRole("row").filter({ hasText: seed!.courseName }).first();
+    const allTerms = async () => {
+      await page.getByRole("combobox", { name: "Term" }).click();
+      await page.getByRole("listbox").getByRole("option", { name: "All Terms" }).click();
+    };
+    try {
+      await page.route(AVERAGE, (route) => route.fulfill({ json: { data: { average: 0.83 } } }));
+      await open(page, "/grades", /^Grades\b/);
+      await allTerms();
+      await expect(row()).toContainText("83%", { timeout: 30_000 });
+      await page.unroute(AVERAGE);
+      await page.route(AVERAGE, (route) =>
+        route.fulfill({ status: 500, json: { detail: "E2E outage" } }),
+      );
+      await open(page, "/grades", /^Grades\b/);
+      await allTerms();
+      await expect(row()).toContainText("Couldn’t load this", { timeout: 30_000 });
+    } finally {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    }
+  });
+});

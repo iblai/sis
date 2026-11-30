@@ -109,7 +109,7 @@ test.describe("courses journey", () => {
     );
   });
 
-  test("CO5 · the gradebook grid lists the learner, filters, and opens the embedded gradebook", async ({
+  test("CO5 · the gradebook grid lists the learner and filters, with no embedded gradebook to fall back on", async ({
     page,
   }) => {
     test.skip(!seed || !STUDENT, "needs the seed and the student account");
@@ -124,10 +124,8 @@ test.describe("courses journey", () => {
     await search.fill(`zz-nobody-${stamp}`);
     await expect(page.getByText("No learner matches")).toBeVisible({ timeout: 15_000 });
     await search.fill("");
-    await page.getByRole("button", { name: "Open in Gradebook" }).click();
-    const dialog = page.getByRole("dialog", { name: "Gradebook" });
-    await expect(dialog.locator("iframe")).toHaveAttribute("src", /\/gradebook\//);
-    await page.keyboard.press("Escape");
+    // The gradebook MFE took the edX JWT, which the browser no longer holds.
+    await expect(page.getByRole("button", { name: "Open in Gradebook" })).toHaveCount(0);
   });
 
   test("C5 · a score is overridden with a reason, History gains the entry, and the score is set back", async ({
@@ -160,12 +158,11 @@ test.describe("courses journey", () => {
     const next = earnedBefore === "1" ? "2" : "1";
     await earned.fill(next);
     await page.locator("#grade-comment").fill(`e2e override ${stamp}`);
-    // The bulk update answers per item whether the override was applied; the app toasts regardless.
+    // The bulk update answers per item whether the override was applied; a refusal is toasted as such.
     const accepted = page.waitForResponse(
       (res) => res.url().includes("/gradebook/") && res.request().method() === "POST",
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await toast(page, "Grade saved");
     const items = (await (await accepted).json().catch(() => [])) as {
       success?: boolean;
       reason?: string;
@@ -175,6 +172,7 @@ test.describe("courses journey", () => {
       item?.success === false,
       `the learning platform did not apply the override: ${item?.reason ?? "no reason given"}`,
     );
+    await toast(page, "Grade saved");
     // The learning platform applies the override asynchronously: a fresh page reads the history.
     await expect(async () => {
       await page.reload();
@@ -243,16 +241,17 @@ test.describe("courses journey", () => {
     await open(page, coursePath("settings"));
     const teachers = card(page, "Teachers");
     const entry = teachers.getByRole("listitem").filter({ hasText: ADMIN });
-    if (await entry.count()) {
+    const remove = async () => {
       await entry.first().getByRole("button", { name: "Remove Teacher" }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Remove Teacher" }).click();
       await toast(page, "Teacher removed");
-    }
+    };
+    if (await entry.count()) await remove();
     await pickUser(page, teachers.getByRole("button", { name: "Pick a staff member" }), ADMIN);
     await teachers.getByRole("button", { name: "Add Teacher" }).click();
     await toast(page, "Teacher added");
     await expect(entry.first()).toBeVisible({ timeout: 30_000 });
-    await entry.first().getByRole("button", { name: "Remove Teacher" }).click();
-    await toast(page, "Teacher removed");
+    await remove();
     await expect(entry).toHaveCount(0, { timeout: 30_000 });
   });
 
@@ -274,7 +273,7 @@ test.describe("courses journey", () => {
     });
   });
 
-  test("CO10 · New Course derives the run id and the name from the source and the term before Create Course enables", async ({
+  test("CO10 · New Course says it cannot create yet, and still derives the run id and the name from the source and the term", async ({
     page,
   }) => {
     test.skip(!seed, "run the setup project first");
@@ -291,12 +290,17 @@ test.describe("courses journey", () => {
     await page.getByRole("listbox").getByRole("option", { name: "E2E Term", exact: true }).click();
     await expect(dialog.locator("#section-run")).toHaveValue("E2E_Term");
     await expect(dialog.locator("#section-name")).toHaveValue(`${seed!.courseName} (E2E Term)`);
-    await expect(create).toBeEnabled();
+    // Studio's rerun has no route through the DM's edX proxy (TODOS.md).
+    await expect(
+      dialog.getByText("This app can’t create the course yet: for now, rerun it in Studio."),
+    ).toBeVisible();
+    await expect(create).toBeDisabled();
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await page.waitForURL((url) => !url.searchParams.has("new"), { timeout: 15_000 });
   });
 
-  test("CO11 · New Course reruns the seeded course into the seeded term and lands on the new run", async ({
+  // Studio's rerun has no route through the DM's edX proxy yet (TODOS.md): back when it has one.
+  test.fixme("CO11 · New Course reruns the seeded course into the seeded term and lands on the new run", async ({
     page,
   }) => {
     test.skip(!seed, "run the setup project first");
@@ -334,5 +338,219 @@ test.describe("courses journey", () => {
       await card(page, "Course").getByRole("button", { name: "Save", exact: true }).click();
       await toast(page, "Saved");
     }
+  });
+});
+
+test.describe("courses journey — touch pass", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  /** The gradebook's first editable cell of the e2e student, or a skip when the platform has none. */
+  async function firstCell(page: Page) {
+    await open(page, coursePath("gradebook"));
+    test.skip(
+      await page.getByText("Gradebook API not enabled").isVisible(),
+      "the gradebook API flag is off on this platform",
+    );
+    const row = page.getByRole("row").filter({ hasText: STUDENT });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    const cell = row.getByRole("button", { name: / · / }).first();
+    test.skip((await cell.count()) === 0, "the seeded course has no graded subsection");
+    return cell;
+  }
+
+  /** Counts the gradebook writes and answers them with `items`; nothing reaches the platform. */
+  async function stubOverrides(page: Page, items: unknown[], status = 200) {
+    const writes: string[] = [];
+    await page.route(/\/api\/grades\/v1\/gradebook\/[^/]+\/bulk-update/, (route) => {
+      writes.push(route.request().method());
+      return route.fulfill({ status, json: items });
+    });
+    return writes;
+  }
+
+  test("CO13 · Remove Teacher asks before it revokes a course role, and Cancel sends nothing", async ({
+    page,
+  }) => {
+    test.skip(!seed, "run the setup project first");
+    const writes: string[] = [];
+    await page.route(/\/instructor\/api\/list_course_role_members/, (route) =>
+      route.fulfill({
+        json: (route.request().postData() ?? "").includes("instructor")
+          ? { course_id: seed!.courseId, instructor: [] }
+          : {
+              course_id: seed!.courseId,
+              staff: [
+                {
+                  username: "e2e-fake-teacher",
+                  email: "fake-teacher@example.com",
+                  first_name: "Fake",
+                  last_name: "Teacher",
+                },
+              ],
+            },
+      }),
+    );
+    await page.route(/\/instructor\/api\/modify_access/, (route) => {
+      writes.push(route.request().method());
+      return route.fulfill({ json: { success: "yes" } });
+    });
+    await open(page, coursePath("settings"));
+    const entry = card(page, "Teachers").getByRole("listitem").filter({ hasText: "Fake Teacher" });
+    await entry.getByRole("button", { name: "Remove Teacher" }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.getByRole("heading", { name: /Fake Teacher/ })).toBeVisible({
+      timeout: 5_000,
+    });
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toHaveCount(0);
+    expect(writes).toEqual([]);
+  });
+
+  test("CO14 · an emptied, negative or over-the-top score says why and sends nothing", async ({
+    page,
+  }) => {
+    test.skip(!seed || !STUDENT, "needs the seed and the student account");
+    const writes = await stubOverrides(page, [{ success: true }]);
+    await (await firstCell(page)).click();
+    const earned = page.locator("#grade-earned");
+    const possible = page.locator("#grade-possible");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    const why = page.getByText("Earned runs from 0 to Possible, and Possible is above 0.");
+    await possible.fill("10");
+    for (const [e, p] of [
+      ["", "10"],
+      ["-1", "10"],
+      ["20", "10"],
+      ["1000", "10"],
+      ["1", "0"],
+    ]) {
+      await earned.fill(e);
+      await possible.fill(p);
+      await expect(why).toBeVisible();
+      await expect(save).toBeDisabled();
+    }
+    expect(writes).toEqual([]);
+  });
+
+  test("CO15 · an override the learning platform refuses says so instead of Grade saved", async ({
+    page,
+  }) => {
+    test.skip(!seed || !STUDENT, "needs the seed and the student account");
+    await stubOverrides(page, [{ success: false, reason: "E2E refused" }], 202);
+    await (await firstCell(page)).click();
+    await page.locator("#grade-possible").fill("10");
+    await page.locator("#grade-earned").fill("1");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(page, "E2E refused");
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "Grade saved" }),
+    ).toHaveCount(0);
+  });
+
+  test("CO16 · History shows each entry's own time and its reason", async ({ page }) => {
+    test.skip(!seed || !STUDENT, "needs the seed and the student account");
+    await page.route(/\/api\/grades\/v1\/subsection\//, (route) =>
+      route.fulfill({
+        json: {
+          subsection_id: "e2e",
+          user_id: 1,
+          course_id: seed!.courseId,
+          history: [
+            {
+              created: "2026-10-28T04:20:00Z",
+              history_date: "2026-11-28T05:41:00Z",
+              comment: null,
+              override_reason: "E2E reason",
+              earned_all_override: 2,
+              possible_all_override: 10,
+              earned_graded_override: 2,
+              possible_graded_override: 10,
+              history_user: "e2e",
+            },
+          ],
+        },
+      }),
+    );
+    await (await firstCell(page)).click();
+    await page.getByRole("button", { name: "History" }).click();
+    const entry = page.getByRole("listitem").filter({ hasText: "2/10" });
+    await expect(entry).toContainText("E2E reason", { timeout: 15_000 });
+    await expect(entry).toContainText("Nov 28, 2026");
+    await expect(entry).not.toContainText("Oct 28, 2026");
+  });
+
+  test("CO17 · an unchanged Term and Dates save sends the stored dates back as they are", async ({
+    page,
+  }) => {
+    test.skip(!seed, "run the setup project first");
+    const stored = {
+      start_date: "2030-01-02T16:16:01.753000Z",
+      end_date: null,
+      enrollment_start: "2029-12-01T08:30:00Z",
+      enrollment_end: null,
+      self_paced: false,
+      course_id: seed!.courseId,
+    };
+    let sent: Record<string, unknown> | null = null;
+    await page.route(/\/api\/contentstore\/v1\/course_details\//, (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: stored });
+      sent = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: sent });
+    });
+    await open(page, coursePath("settings"));
+    const dates = card(page, "Term and Dates");
+    await expect(dates.locator("#dates-start")).toHaveValue("2030-01-02", { timeout: 30_000 });
+    await dates.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(page, "Saved");
+    expect(sent).toMatchObject({
+      start_date: stored.start_date,
+      enrollment_start: stored.enrollment_start,
+    });
+  });
+
+  test("CO18 · an invalid grading policy keeps Save disabled and says why", async ({ page }) => {
+    test.skip(!seed, "run the setup project first");
+    const writes: string[] = [];
+    await page.route(/\/api\/contentstore\/v1\/course_grading\//, (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      writes.push(route.request().method());
+      return route.fulfill({ json: {} });
+    });
+    await open(page, coursePath("settings"));
+    const grading = card(page, "Grading Policy");
+    const first = grading.getByRole("row").nth(1);
+    await expect(first).toBeVisible({ timeout: 30_000 });
+    // Count, Drop, Weight: the row's three number boxes.
+    await first.getByRole("spinbutton").nth(2).fill("150");
+    await expect(grading.getByText("Each weight runs from 0 to 100.")).toBeVisible();
+    await expect(grading.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    await first.getByRole("spinbutton").nth(2).fill("10");
+    await first.getByRole("textbox").fill(" ");
+    await expect(grading.getByText("Every assignment type needs a name.")).toBeVisible();
+    await expect(grading.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+    expect(writes).toEqual([]);
+  });
+
+  test("CO19 · New Course refuses a run id with spaces or symbols and a blank name", async ({
+    page,
+  }) => {
+    test.skip(!seed, "run the setup project first");
+    await open(page, "/courses?new=1", { dialog: "New Course" });
+    const dialog = page.getByRole("dialog", { name: "New Course" });
+    const create = dialog.getByRole("button", { name: "Create Course" });
+    await pickCourse(page, dialog.locator("#section-source"), seed!.courseName);
+    await dialog.locator("#section-term").click();
+    await page.getByRole("listbox").getByRole("option", { name: "E2E Term", exact: true }).click();
+    await dialog.locator("#section-run").fill("bad run!");
+    await expect(
+      dialog.getByText("Letters, digits and _ - . ~ only, without spaces."),
+    ).toBeVisible();
+    await expect(create).toBeDisabled();
+    await dialog.locator("#section-run").fill("E2E_ok");
+    await dialog.locator("#section-name").fill("   ");
+    await expect(create).toBeDisabled();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
   });
 });

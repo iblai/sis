@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   Building2,
@@ -58,7 +58,6 @@ export default function SetupPage() {
 function SetupView() {
   const t = useTranslations("setup");
   const tn = useTranslations("nav");
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { href } = useSession();
   const metadata = useSisMetadata();
@@ -67,10 +66,15 @@ function SetupView() {
     const raw = searchParams.get("tab");
     return TABS.includes(raw as Tab) ? (raw as Tab) : "school";
   }, [searchParams]);
+  // No navigation: a tab switch must not fetch the route (offline it would drop the page).
   const setTab = useCallback(
     (value: Tab) =>
-      router.replace(value === "school" ? href("/setup") : `${href("/setup")}?tab=${value}`),
-    [router, href],
+      window.history.replaceState(
+        null,
+        "",
+        value === "school" ? href("/setup") : `${href("/setup")}?tab=${value}`,
+      ),
+    [href],
   );
   const icons = {
     school: Building2,
@@ -244,6 +248,7 @@ function SchoolTab({ meta }: { meta: SisMetadata }) {
 
 function TermsTab({ meta }: { meta: SisMetadata }) {
   const t = useTranslations("setup.terms");
+  const endsBeforeStart = useEndsBeforeStart();
   const { saveList } = useSisMetadata();
   const yearColumns: Column<SchoolYear>[] = [
     { key: "name", label: t("yearName"), required: true },
@@ -271,6 +276,12 @@ function TermsTab({ meta }: { meta: SisMetadata }) {
           blank={() => ({ name: "", start: "", end: "" })}
           save={(rows, base) => saveList("years", rows, base)}
           description={t("yearsHint")}
+          rowError={endsBeforeStart}
+          onRemove={(y) =>
+            meta.terms.some((term) => term.yearId === y.id)
+              ? { message: t("yearInUse", { name: y.name }), block: true }
+              : null
+          }
         />
       </section>
       <section className="space-y-2">
@@ -281,6 +292,7 @@ function TermsTab({ meta }: { meta: SisMetadata }) {
           blank={() => ({ name: "", yearId: meta.years[0]?.id ?? "", start: "", end: "" })}
           save={(rows, base) => saveList("terms", rows, base)}
           description={t("hint")}
+          rowError={endsBeforeStart}
         />
       </section>
     </div>
@@ -325,6 +337,7 @@ function LevelsTab({ meta }: { meta: SisMetadata }) {
       blank={() => ({ name: "", order: meta.gradeLevels.length + 1 })}
       save={(rows, base) => saveList("gradeLevels", rows, base)}
       description={t("hint")}
+      onRemove={(l) => (l.groupId ? { message: t("groupStays", { name: l.name }) } : null)}
       extra={(row, save) =>
         row.groupId ? (
           <span className="text-muted-foreground text-xs">
@@ -347,6 +360,7 @@ function LevelsTab({ meta }: { meta: SisMetadata }) {
 
 function PeriodsTab({ meta }: { meta: SisMetadata }) {
   const t = useTranslations("setup.periods");
+  const endsBeforeStart = useEndsBeforeStart();
   const { saveList } = useSisMetadata();
   const columns: Column<Period>[] = [
     { key: "name", label: t("name"), required: true },
@@ -360,6 +374,7 @@ function PeriodsTab({ meta }: { meta: SisMetadata }) {
       blank={() => ({ name: "", startTime: "", endTime: "" })}
       save={(rows, base) => saveList("periods", rows, base)}
       description={t("hint")}
+      rowError={(p) => endsBeforeStart({ name: p.name, start: p.startTime, end: p.endTime })}
     />
   );
 }
@@ -369,7 +384,7 @@ function RoomsTab({ meta }: { meta: SisMetadata }) {
   const { saveList } = useSisMetadata();
   const columns: Column<Room>[] = [
     { key: "name", label: t("name"), required: true },
-    { key: "capacity", label: t("capacity"), type: "number", width: "8rem" },
+    { key: "capacity", label: t("capacity"), type: "number", width: "8rem", range: [1, 100_000] },
   ];
   return (
     <ListEditor
@@ -395,4 +410,11 @@ function SubjectsTab({ meta }: { meta: SisMetadata }) {
       description={t("hint")}
     />
   );
+}
+
+/** A row whose end (date or time, both compared as text) comes before its start. */
+function useEndsBeforeStart() {
+  const t = useTranslations("setup.editor");
+  return (row: { name: string; start?: string; end?: string }) =>
+    row.start && row.end && row.end < row.start ? t("endsBeforeStart", { name: row.name }) : null;
 }

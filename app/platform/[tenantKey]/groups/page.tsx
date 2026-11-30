@@ -121,13 +121,13 @@ function GroupsView() {
                   <TableCell>
                     <Link
                       href={href(`/groups/${g.id}`)}
-                      className="flex items-center gap-2 font-medium text-gray-900 hover:underline"
+                      className="flex max-w-xs items-center gap-2 font-medium text-gray-900 hover:underline sm:max-w-md"
                     >
                       <EntityAvatar name={g.name} seed={g.id} kind="group" size="sm" />
-                      {g.name}
+                      <span className="truncate">{g.name}</span>
                     </Link>
                   </TableCell>
-                  <TableCell className="text-muted-foreground whitespace-normal">
+                  <TableCell className="text-muted-foreground wrap-anywhere whitespace-normal">
                     {g.description || "—"}
                   </TableCell>
                 </TableRow>

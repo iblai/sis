@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Route } from "@playwright/test";
 import { open } from "../helpers";
 
 /**
@@ -41,5 +41,48 @@ test.describe("errors journey", () => {
     await open(page, "", /^Home\b/);
     expect(reads).toBeGreaterThanOrEqual(2);
     await expect(page.getByText("Couldn’t load this")).toHaveCount(0);
+  });
+});
+
+test.describe("errors journey — touch pass", () => {
+  test("E3 · a failed courses or members read says so on the home's stat card instead of a count", async ({
+    page,
+  }) => {
+    const fail = (route: Route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { detail: "E2E outage" } })
+        : route.continue();
+    await page.route(/\/api\/contentstore\/v1\/home\/courses(\?|$)/, fail);
+    await page.route(/\/api\/core\/platform\/users\/(\?|$)/, fail);
+    await open(page, "", /^Home\b/);
+    for (const label of ["Members", "Courses"]) {
+      const card = page
+        .locator("div.rounded-xl")
+        .filter({ has: page.getByText(label, { exact: true }) })
+        .first();
+      await expect(card.getByText("Couldn’t load this")).toBeVisible({ timeout: 30_000 });
+      await expect(card.getByText("—", { exact: true })).toBeVisible();
+    }
+  });
+
+  test("E4 · an unknown student, staff member, group or course is a not-found state with none of the page's tools", async ({
+    page,
+  }) => {
+    const stamp = Date.now().toString(36);
+    const cases = [
+      [`/students/no-such-user-${stamp}`, "Student Not Found", "Students", "Deactivate"],
+      [`/staff/no-such-user-${stamp}`, "Staff Member Not Found", "Staff", "Make Admin"],
+      ["/groups/abc", "Group Not Found", "Groups", "Add All"],
+      ["/groups/999999999", "Group Not Found", "Groups", "Add All"],
+      [`/courses/not-a-course-${stamp}`, "Course Not Found", "Courses", "Roster"],
+    ] as const;
+    for (const [path, title, list, tool] of cases) {
+      await open(page, path);
+      await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("link", { name: `Back to ${list}` })).toBeVisible();
+      await expect(page.getByRole("button", { name: tool, exact: true })).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: tool, exact: true })).toHaveCount(0);
+      await expect(page.getByText(/UserPlatformLinkView|No UserGroup matches/)).toHaveCount(0);
+    }
   });
 });

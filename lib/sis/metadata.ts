@@ -218,12 +218,13 @@ export function sameRows(a: unknown[], b: unknown[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export type GpaScaleError = "empty" | "blankLetter" | "duplicateLetter";
+export type GpaScaleError = "empty" | "blankLetter" | "duplicateLetter" | "points";
 
 /**
  * The `gpaScale` a save sends: letters trimmed and upper-cased, and every stored
  * letter no longer on it as `null` (the DM merge never deletes a key; the parser
  * drops it). An empty scale is refused: the parser would bring the defaults back.
+ * Points run from 0 to 100.
  */
 export function gpaScaleUpdate(
   stored: Record<string, number>,
@@ -233,9 +234,11 @@ export function gpaScaleUpdate(
   if (!letters.length) return { error: "empty" };
   if (letters.some((l) => !l)) return { error: "blankLetter" };
   if (new Set(letters).size !== letters.length) return { error: "duplicateLetter" };
+  const points = rows.map((r) => (r.points.trim() === "" ? NaN : Number(r.points)));
+  if (points.some((n) => !(n >= 0 && n <= 100))) return { error: "points" };
   const scale: Record<string, number | null> = {};
   for (const letter of Object.keys(stored)) scale[letter] = null;
-  rows.forEach((r, i) => (scale[letters[i]] = Number(r.points) || 0));
+  rows.forEach((_, i) => (scale[letters[i]] = points[i]));
   return { scale };
 }
 

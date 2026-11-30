@@ -577,8 +577,11 @@ export interface GradingInfo {
 }
 
 export interface OverrideHistoryEntry {
+  /** When the override was first made; `history_date` is when this entry changed it. */
   created: string;
+  history_date?: string;
   comment: string | null;
+  override_reason?: string | null;
   earned_all_override: number | null;
   possible_all_override: number | null;
   earned_graded_override: number | null;

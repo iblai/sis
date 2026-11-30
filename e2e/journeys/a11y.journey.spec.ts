@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { STUDENT, appHost, open } from "../helpers";
+import { STUDENT, appHost, open, seeded } from "../helpers";
 
 /**
  * Accessibility journey — axe-core at WCAG 2.1 AA over the pages the SIS
@@ -92,5 +92,40 @@ test.describe("accessibility journey", () => {
     await page.goto(`${appHost}/platform/e2e-nowhere-${stamp}`);
     await expect(page.getByTestId("organization-preview")).toBeVisible({ timeout: 60_000 });
     await expectNoViolations(page);
+  });
+});
+
+test.describe("accessibility journey — touch pass", () => {
+  test("AX9 · the open ⌘K palette has no WCAG 2.1 AA violation", async ({ page }) => {
+    await open(page, "/groups", /^Groups\b/);
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await expect(page.getByPlaceholder(/search students, staff and courses/i)).toBeVisible();
+    await expectNoViolations(page, '[role="dialog"]');
+  });
+
+  test("AX10 · Setup's tabs, the inactive ones too, read at 4.5:1", async ({ page }) => {
+    await open(page, "/setup", /^Setup\b/);
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(["color-contrast"])
+      .include('[role="tablist"]')
+      .analyze();
+    expect(violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
+  });
+
+  test("AX11 · the course Grading Policy names every input it draws", async ({ page }) => {
+    const seed = seeded();
+    test.skip(!seed, "run the setup project first");
+    await open(page, `/courses/${encodeURIComponent(seed!.courseId)}?tab=settings`);
+    const grading = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: /^Grading Policy\b/ }) });
+    await expect(grading.getByText("Assignment Type")).toBeVisible({ timeout: 30_000 });
+    // axe takes CSS selectors only: mark the card for it.
+    await grading.evaluate((el) => el.setAttribute("data-e2e-grading", ""));
+    const { violations } = await new AxeBuilder({ page })
+      .withRules(["label"])
+      .include("[data-e2e-grading]")
+      .analyze();
+    expect(violations.flatMap((v) => v.nodes.map((n) => n.target.join(" ")))).toEqual([]);
   });
 });

@@ -56,14 +56,19 @@ export function FieldsTab() {
   const rows = [...(fields.data ?? [])].sort(
     (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0),
   );
-  const slugOf = (s: string) =>
+  // While typing a trailing "_" stays (the next keystroke may follow it); the saved key drops it.
+  const slugOf = (s: string, typing = false) =>
     s
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "");
+      .replace(typing ? /^_+/ : /^_+|_+$/g, "");
+  const typeLabel = (type: string) =>
+    (TYPES as readonly string[]).includes(type)
+      ? t(`types.${type as (typeof TYPES)[number]}`)
+      : type;
 
   const add = async () => {
-    const slug = draft.slug || slugOf(draft.name);
+    const slug = slugOf(draft.slug) || slugOf(draft.name);
     if (!draft.name.trim() || !slug) return;
     try {
       await create({
@@ -203,7 +208,7 @@ export function FieldsTab() {
                       {isSeedSlug(f.slug) ? tf(f.slug) : f.name}
                     </td>
                     <td className="text-muted-foreground px-3 py-2 font-mono text-xs">{f.slug}</td>
-                    <td className="text-muted-foreground px-3 py-2">{f.field_type}</td>
+                    <td className="text-muted-foreground px-3 py-2">{typeLabel(f.field_type)}</td>
                     <td className="text-muted-foreground px-3 py-2 text-xs">
                       <div className="max-w-48 truncate">{f.choices?.join(", ") || "—"}</div>
                     </td>
@@ -255,7 +260,7 @@ export function FieldsTab() {
         />
         <Input
           value={draft.slug}
-          onChange={(e) => setDraft((d) => ({ ...d, slug: slugOf(e.target.value) }))}
+          onChange={(e) => setDraft((d) => ({ ...d, slug: slugOf(e.target.value, true) }))}
           placeholder={slugOf(draft.name) || t("slug")}
           className="h-8 w-full font-mono text-xs sm:w-40"
           aria-label={t("slug")}
@@ -263,7 +268,7 @@ export function FieldsTab() {
         <SimpleSelect
           value={draft.field_type}
           onChange={(v) => setDraft((d) => ({ ...d, field_type: v }))}
-          options={TYPES.map((x) => ({ value: x, label: x }))}
+          options={TYPES.map((x) => ({ value: x, label: typeLabel(x) }))}
           size="sm"
           className="w-full sm:w-28"
           aria-label={t("type")}

@@ -7,21 +7,15 @@ const userMode = { isAdmin: true, adminMode: false, username: "head" };
 const student = { isAdmin: false, adminMode: false, username: "ada" };
 
 describe("canOpen", () => {
-  it("opens Setup to admins in Admin mode only", () => {
-    expect(canOpen("/platform/acme/setup", admin)).toBe(true);
-    expect(canOpen("/platform/acme/setup?tab=terms", userMode)).toBe(false);
-    expect(canOpen("/platform/acme/setup", student)).toBe(false);
+  it("opens Setup and Messages to admins in Admin mode only", () => {
+    for (const path of ["setup", "setup?tab=terms", "messages", "messages?group=3"]) {
+      expect(canOpen(`/platform/acme/${path}`, admin)).toBe(true);
+      expect(canOpen(`/platform/acme/${path}`, userMode)).toBe(false);
+      expect(canOpen(`/platform/acme/${path}`, student)).toBe(false);
+    }
   });
   it("opens the admin lists to admins in either mode, never to students", () => {
-    for (const path of [
-      "students",
-      "staff",
-      "groups/3",
-      "grades",
-      "credentials",
-      "reports",
-      "messages",
-    ]) {
+    for (const path of ["students", "staff", "groups/3", "grades", "credentials", "reports"]) {
       expect(canOpen(`/platform/acme/${path}`, userMode)).toBe(true);
       expect(canOpen(`/platform/acme/${path}`, student)).toBe(false);
     }

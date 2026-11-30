@@ -83,15 +83,18 @@ test.describe("students journey", () => {
     await page.waitForURL((url) => !url.searchParams.has("import"), { timeout: 15_000 });
   });
 
-  test("ST4 · one CSV row is imported into the seeded course", async ({ page }) => {
-    test.skip(!seed, "run the setup project first");
+  test("ST4 · one CSV row of an existing member is imported into the seeded course", async ({
+    page,
+  }) => {
+    test.skip(!seed || !STUDENT, "needs the seed and the student account");
     test.setTimeout(180_000);
     await open(page, "/students?import=1", { dialog: "Import Students" });
     const dialog = page.getByRole("dialog", { name: "Import Students" });
     await pickCourse(page, dialog.locator("#import-section"), seed!.courseName);
     await dialog
       .locator("#import-csv")
-      .fill(`e2e-imp-${stamp}@example.com,e2e-imp-${stamp},E2E Import ${stamp},US`);
+      // Through the DM's edX proxy the import enrolls members only (TODOS.md): the e2e student.
+      .fill(`${STUDENT}@example.com,${STUDENT},E2E Student,US`);
     await dialog.getByRole("button", { name: "Import 1 Student" }).click();
     // The learning platform's import needs ALLOW_AUTOMATED_SIGNUPS and course staff: a refusal skips.
     const done = page
@@ -242,7 +245,9 @@ test.describe("students journey", () => {
     await expect(page.getByRole("button", { name: "Previous", exact: true })).toBeDisabled();
   });
 
-  test("ST14 · a student the page cannot identify asks for no one's progress", async ({ page }) => {
+  test("ST14 · a student the page cannot identify is not found, and asks for no one's progress", async ({
+    page,
+  }) => {
     test.skip(!STUDENT || !seed, "needs the student account and the seed");
     // Neither the membership nor the directory names the student here, so there is no id to ask with.
     await page.route(
@@ -262,10 +267,78 @@ test.describe("students journey", () => {
       if (r.url().includes("/api/course_home/v1/progress/")) progress.push(r.url());
     });
     await open(page, `/students/${encodeURIComponent(STUDENT)}?tab=enrollment`);
-    await expect(page.getByRole("link", { name: seed!.courseName }).first()).toBeVisible({
+    // No membership on this platform: the not-found state, with no tab to ask anything.
+    await expect(page.getByRole("heading", { name: "Student Not Found" })).toBeVisible({
       timeout: 30_000,
     });
     // Without an id the progress API answers for the caller: the admin's own grades.
     expect(progress).toEqual([]);
+  });
+});
+
+test.describe("students journey — touch pass", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("ST15 · a staff member's student link lands on their staff page", async ({ page }) => {
+    test.skip(!ADMIN, "no admin account in e2e/.env.development");
+    await open(page, `/students/${encodeURIComponent(ADMIN)}`);
+    await page.waitForURL((url) => url.pathname.endsWith(`/staff/${encodeURIComponent(ADMIN)}`), {
+      timeout: 30_000,
+    });
+  });
+
+  test("ST16 · with the guardians read failed, Add Guardian is not offered", async ({ page }) => {
+    test.skip(!STUDENT, "no student account in e2e/.env.development");
+    await page.route(/\/api\/core\/watched-groups\/\?/, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { detail: "E2E outage" } })
+        : route.abort(),
+    );
+    await open(page, `/students/${encodeURIComponent(STUDENT)}?tab=guardians`);
+    await expect(page.getByText("E2E outage")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Add Guardian" })).toHaveCount(0);
+  });
+
+  test("ST17 · the Students and Staff searches say they find usernames and emails", async ({
+    page,
+  }) => {
+    for (const [path, heading] of [
+      ["/students", /^Students\b/],
+      ["/staff", /^Staff\b/],
+    ] as const) {
+      await open(page, path, heading);
+      await expect(page.getByLabel("Search", { exact: true })).toHaveAttribute(
+        "placeholder",
+        "Search by username or email…",
+      );
+    }
+  });
+
+  test("ST18 · a required select offers no None, and a field the platform refuses is named", async ({
+    page,
+  }) => {
+    test.skip(!STUDENT, "no student account in e2e/.env.development");
+    await page.route(/\/demographics\/$/, (route) =>
+      route.request().method() === "PUT"
+        ? route.fulfill({
+            status: 400,
+            json: {
+              error: "Validation failed",
+              details: { enrollment_status: "Field ’enrollment_status’ is required." },
+            },
+          })
+        : route.continue(),
+    );
+    await open(page, `/students/${encodeURIComponent(STUDENT)}?tab=record`);
+    const status = page.locator("#custom-enrollment_status");
+    await expect(status).toBeVisible({ timeout: 30_000 });
+    await status.click();
+    await expect(page.getByRole("listbox").getByRole("option").first()).toBeVisible();
+    await expect(page.getByRole("listbox").getByRole("option", { name: "None" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(page, "Field ’enrollment_status’ is required.");
   });
 });

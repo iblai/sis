@@ -205,7 +205,10 @@ test.describe("setup journey", () => {
     const form = page.locator("form");
     await form.getByLabel("Name", { exact: true }).fill(`Bus Route ${stamp}`);
     await form.getByRole("combobox", { name: "Type" }).click();
-    await page.getByRole("listbox").getByRole("option", { name: "select", exact: true }).click();
+    await page
+      .getByRole("listbox")
+      .getByRole("option", { name: "Choice List", exact: true })
+      .click();
     await form.getByLabel("Choices").fill("North, South");
     await form.getByRole("button", { name: "Add Field" }).click();
     await toast(page, `Field “Bus Route ${stamp}” added`);
@@ -351,6 +354,106 @@ test.describe("setup journey", () => {
       await phone.fill(before);
       await save.click();
       await toast(page, "Saved");
+    }
+  });
+});
+
+test.describe("setup journey — touch pass", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("SU15 · a Student Field key keeps its underscores as typed, and the field types read as words", async ({
+    page,
+  }) => {
+    await open(page, "/setup?tab=fields", /^Setup\b/);
+    const form = page.locator("form");
+    const key = form.getByLabel("Key", { exact: true });
+    await key.pressSequentially("home_room");
+    await expect(key).toHaveValue("home_room");
+    await form.getByRole("combobox", { name: "Type" }).click();
+    for (const label of ["Text", "Number", "Date", "Choice List", "Checkbox"]) {
+      await expect(
+        page.getByRole("listbox").getByRole("option", { name: label, exact: true }),
+      ).toBeVisible();
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("row").filter({ hasText: "Student ID" })).toContainText("Text");
+  });
+
+  test("SU16 · a school year its terms use cannot be removed, and removing a level with a cohort group says the group stays", async ({
+    page,
+  }) => {
+    await open(page, "/setup?tab=terms", /^Setup\b/);
+    const years = section(page, "School Years");
+    await rowWith(page, "E2E Year").getByRole("button", { name: "Remove" }).click();
+    await toast(
+      page,
+      "Terms still belong to “E2E Year”: move them to another year or remove them first.",
+    );
+    await expect(rowWith(page, "E2E Year")).toBeVisible();
+    await expect(years.getByRole("button", { name: "Save" })).toBeDisabled();
+    await open(page, "/setup?tab=levels", /^Setup\b/);
+    await rowWith(page, "E2E Grade").getByRole("button", { name: "Remove" }).click();
+    await toast(page, /^The cohort group of “E2E Grade” stays on the platform/);
+    // Nothing was saved: the reload brings the level back.
+    await page.reload();
+    await ready(page, /^Setup\b/);
+    await expect(rowWith(page, "E2E Grade")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("SU17 · out-of-range numbers and rows that end before they start keep Save disabled and say why", async ({
+    page,
+  }) => {
+    const writes: string[] = [];
+    await page.route(/\/api\/core\/orgs\/[^/]+\/metadata\/$/, (route) => {
+      if (route.request().method() === "GET") return route.continue();
+      writes.push(route.request().method());
+      return route.fulfill({ status: 200, json: {} });
+    });
+    await open(page, "/setup?tab=rooms", /^Setup\b/);
+    const save = page.getByRole("button", { name: "Save" });
+    await page.getByRole("button", { name: "Add Row" }).click();
+    await page.getByLabel("Room").last().fill(`Room ${stamp}`);
+    for (const value of ["-5", "0", "2.5", "99999999999"]) {
+      await page.getByLabel("Capacity").last().fill(value);
+      await expect(
+        page.getByText(/^Capacity takes a whole number from 1 to 100,?000\.$/),
+      ).toBeVisible();
+      await expect(save).toBeDisabled();
+    }
+    await page.getByLabel("Capacity").last().fill("30");
+    await expect(save).toBeEnabled();
+
+    await open(page, "/setup?tab=periods", /^Setup\b/);
+    await page.getByRole("button", { name: "Add Row" }).click();
+    await page.getByLabel("Period").last().fill(`Period ${stamp}`);
+    await page.getByLabel("Starts").last().fill("14:00");
+    await page.getByLabel("Ends").last().fill("09:00");
+    await expect(page.getByText(`“Period ${stamp}” ends before it starts.`)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await open(page, "/setup", /^Setup\b/);
+    await page.getByRole("button", { name: "Add Letter" }).click();
+    await page.getByLabel("Letter").last().fill(`Q${stamp}`.toUpperCase());
+    await page.getByLabel("Points").last().fill("-1");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(page, "GPA points run from 0 to 100.");
+    expect(writes).toEqual([]);
+  });
+
+  test("SU18 · a tab switch writes ?tab= without a navigation, so offline it keeps the page", async ({
+    page,
+  }) => {
+    await open(page, "/setup", /^Setup\b/);
+    await page.context().setOffline(true);
+    try {
+      await page.getByRole("tab", { name: "Rooms" }).click();
+      await expect(page.getByRole("tab", { name: "Rooms", selected: true })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: /^Setup\b/ })).toBeVisible();
+      expect(new URL(page.url()).searchParams.get("tab")).toBe("rooms");
+    } finally {
+      await page.context().setOffline(false);
     }
   });
 });

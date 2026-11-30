@@ -565,3 +565,58 @@ test.describe("shell journey", () => {
     await probe.close();
   });
 });
+
+test.describe("shell journey — touch pass", () => {
+  test("S33 · ⌘K opened from the sidebar's Search gives focus back to Search when it closes", async ({
+    page,
+  }) => {
+    await open(page, "/groups", /^Groups\b/);
+    const search = page.getByRole("button", { name: "Search", exact: true }).first();
+    await search.click();
+    const input = page.getByPlaceholder(/search students, staff and courses/i);
+    await expect(input).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await expect(input).toHaveCount(0);
+    await expect(search).toBeFocused();
+  });
+
+  test("S34 · a learner with a long email keeps a name link to open on the home's Learners panel", async ({
+    page,
+  }) => {
+    await page.route(/\/api\/overview\/orgs\/[^/]+\/learners(\?|$)/, (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              username: "e2e-long-learner",
+              full_name: "E2E Long Learner",
+              email: `${"x".repeat(80)}@example.com`,
+            },
+          ],
+        },
+      }),
+    );
+    await open(page, "", /^Home\b/);
+    const link = page.getByRole("link", { name: "E2E Long Learner" });
+    await expect(link).toBeVisible({ timeout: 30_000 });
+    expect((await link.boundingBox())?.width ?? 0).toBeGreaterThan(40);
+  });
+
+  test("S35 · a new period dims the dashboard until its reads answer", async ({ page }) => {
+    await open(page, "", /^Home\b/);
+    await page.route(/\/api\/overview\/orgs\/[^/]+\/active-users(\?|$)/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 4_000));
+      await route.continue();
+    });
+    await page.getByRole("combobox", { name: /period/i }).click();
+    await page
+      .getByRole("listbox")
+      .getByRole("option", { name: /last 90 days/i })
+      .click();
+    const busy = page
+      .locator('[aria-busy="true"]')
+      .filter({ has: page.getByText("Members", { exact: true }) });
+    await expect(busy).toBeVisible({ timeout: 3_000 });
+    await expect(busy).toHaveCount(0, { timeout: 60_000 });
+  });
+});

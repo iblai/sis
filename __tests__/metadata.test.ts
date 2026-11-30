@@ -136,8 +136,12 @@ describe("gpaScaleUpdate", () => {
     });
   });
 
-  it("reads a points value that is not a number as 0", () => {
-    expect(gpaScaleUpdate({}, rows(["F", "abc"]))).toEqual({ scale: { F: 0 } });
+  it("refuses points that are not a number from 0 to 100", () => {
+    for (const p of ["abc", "", " ", "-1", "1e9", "100.5"])
+      expect(gpaScaleUpdate({}, rows(["F", p]))).toEqual({ error: "points" });
+    expect(gpaScaleUpdate({}, rows(["F", "0"], ["A+", "100"]))).toEqual({
+      scale: { F: 0, "A+": 100 },
+    });
   });
 
   it("refuses an empty scale, a blank letter and a letter twice", () => {

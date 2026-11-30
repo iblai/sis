@@ -166,7 +166,7 @@ export function RosterTab({ courseId }: { courseId: string }) {
                   <TableCell>
                     <Link
                       href={href(`/students/${encodeURIComponent(s.username)}`)}
-                      className="flex items-center gap-2 font-medium text-gray-900 hover:underline"
+                      className="flex max-w-xs items-center gap-2 font-medium text-gray-900 hover:underline sm:max-w-md"
                     >
                       <EntityAvatar name={s.name || s.username} seed={s.username} size="sm" />
                       <span className="truncate">{s.name || s.username}</span>

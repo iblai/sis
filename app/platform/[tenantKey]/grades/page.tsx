@@ -35,6 +35,7 @@ import {
 } from "@/lib/sis/api";
 import { useProgressQuery } from "@/lib/sis/lms-api";
 import { isoDay } from "@/lib/sis/dates";
+import { errorStatus } from "@/lib/sis/errors";
 import { formatPercent } from "@/lib/sis/format";
 import { gpa } from "@/lib/sis/grades";
 import { currentTerm } from "@/lib/sis/metadata";
@@ -169,11 +170,16 @@ export default function GradesPage() {
 
 function SectionAverageRow({ row }: { row: SectionRow }) {
   const t = useTranslations("grades.page");
+  const tc = useTranslations("common");
   const locale = useLocale();
   const { tenantKey, href } = useSession();
   const avg = useCourseGradingAverageQuery({ platformKey: tenantKey, courseId: row.course.id });
   useGateLoading(avg.isLoading);
-  const value = typeof avg.data?.data === "number" ? avg.data.data : null;
+  const raw = avg.data?.data;
+  const value =
+    typeof raw === "number" ? raw : typeof raw?.average === "number" ? raw.average : null;
+  // A course with no grading data answers 404: "—"; any other failure says so.
+  const failed = !!avg.error && errorStatus(avg.error) !== 404;
   return (
     <TableRow>
       <TableCell>
@@ -190,6 +196,8 @@ function SectionAverageRow({ row }: { row: SectionRow }) {
       <TableCell className="tabular-nums">
         {avg.isLoading ? (
           <Skeleton className="h-4 w-12" />
+        ) : failed ? (
+          <span className="text-destructive text-xs">{tc("errorLoadTitle")}</span>
         ) : value === null ? (
           "—"
         ) : (

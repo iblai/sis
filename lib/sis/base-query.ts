@@ -9,8 +9,8 @@ import { sampleResponse } from "./sample/respond";
 /**
  * The base query the three slices share. `credentials: "omit"` always — the
  * gateway answers `Access-Control-Allow-Origin: *`, which refuses cookies —
- * and the bearer token comes from localStorage under `tokenKey` with the
- * backend's own scheme (`Token` for the DM, `JWT` for the LMS and Studio).
+ * and `Authorization: Token <dm_token>` from localStorage under `tokenKey`: the
+ * DM itself, and the LMS and Studio through the DM's edX proxy.
  * A stale tab whose URL names another platform than the session is sent
  * home before anything is sent; a 401 signs the user in again; a 429 is
  * retried twice after the wait the backend names. On the community platform
@@ -20,14 +20,13 @@ import { sampleResponse } from "./sample/respond";
 export function makeBaseQuery(
   baseUrl: string,
   tokenKey: string,
-  scheme: "Token" | "JWT",
 ): BaseQueryFn<string | FetchArgs, unknown, SisApiError> {
   const raw = fetchBaseQuery({
     baseUrl,
     credentials: "omit",
     prepareHeaders: (headers) => {
       const token = typeof window !== "undefined" ? window.localStorage.getItem(tokenKey) : null;
-      if (token) headers.set("Authorization", `${scheme} ${token}`);
+      if (token) headers.set("Authorization", `Token ${token}`);
       return headers;
     },
   });
@@ -58,7 +57,12 @@ export function makeBaseQuery(
       result = await raw(args, api, extra);
     }
     if (result.error) {
-      const { status, data } = result.error;
+      const { data } = result.error;
+      // An error page that is not JSON (the edX proxy's HTML 404) keeps its HTTP status.
+      const status =
+        result.error.status === "PARSING_ERROR" && result.error.originalStatus >= 400
+          ? result.error.originalStatus
+          : result.error.status;
       if (status === 401 && typeof window !== "undefined") {
         void redirectToAuthSpa(undefined, undefined, true);
       }

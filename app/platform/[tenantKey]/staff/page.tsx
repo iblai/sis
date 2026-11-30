@@ -127,7 +127,7 @@ function StaffView() {
                   <TableCell>
                     <Link
                       href={href(`/staff/${encodeURIComponent(u.username)}`)}
-                      className="flex items-center gap-2 font-medium text-gray-900 hover:underline"
+                      className="flex max-w-xs items-center gap-2 font-medium text-gray-900 hover:underline sm:max-w-md"
                     >
                       <EntityAvatar name={displayName(u)} seed={u.username} size="sm" />
                       <span className="truncate">{displayName(u)}</span>

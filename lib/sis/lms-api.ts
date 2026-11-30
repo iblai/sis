@@ -1,6 +1,7 @@
 /**
- * RTK Query slice for the LMS (Open edX) through the gateway (`<apiBase>/lms`)
- * with `Authorization: JWT <edx_jwt_token>` and no credentials: rosters,
+ * RTK Query slice for the LMS (Open edX) through the DM's edX proxy
+ * (`<dmUrl>/v1/lms`, which takes the platform and the user from the token)
+ * with `Authorization: Token <dm_token>` and no credentials: rosters,
  * teachers (course roles), the import, enrollments, progress, the course home
  * header, the gradebook, course email, tasks and org roles. The course list
  * itself comes from Studio (`studio-api.ts`): the LMS course routes are blocked
@@ -71,7 +72,7 @@ export interface ImportResult {
 
 export const lmsApi = createApi({
   reducerPath: "lmsApi",
-  baseQuery: makeBaseQuery(config.lmsUrl(), LOCAL_STORAGE_KEYS.EDX_TOKEN_KEY, "JWT"),
+  baseQuery: makeBaseQuery(`${config.dmUrl()}/v1/lms`, LOCAL_STORAGE_KEYS.DM_TOKEN),
   tagTypes: [
     "Course",
     "Roster",
@@ -170,8 +171,9 @@ export const lmsApi = createApi({
       providesTags: (_r, _e, a) => [{ type: "Gradebook", id: a.courseId }],
     }),
     /** Subsection overrides with a comment; 202 accepted, 422 per-row errors, 403 when frozen. */
+    /** Answers per item; a refused one is `{ success: false, reason }` under a 202. */
     gradebookBulkUpdate: b.mutation<
-      unknown,
+      { success?: boolean; reason?: string }[],
       { courseId: string; updates: GradebookBulkUpdateItem[] }
     >({
       query: ({ courseId, updates }) => ({

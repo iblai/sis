@@ -31,7 +31,9 @@
     "search": "Buscar",
     "showing": "{from}–{to} de {count, plural, one {# {label}} other {# {label}}}",
     "user": "Usuario",
-    "yes": "Sí"
+    "yes": "Sí",
+    "notFoundBody": "Nada en esta plataforma coincide con este enlace. Puede que se haya eliminado.",
+    "backTo": "Volver a {page}"
   },
   "shell": {
     "adminMode": "Modo administración",
@@ -92,7 +94,6 @@
     "inviteStudent": "Invitar estudiante",
     "newEmail": "Nuevo correo",
     "newGroup": "Nuevo grupo",
-    "newSection": "Nuevo curso",
     "noResults": "Sin resultados.",
     "placeholder": "Buscar estudiantes, personal y cursos…",
     "toClose": "para cerrar",
@@ -130,7 +131,6 @@
     "onboarding": {
       "body": "Añade el año escolar, los periodos lectivos y los niveles, invita estudiantes y ubica tus cursos en periodos lectivos.",
       "inviteStudent": "Invitar a un estudiante",
-      "newSection": "Crear un curso",
       "setUp": "Configurar la escuela",
       "steps": {
         "sections": {
@@ -246,7 +246,7 @@
     "importDialog": {
       "allGood": "Todas las filas fueron aceptadas.",
       "csv": "Filas CSV",
-      "description": "Una línea por estudiante: correo, usuario, nombre, país. Las cuentas existentes se inscriben; los correos nuevos reciben una cuenta cuando la plataforma permite altas automáticas.",
+      "description": "Una línea por estudiante: correo, usuario, nombre, país. Todas las personas del archivo necesitan ya una cuenta en la plataforma: invita primero a los estudiantes nuevos.",
       "done": "{count, plural, one {# estudiante importado} other {# estudiantes importados}}, {refused} rechazados",
       "file": "O elige un archivo CSV",
       "pickSection": "Elige un curso",
@@ -289,9 +289,10 @@
       },
       "visibleToStudent": "El estudiante también puede leer este expediente: nada de lo que hay aquí se le oculta.",
       "deactivateTitle": "¿Desactivar esta membresía?",
-      "deactivateBody": "Un miembro desactivado no puede iniciar sesión en esta plataforma y su expediente queda ilegible aquí hasta que se reactive la membresía. Un estudiante que deja el centro conserva la membresía: cambia el estado de matrícula a Baja en su lugar."
+      "deactivateBody": "Un miembro desactivado no puede iniciar sesión en esta plataforma y su expediente queda ilegible aquí hasta que se reactive la membresía. Un estudiante que deja el centro conserva la membresía: cambia el estado de matrícula a Baja en su lugar.",
+      "notFound": "Estudiante no encontrado"
     },
-    "searchPlaceholder": "Buscar estudiantes…",
+    "searchPlaceholder": "Buscar por usuario o correo…",
     "status": {
       "active": "Activo",
       "all": "Cualquier estado",
@@ -425,7 +426,8 @@
       },
       "generateCertificates": "Generar certificados",
       "issue": "Emitir",
-      "pickSection": "Elige un curso"
+      "pickSection": "Elige un curso",
+      "certificatesTitle": "¿Generar certificados para {course}?"
     },
     "revoke": "Revocar",
     "revokeBody": "La credencial queda registrada como revocada, con el motivo que indiques.",
@@ -491,7 +493,9 @@
       "subject": "Materia",
       "submit": "Crear curso",
       "term": "Periodo lectivo",
-      "title": "Nuevo curso"
+      "title": "Nuevo curso",
+      "runInvalid": "Solo letras, cifras y _ - . ~, sin espacios.",
+      "unavailable": "Esta aplicación aún no puede crear el curso: por ahora, reedítalo en Studio."
     },
     "selfPaced": "a tu ritmo",
     "settings": {
@@ -535,7 +539,18 @@
       "teachersHint": "Equipo del curso en la plataforma de aprendizaje. Añadir un docente también lo inscribe.",
       "term": "Periodo lectivo",
       "weight": "Peso %",
-      "weightTotal": "Los pesos suman {total}%"
+      "weightTotal": "Los pesos suman {total}%",
+      "removeTeacherTitle": "¿Quitar a {name} de este curso?",
+      "removeTeacherBody": "Pierde su rol en este curso; su cuenta y sus otros cursos se mantienen.",
+      "policyErrors": {
+        "type": "Cada tipo de tarea necesita un nombre.",
+        "count": "Cantidad es un número entero de al menos 1.",
+        "drop": "Descartar es un número entero menor que Cantidad.",
+        "weight": "Cada peso va de 0 a 100.",
+        "duplicate": "Cada letra aparece una sola vez entre los umbrales.",
+        "cutoff": "Cada umbral va de 0 a 100.",
+        "order": "Cada umbral es menor que el anterior."
+      }
     },
     "tabs": {
       "gradebook": "Libro de calificaciones",
@@ -550,7 +565,9 @@
       "thu": "Jue",
       "tue": "Mar",
       "wed": "Mié"
-    }
+    },
+    "notFound": "Curso no encontrado",
+    "newCourseUnavailable": "Por ahora, los cursos nuevos se crean en Studio."
   },
   "roster": {
     "columns": {
@@ -583,21 +600,18 @@
       "history": "Historial",
       "noHistory": "Aún no hay modificaciones.",
       "possible": "Posible",
-      "saved": "Calificación guardada"
-    },
-    "embed": {
-      "description": "El libro de calificaciones de la plataforma de aprendizaje, con tu sesión.",
-      "title": "Libro de calificaciones"
+      "saved": "Calificación guardada",
+      "invalid": "Obtenido va de 0 a Posible, y Posible es mayor que 0.",
+      "refused": "La plataforma de aprendizaje rechazó esta calificación."
     },
     "flagOff": {
-      "body": "Esta plataforma no expone la API del libro de calificaciones; usa el libro integrado.",
+      "body": "Esta plataforma no expone la API del libro de calificaciones, así que las calificaciones no se pueden ver ni cambiar aquí.",
       "title": "API del libro de calificaciones no habilitada"
     },
     "frozen": "Calificaciones congeladas",
     "hint": "Haz clic en una puntuación para modificarla con un motivo; los totales y las letras son de la plataforma de aprendizaje.",
     "noMatch": "Ningún aprendiz coincide",
     "none": "Aún no hay aprendices en el libro.",
-    "openEmbed": "Abrir en el libro de calificaciones",
     "searchPlaceholder": "Buscar un aprendiz…"
   },
   "staff": {
@@ -625,25 +639,26 @@
       "courseStaff": "Equipo",
       "joined": "Alta",
       "makeAdmin": "Hacer administrador",
-      "makeTeacher": "Hacer docente",
       "no": "No",
       "removeAdmin": "Quitar administrador",
-      "removeTeacher": "Quitar docente",
       "roles": "Roles",
       "sectionsHint": "Cursos donde esta persona tiene un rol de curso en la plataforma de aprendizaje.",
       "sectionsTaught": "Cursos impartidos",
       "teacher": "Docente",
-      "teacherGranted": "Ahora es docente",
       "teacherHint": "Los docentes tienen el rol org-staff en la plataforma de aprendizaje: personal en cada curso",
-      "teacherRemoved": "Ya no es docente",
       "v1Note": "En esta versión los docentes son administradores de la plataforma; el rol Docente prepara la siguiente.",
-      "yes": "Sí"
+      "yes": "Sí",
+      "notFound": "Miembro del personal no encontrado",
+      "confirmMakeAdmin": "¿Hacer a {name} administrador de la plataforma?",
+      "confirmRemoveAdmin": "¿Quitar a {name} como administrador de la plataforma?",
+      "roleRemoveBody": "Conserva su cuenta; solo se retira el rol.",
+      "teacherUnavailable": "El rol de docente aún no se puede cambiar aquí."
     },
     "roles": {
       "admin": "Administrador",
       "teacher": "Docente"
     },
-    "searchPlaceholder": "Buscar personal…"
+    "searchPlaceholder": "Buscar por usuario o correo…"
   },
   "groups": {
     "countLabel": "grupos",
@@ -664,7 +679,8 @@
       "description": "Miembros de este grupo",
       "noMembers": "Aún no hay miembros.",
       "pickUser": "Elige un miembro",
-      "removed": "Miembro quitado"
+      "removed": "Miembro quitado",
+      "notFound": "Grupo no encontrado"
     },
     "dialog": {
       "created": "Grupo “{name}” creado",
@@ -752,7 +768,9 @@
       "add": "Añadir fila",
       "conflict": "Alguien más cambió esta lista mientras tanto: recarga e inténtalo de nuevo.",
       "empty": "Aún no hay nada: añade una fila.",
-      "saved": "Guardado"
+      "saved": "Guardado",
+      "outOfRange": "{label} admite un número entero de {min} a {max}.",
+      "endsBeforeStart": "“{name}” termina antes de empezar."
     },
     "fields": {
       "active": "Activo",
@@ -772,7 +790,14 @@
       "seed": "Sembrar predeterminados",
       "seeded": "{count, plural, =0 {Todos los campos predeterminados ya existen} one {# campo añadido} other {# campos añadidos}}",
       "slug": "Clave",
-      "type": "Tipo"
+      "type": "Tipo",
+      "types": {
+        "text": "Texto",
+        "number": "Número",
+        "date": "Fecha",
+        "select": "Lista de opciones",
+        "boolean": "Casilla"
+      }
     },
     "invalidVersion": "Los datos de la escuela en esta plataforma están en un formato más nuevo del que esta aplicación entiende.",
     "levels": {
@@ -782,7 +807,8 @@
       "groupName": "Cohorte {name}",
       "hint": "Cada nivel puede tener un grupo de cohorte; el expediente del estudiante lo mueve entre grupos.",
       "name": "Nivel",
-      "order": "Orden"
+      "order": "Orden",
+      "groupStays": "El grupo de cohorte de “{name}” sigue en la plataforma: elimínalo en Grupos si nadie lo necesita."
     },
     "periods": {
       "endTime": "Termina",
@@ -810,7 +836,8 @@
       "scaleErrors": {
         "empty": "Deja al menos una letra en la escala GPA.",
         "blankLetter": "Cada fila de la escala GPA necesita una letra.",
-        "duplicateLetter": "Cada letra solo puede aparecer una vez en la escala GPA."
+        "duplicateLetter": "Cada letra solo puede aparecer una vez en la escala GPA.",
+        "points": "Los puntos GPA van de 0 a 100."
       }
     },
     "subjects": {
@@ -835,7 +862,8 @@
       "year": "Año",
       "yearName": "Año",
       "years": "Años escolares",
-      "yearsHint": "Un año escolar contiene sus periodos lectivos."
+      "yearsHint": "Un año escolar contiene sus periodos lectivos.",
+      "yearInUse": "Aún hay periodos lectivos en “{name}”: muévelos a otro año o elimínalos antes."
     }
   },
   "where": {

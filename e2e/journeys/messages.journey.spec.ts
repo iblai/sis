@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { STUDENT, appHost, open, seeded, toast } from "../helpers";
+import { STUDENT, appHost, open, platformOf, seeded, setAdminMode, toast } from "../helpers";
 
 /**
  * Messages journey — a course email through the learning platform (to
@@ -144,5 +144,56 @@ test.describe("messages journey", () => {
     await expect(announce.getByText("1 recipient")).toHaveCount(0);
     await preview.click();
     await expect(send).toBeEnabled();
+  });
+});
+
+test.describe("messages journey — touch pass", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("MS6 · Messages waits for Admin mode: User mode sends the admin home, from the page or its URL", async ({
+    page,
+  }) => {
+    await open(page, "/messages", /^Messages\b/);
+    const home = `/platform/${encodeURIComponent(platformOf(page))}`;
+    const atHome = (url: URL) => url.pathname.replace(/\/$/, "") === home;
+    try {
+      await setAdminMode(page, false);
+      await page.waitForURL(atHome, { timeout: 15_000 });
+      await page.goto(`${appHost}${home}/messages`);
+      await page.waitForURL(atHome, { timeout: 15_000 });
+    } finally {
+      await setAdminMode(page, true);
+    }
+  });
+
+  test("MS7 · the Announcement says so when its channels or its groups cannot be read", async ({
+    page,
+  }) => {
+    await page.route(/\/notification-builder\/context\/(\?|$)/, (route) =>
+      route.fulfill({ status: 500, json: { detail: "E2E context outage" } }),
+    );
+    await page.route(/\/api\/core\/user-groups\/\?(?=.*page_size=100)/, (route) =>
+      route.request().method() === "GET"
+        ? route.fulfill({ status: 500, json: { detail: "E2E groups outage" } })
+        : route.continue(),
+    );
+    await open(page, "/messages", /^Messages\b/);
+    const announce = card(page, "Announcement");
+    await expect(announce.getByText("E2E context outage")).toBeVisible({ timeout: 30_000 });
+    await announce.locator("#announce-audience").click();
+    await page.getByRole("listbox").getByRole("option", { name: "A Group" }).click();
+    await expect(announce.getByText("E2E groups outage")).toBeVisible();
+  });
+
+  test("MS8 · a course email's subject stops at the learning platform's 128 characters", async ({
+    page,
+  }) => {
+    await open(page, "/messages", /^Messages\b/);
+    await expect(card(page, "Course Email").locator("#email-subject")).toHaveAttribute(
+      "maxlength",
+      "128",
+    );
   });
 });

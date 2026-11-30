@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useMemo } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, ExternalLink, GraduationCap, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { PageHeader } from "@/components/sis/page-header";
 import { LoadingScreen } from "@/components/loading-screen";
 import { LoadError } from "@/components/sis/load-error";
+import { NotFoundState, isNotFound } from "@/components/sis/not-found-state";
 import { FieldRow } from "@/components/sis/inline-field";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { RosterTab } from "@/components/sis/courses/roster-tab";
@@ -42,7 +43,6 @@ function CourseView() {
   const tn = useTranslations("nav");
   const params = useParams<{ courseId: string }>();
   const courseId = decodeURIComponent(params.courseId);
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { href, org, tenantKey } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
@@ -65,15 +65,36 @@ function CourseView() {
     const raw = searchParams.get("tab");
     return TABS.includes(raw as Tab) ? (raw as Tab) : "roster";
   }, [searchParams]);
+  // No navigation: a tab switch must not fetch the route (offline it would drop the page).
   const setTab = useCallback(
-    (value: Tab) => router.replace(value === "roster" ? base : `${base}?tab=${value}`),
-    [router, base],
+    (value: Tab) =>
+      window.history.replaceState(null, "", value === "roster" ? base : `${base}?tab=${value}`),
+    [base],
   );
   const icons = {
     roster: Users,
     gradebook: GraduationCap,
     settings: Settings,
   } as const;
+
+  // Not in the platform's courses and the learning platform does not know it either.
+  if (!row && isNotFound(meta.error)) {
+    return (
+      <NotFoundState
+        icon={<BookOpen />}
+        title={t("notFound")}
+        list={{ href: href("/courses"), label: tn("courses") }}
+      />
+    );
+  }
+  if (!row && meta.error) {
+    return (
+      <>
+        <PageHeader icon={<BookOpen />} title={courseId} />
+        <LoadError error={meta.error} className="m-4 md:m-6" />
+      </>
+    );
+  }
 
   return (
     <PageGate loading={sections.isLoading || meta.isLoading}>

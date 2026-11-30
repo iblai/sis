@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { ADMIN, open } from "../helpers";
+import { ADMIN, STUDENT, open } from "../helpers";
 
 /**
  * Staff journey — the staff directory and one staff member's page. Role
@@ -52,5 +52,36 @@ test.describe("staff journey", () => {
         .or(taught.getByText(/No courses|none|—/i))
         .first(),
     ).toBeVisible({ timeout: 60_000 });
+  });
+});
+
+test.describe("staff journey — touch pass", () => {
+  test("SF4 · Make Admin asks before it changes another account, Cancel sends nothing, and the teacher role says it cannot change here", async ({
+    page,
+  }) => {
+    test.skip(!STUDENT, "no student account in e2e/.env.development");
+    const writes: string[] = [];
+    // POSTs only: the SDK reads the same membership route, and a refused read signs out.
+    await page.route(
+      /\/api\/(core\/users\/platforms|ibl\/users\/manage\/roles)\/(\?|$)/,
+      (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        writes.push(route.request().url());
+        return route.fulfill({ status: 200, json: {} });
+      },
+    );
+    await open(page, `/staff/${encodeURIComponent(STUDENT)}`);
+    await page.getByRole("button", { name: "Make Admin", exact: true }).click();
+    const confirm = page.getByRole("alertdialog");
+    await expect(confirm.getByRole("heading", { name: /a platform admin\?$/ })).toBeVisible({
+      timeout: 5_000,
+    });
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toHaveCount(0);
+    // The platform-wide teacher role has no route through the DM's edX proxy (TODOS.md).
+    await expect(page.getByRole("button", { name: /Make Teacher|Remove Teacher/ })).toHaveCount(0);
+    await expect(page.getByText("The teacher role can’t be changed here yet.")).toBeVisible();
+    expect(writes).toEqual([]);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });

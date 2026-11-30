@@ -1,5 +1,5 @@
-import { test, expect, type Browser } from "@playwright/test";
-import { appHost, open, platformOf } from "../helpers";
+import { test, expect, type Browser, type Route } from "@playwright/test";
+import { STUDENT, appHost, open, passwordSignIn, platformOf, seeded } from "../helpers";
 
 /**
  * Auth journey — the multi-platform sign-in round trip. Requires
@@ -147,5 +147,73 @@ test.describe("auth journey", () => {
     );
     expect([301, 302, 307, 308]).toContain(allowed.status());
     expect(allowed.headers()["location"]).toMatch(new RegExp(`^${login.origin}/login`));
+  });
+});
+
+test.describe("auth journey — touch pass", () => {
+  test("A11 · a fresh password sign-in stays signed in and reads the Studio course list, a roster and a gradebook", async ({
+    browser,
+  }) => {
+    const email = process.env.PLAYWRIGHT_USERNAME || "";
+    const password = process.env.PLAYWRIGHT_PASSWORD || "";
+    const seed = seeded();
+    test.skip(!email || !password || !seed || !STUDENT, "needs both accounts and the seed");
+    test.setTimeout(240_000);
+    const context = await browser.newContext({ storageState: undefined });
+    // A sign-out lands on a stub, so it never reaches the sign-in host; a sign-in passes.
+    const signOuts: string[] = [];
+    const stubSignOut = async (route: Route) => {
+      if (!/logout/i.test(route.request().url())) return route.continue();
+      signOuts.push(new URL(route.request().url()).pathname);
+      return route.fulfill({ status: 200, contentType: "text/plain", body: "signed out" });
+    };
+    await context.route("https://login.iblai.app/**", stubSignOut);
+    await context.route(/\/api\/auth-redirect/, stubSignOut);
+    const page = await context.newPage();
+    try {
+      await passwordSignIn(page, email, password);
+      await open(page, "/courses", /^Courses\b/);
+      await expect(page.getByRole("row").nth(1)).toBeVisible({ timeout: 30_000 });
+      const course = `/courses/${encodeURIComponent(seed!.courseId)}`;
+      await open(page, course);
+      await expect(page.getByRole("row").filter({ hasText: STUDENT }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await open(page, `${course}?tab=gradebook`);
+      await expect(page.getByRole("row").filter({ hasText: STUDENT }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      expect(signOuts, "the app sent the fresh session to sign out").toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("A9 · a sign-in landing with no session payload, or a malformed one, ends on the 400 page", async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ storageState: undefined });
+    const page = await context.newPage();
+    try {
+      for (const query of ["", "?data=", "?data=not-json", "?data=null"]) {
+        await page.goto(`${appHost}/sso-login-complete${query}`);
+        await page.waitForURL((url) => url.pathname === "/error/400", { timeout: 15_000 });
+        await expect(page.getByRole("heading", { name: "Bad request" })).toBeVisible();
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("A10 · a malformed percent-encoding in a page's path ends on the 404 page, not a bare server error", async ({
+    page,
+  }) => {
+    await open(page, "/groups", /^Groups\b/);
+    const key = encodeURIComponent(platformOf(page));
+    for (const path of [`/students/%E0%A4%A`, `/staff/%E0%A4%A`, `/courses/%E0%A4%A`]) {
+      await page.goto(`${appHost}/platform/${key}${path}`);
+      await page.waitForURL((url) => url.pathname === "/error/404", { timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
+    }
   });
 });

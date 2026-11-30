@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { open } from "../helpers";
+import { open, setAdminMode } from "../helpers";
 
 /** Notifications journey — the SDK bell in the top bar and the SDK inbox page. */
 test.describe("notifications journey", () => {
@@ -48,5 +48,23 @@ test.describe("notifications journey", () => {
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
+  });
+});
+
+test.describe("notifications journey — touch pass", () => {
+  test("N4 · an admin in User mode gets the Inbox only: no Alerts tab and no New Notification", async ({
+    page,
+  }) => {
+    await open(page, "/notifications", /^Notifications\b/);
+    try {
+      await setAdminMode(page, false);
+      await expect(page.getByRole("tab", { name: /inbox/i }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(page.getByRole("tab", { name: /alerts/i })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "New Notification" })).toHaveCount(0);
+    } finally {
+      await setAdminMode(page, true);
+    }
   });
 });

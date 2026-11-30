@@ -1,7 +1,7 @@
 /**
- * RTK Query slice for Studio (the CMS) through the gateway (`<apiBase>/studio`)
- * with `Authorization: JWT <edx_jwt_token>` and no credentials — never the
- * SDK's Studio service, which sends credentials a `*` origin refuses. The
+ * RTK Query slice for Studio (the CMS) through the DM's edX proxy
+ * (`<dmUrl>/v1/studio`) with `Authorization: Token <dm_token>` and no
+ * credentials — never the SDK's Studio service, which sends credentials. The
  * section list is Studio's own course home (what the caller can author); a
  * new section is a rerun (`/api/ibl/manage/course/`, open to the org admin);
  * a term's dates and the grading policy live on the run.
@@ -21,7 +21,7 @@ import type {
 
 export const studioApi = createApi({
   reducerPath: "studioApi",
-  baseQuery: makeBaseQuery(config.studioUrl(), LOCAL_STORAGE_KEYS.EDX_TOKEN_KEY, "JWT"),
+  baseQuery: makeBaseQuery(`${config.dmUrl()}/v1/studio`, LOCAL_STORAGE_KEYS.DM_TOKEN),
   tagTypes: ["CourseDetails", "CourseGrading", "ManagedCourse", "HomeCourses"],
   keepUnusedDataFor: 60,
   endpoints: (b) => ({

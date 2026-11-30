@@ -33,6 +33,9 @@ const slug = (s: string) =>
     .replace(/^_+|_+$/g, "")
     .slice(0, 30) || "run";
 
+/** What a course key's run may hold. */
+const RUN_ID = /^[A-Za-z0-9_.~-]+$/;
+
 /**
  * A new section is a Studio rerun of an existing course run into a term: the
  * run id is the term's, the dates are the term's, and the section row (term,
@@ -66,17 +69,21 @@ export function SectionDialog({
     name ||
     (sourceRow && term ? `${sourceRow.course.name} (${term.name})` : sourceRow?.course.name || "");
   const runId = run || (term ? slug(term.name) : "");
+  const runInvalid = runId !== "" && !RUN_ID.test(runId);
+  // Studio's rerun has no route through the DM's edX proxy yet (TODOS.md): the form cannot create.
+  const canCreate = false;
+  const ready = canCreate && !!source && RUN_ID.test(runId) && displayName.trim() !== "";
   const busy = rerunState.isLoading;
 
   const submit = async () => {
     const parts = sourceRow ? courseRunParts(sourceRow.course.id) : null;
-    if (!sourceRow || !parts || !runId || !displayName) return;
+    if (!sourceRow || !parts || !ready) return;
     try {
       const created = await rerun({
         org: parts.org || org,
         number: parts.number,
         run: runId,
-        display_name: displayName,
+        display_name: displayName.trim(),
         start: term ? `${term.start}T00:00:00Z` : undefined,
         source_course_key: sourceRow.course.id,
       }).unwrap();
@@ -115,6 +122,7 @@ export function SectionDialog({
         <DialogHeader>
           <DialogTitle>{t("title")}</DialogTitle>
           <DialogDescription>{t("description")}</DialogDescription>
+          <p className="text-muted-foreground text-xs">{t("unavailable")}</p>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 sm:col-span-2">
@@ -141,7 +149,18 @@ export function SectionDialog({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="section-run">{t("run")}</Label>
-            <Input id="section-run" value={runId} onChange={(e) => setRun(e.target.value)} />
+            <Input
+              id="section-run"
+              value={runId}
+              onChange={(e) => setRun(e.target.value)}
+              aria-invalid={runInvalid}
+              aria-describedby={runInvalid ? "section-run-invalid" : undefined}
+            />
+            {runInvalid ? (
+              <p id="section-run-invalid" className="text-destructive text-xs">
+                {t("runInvalid")}
+              </p>
+            ) : null}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="section-name">{t("name")}</Label>
@@ -178,7 +197,7 @@ export function SectionDialog({
           </Button>
           <Button
             className="ibl-button-primary"
-            disabled={!source || !runId || !displayName || busy}
+            disabled={!ready || busy}
             onClick={() => void submit()}
           >
             {busy ? <Spinner size="sm" className="size-4 text-current" /> : null}

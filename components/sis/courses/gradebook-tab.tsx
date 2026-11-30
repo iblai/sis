@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { ExternalLink, History, Lock, Search } from "lucide-react";
+import { History, Lock, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import { EmptyState } from "@/components/sis/empty-state";
 import { LoadError } from "@/components/sis/load-error";
 import { StatusPill } from "@/components/sis/status-pill";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
-import { GradebookEmbed } from "@/components/sis/courses/gradebook-embed";
 import { WhereTip } from "@/components/sis/where-tip";
 import { useGateLoading } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
@@ -55,7 +54,6 @@ export function GradebookTab({ courseId }: { courseId: string }) {
   const isLiveAdmin = useIsLiveAdmin();
   const [cursor, setCursor] = useState<string | undefined>();
   const [query, setQuery] = useState("");
-  const [embedOpen, setEmbedOpen] = useState(false);
   const q = useDebounced(query.trim(), 300);
   const info = useGradingInfoQuery(courseId);
   const grid = useGradebookQuery({ courseId, cursor, user_contains: q || undefined });
@@ -82,20 +80,12 @@ export function GradebookTab({ courseId }: { courseId: string }) {
         </div>
         <WhereTip k="gradebook" />
         {frozen ? <StatusPill label={t("frozen")} tone="bad" /> : null}
-        <Button variant="outline" size="sm" className="ml-auto" onClick={() => setEmbedOpen(true)}>
-          <ExternalLink data-icon="inline-start" /> {t("openEmbed")}
-        </Button>
       </div>
       {forbidden ? (
         <EmptyState
           icon={<Lock strokeWidth={1.75} />}
           title={t("flagOff.title")}
           description={t("flagOff.body")}
-          action={
-            <Button className="ibl-button-primary" onClick={() => setEmbedOpen(true)}>
-              {t("openEmbed")}
-            </Button>
-          }
         />
       ) : grid.error || info.error ? (
         <LoadError error={grid.error ?? info.error} />
@@ -183,7 +173,6 @@ export function GradebookTab({ courseId }: { courseId: string }) {
         </div>
       )}
       <p className="text-muted-foreground text-xs">{t("hint")}</p>
-      <GradebookEmbed courseId={courseId} open={embedOpen} onOpenChange={setEmbedOpen} />
     </div>
   );
 }
@@ -270,12 +259,16 @@ function GradeEditor({
     { skip: !showHistory },
   );
 
+  const e = Number(earned);
+  const p = Number(possible);
+  // Earned from 0 to Possible, Possible above 0; an emptied box is not a 0.
+  const valid = earned.trim() !== "" && possible.trim() !== "" && p > 0 && e >= 0 && e <= p;
+  const says = !valid && (earned !== "" || possible !== "");
+
   const save = async () => {
-    const e = Number(earned);
-    const p = Number(possible);
-    if (!Number.isFinite(e) || !Number.isFinite(p) || p <= 0 || e < 0) return;
+    if (!valid) return;
     try {
-      await update({
+      const res = await update({
         courseId,
         updates: [
           {
@@ -291,6 +284,8 @@ function GradeEditor({
           },
         ],
       }).unwrap();
+      const refused = (Array.isArray(res) ? res : []).find((r) => r?.success === false);
+      if (refused) throw new Error(refused.reason || t("refused"));
       toast.success(t("saved"));
       onDone();
     } catch (err) {
@@ -311,9 +306,12 @@ function GradeEditor({
             id="grade-earned"
             type="number"
             min={0}
+            max={p > 0 ? p : undefined}
             step="any"
             value={earned}
             onChange={(e) => setEarned(e.target.value)}
+            aria-invalid={says}
+            aria-describedby={says ? "grade-invalid" : undefined}
           />
         </div>
         <div className="space-y-1">
@@ -325,9 +323,16 @@ function GradeEditor({
             step="any"
             value={possible}
             onChange={(e) => setPossible(e.target.value)}
+            aria-invalid={says}
+            aria-describedby={says ? "grade-invalid" : undefined}
           />
         </div>
       </div>
+      {says ? (
+        <p id="grade-invalid" className="text-destructive text-xs">
+          {t("invalid")}
+        </p>
+      ) : null}
       <div className="space-y-1">
         <Label htmlFor="grade-comment">{t("comment")}</Label>
         <Input
@@ -352,7 +357,7 @@ function GradeEditor({
           <Button
             size="sm"
             className="ibl-button-primary"
-            disabled={isLoading}
+            disabled={isLoading || !valid}
             onClick={() => void save()}
           >
             {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
@@ -377,9 +382,9 @@ function GradeEditor({
                     {h.possible_graded_override ?? h.possible_all_override ?? "—"}
                   </span>{" "}
                   <span className="text-muted-foreground">
-                    {formatDateTime(h.created, locale)}
+                    {formatDateTime(h.history_date ?? h.created, locale)}
                     {h.history_user ? ` · ${h.history_user}` : ""}
-                    {h.comment ? ` · ${h.comment}` : ""}
+                    {(h.override_reason ?? h.comment) ? ` · ${h.override_reason ?? h.comment}` : ""}
                   </span>
                 </li>
               ))

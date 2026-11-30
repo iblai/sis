@@ -31,7 +31,9 @@
     "search": "Rechercher",
     "showing": "{from}–{to} sur {count, plural, one {# {label}} other {# {label}}}",
     "user": "Utilisateur",
-    "yes": "Oui"
+    "yes": "Oui",
+    "notFoundBody": "Rien sur cette plateforme ne correspond à ce lien. Il a peut-être été supprimé.",
+    "backTo": "Retour à {page}"
   },
   "shell": {
     "adminMode": "Mode administration",
@@ -92,7 +94,6 @@
     "inviteStudent": "Inviter un étudiant",
     "newEmail": "Nouvel e-mail",
     "newGroup": "Nouveau groupe",
-    "newSection": "Nouveau cours",
     "noResults": "Aucun résultat.",
     "placeholder": "Rechercher des étudiants, du personnel et des cours…",
     "toClose": "pour fermer",
@@ -130,7 +131,6 @@
     "onboarding": {
       "body": "Ajoutez l’année scolaire, les trimestres et les niveaux, invitez des étudiants et placez vos cours dans des trimestres.",
       "inviteStudent": "Inviter un étudiant",
-      "newSection": "Créer un cours",
       "setUp": "Configurer l’école",
       "steps": {
         "sections": {
@@ -246,7 +246,7 @@
     "importDialog": {
       "allGood": "Toutes les lignes ont été acceptées.",
       "csv": "Lignes CSV",
-      "description": "Une ligne par étudiant : e-mail, identifiant, nom, pays. Les comptes existants sont inscrits ; les nouveaux e-mails reçoivent un compte quand la plateforme autorise les inscriptions automatiques.",
+      "description": "Une ligne par étudiant : e-mail, identifiant, nom, pays. Chaque personne du fichier doit déjà avoir un compte sur la plateforme : invitez d’abord les nouveaux étudiants.",
       "done": "{count, plural, one {# étudiant importé} other {# étudiants importés}}, {refused} refusés",
       "file": "Ou choisissez un fichier CSV",
       "pickSection": "Choisir un cours",
@@ -289,9 +289,10 @@
       },
       "visibleToStudent": "L’étudiant peut lire ce dossier lui aussi — rien ici ne lui est caché.",
       "deactivateTitle": "Désactiver cette adhésion ?",
-      "deactivateBody": "Un membre désactivé ne peut plus se connecter à cette plateforme et son dossier reste illisible ici tant que l’adhésion n’est pas réactivée. Un élève qui quitte l’école garde son adhésion : passez plutôt le statut d’inscription à Retiré."
+      "deactivateBody": "Un membre désactivé ne peut plus se connecter à cette plateforme et son dossier reste illisible ici tant que l’adhésion n’est pas réactivée. Un élève qui quitte l’école garde son adhésion : passez plutôt le statut d’inscription à Retiré.",
+      "notFound": "Étudiant introuvable"
     },
-    "searchPlaceholder": "Rechercher des étudiants…",
+    "searchPlaceholder": "Rechercher par identifiant ou e-mail…",
     "status": {
       "active": "Actif",
       "all": "Tout statut",
@@ -425,7 +426,8 @@
       },
       "generateCertificates": "Générer les certificats",
       "issue": "Délivrer",
-      "pickSection": "Choisir un cours"
+      "pickSection": "Choisir un cours",
+      "certificatesTitle": "Générer les certificats de {course} ?"
     },
     "revoke": "Révoquer",
     "revokeBody": "L’attestation reste au dossier comme révoquée, avec le motif indiqué.",
@@ -491,7 +493,9 @@
       "subject": "Matière",
       "submit": "Créer le cours",
       "term": "Trimestre",
-      "title": "Nouveau cours"
+      "title": "Nouveau cours",
+      "runInvalid": "Lettres, chiffres et _ - . ~ uniquement, sans espaces.",
+      "unavailable": "Cette application ne peut pas encore créer le cours : pour l’instant, relancez-le dans Studio."
     },
     "selfPaced": "à son rythme",
     "settings": {
@@ -535,7 +539,18 @@
       "teachersHint": "Équipe du cours sur la plateforme d’apprentissage. Ajouter un enseignant l’inscrit aussi.",
       "term": "Trimestre",
       "weight": "Poids %",
-      "weightTotal": "Les poids totalisent {total} %"
+      "weightTotal": "Les poids totalisent {total} %",
+      "removeTeacherTitle": "Retirer {name} de ce cours ?",
+      "removeTeacherBody": "Son rôle dans ce cours disparaît ; son compte et ses autres cours restent.",
+      "policyErrors": {
+        "type": "Chaque type de devoir a besoin d’un nom.",
+        "count": "Nombre est un entier d’au moins 1.",
+        "drop": "Écartés est un entier inférieur à Nombre.",
+        "weight": "Chaque poids va de 0 à 100.",
+        "duplicate": "Chaque lettre n’apparaît qu’une fois parmi les seuils.",
+        "cutoff": "Chaque seuil va de 0 à 100.",
+        "order": "Chaque seuil est inférieur au précédent."
+      }
     },
     "tabs": {
       "gradebook": "Carnet de notes",
@@ -550,7 +565,9 @@
       "thu": "Jeu",
       "tue": "Mar",
       "wed": "Mer"
-    }
+    },
+    "notFound": "Cours introuvable",
+    "newCourseUnavailable": "Pour l’instant, les nouveaux cours se créent dans Studio."
   },
   "roster": {
     "columns": {
@@ -583,21 +600,18 @@
       "history": "Historique",
       "noHistory": "Aucune modification pour l’instant.",
       "possible": "Possible",
-      "saved": "Note enregistrée"
-    },
-    "embed": {
-      "description": "Le carnet de notes de la plateforme d’apprentissage, avec votre session.",
-      "title": "Carnet de notes"
+      "saved": "Note enregistrée",
+      "invalid": "Obtenu va de 0 à Possible, et Possible est supérieur à 0.",
+      "refused": "La plateforme d’apprentissage a refusé cette note."
     },
     "flagOff": {
-      "body": "Cette plateforme n’expose pas l’API du carnet de notes ; utilisez le carnet intégré.",
+      "body": "Cette plateforme n’expose pas l’API du carnet de notes : les notes ne peuvent être ni affichées ni modifiées ici.",
       "title": "API du carnet de notes désactivée"
     },
     "frozen": "Notes figées",
     "hint": "Cliquez sur un score pour le modifier avec un motif ; les totaux et les lettres sont ceux de la plateforme d’apprentissage.",
     "noMatch": "Aucun apprenant ne correspond",
     "none": "Pas encore d’apprenants dans le carnet.",
-    "openEmbed": "Ouvrir dans le carnet de notes",
     "searchPlaceholder": "Trouver un apprenant…"
   },
   "staff": {
@@ -625,25 +639,26 @@
       "courseStaff": "Équipe",
       "joined": "Arrivée",
       "makeAdmin": "Rendre administrateur",
-      "makeTeacher": "Rendre enseignant",
       "no": "Non",
       "removeAdmin": "Retirer l’administration",
-      "removeTeacher": "Retirer l’enseignement",
       "roles": "Rôles",
       "sectionsHint": "Cours où cette personne détient un rôle de cours sur la plateforme d’apprentissage.",
       "sectionsTaught": "Cours enseignés",
       "teacher": "Enseignant",
-      "teacherGranted": "Désormais enseignant",
       "teacherHint": "Les enseignants détiennent le rôle org-staff sur la plateforme d’apprentissage : équipe sur chaque cours",
-      "teacherRemoved": "N’est plus enseignant",
       "v1Note": "Dans cette version, les enseignants sont administrateurs de la plateforme ; le rôle Enseignant prépare la suivante.",
-      "yes": "Oui"
+      "yes": "Oui",
+      "notFound": "Membre du personnel introuvable",
+      "confirmMakeAdmin": "Rendre {name} administrateur de la plateforme ?",
+      "confirmRemoveAdmin": "Retirer à {name} l’administration de la plateforme ?",
+      "roleRemoveBody": "Son compte reste ; seul le rôle disparaît.",
+      "teacherUnavailable": "Le rôle d’enseignant ne peut pas encore être modifié ici."
     },
     "roles": {
       "admin": "Administrateur",
       "teacher": "Enseignant"
     },
-    "searchPlaceholder": "Rechercher du personnel…"
+    "searchPlaceholder": "Rechercher par identifiant ou e-mail…"
   },
   "groups": {
     "countLabel": "groupes",
@@ -664,7 +679,8 @@
       "description": "Membres de ce groupe",
       "noMembers": "Pas encore de membres.",
       "pickUser": "Choisir un membre",
-      "removed": "Membre retiré"
+      "removed": "Membre retiré",
+      "notFound": "Groupe introuvable"
     },
     "dialog": {
       "created": "Groupe « {name} » créé",
@@ -752,7 +768,9 @@
       "add": "Ajouter une ligne",
       "conflict": "Quelqu’un d’autre a modifié cette liste entre-temps — rechargez et réessayez.",
       "empty": "Rien pour l’instant — ajoutez une ligne.",
-      "saved": "Enregistré"
+      "saved": "Enregistré",
+      "outOfRange": "{label} accepte un nombre entier de {min} à {max}.",
+      "endsBeforeStart": "« {name} » se termine avant de commencer."
     },
     "fields": {
       "active": "Actif",
@@ -772,7 +790,14 @@
       "seed": "Créer les champs par défaut",
       "seeded": "{count, plural, =0 {Tous les champs par défaut existent déjà} one {# champ ajouté} other {# champs ajoutés}}",
       "slug": "Clé",
-      "type": "Type"
+      "type": "Type",
+      "types": {
+        "text": "Texte",
+        "number": "Nombre",
+        "date": "Date",
+        "select": "Liste de choix",
+        "boolean": "Case à cocher"
+      }
     },
     "invalidVersion": "Les données de l’école sur cette plateforme sont dans un format plus récent que celui que comprend cette application.",
     "levels": {
@@ -782,7 +807,8 @@
       "groupName": "Cohorte {name}",
       "hint": "Chaque niveau peut avoir un groupe de cohorte ; le dossier de l’étudiant le déplace entre les groupes.",
       "name": "Niveau",
-      "order": "Ordre"
+      "order": "Ordre",
+      "groupStays": "Le groupe de cohorte de « {name} » reste sur la plateforme : supprimez-le dans Groupes si personne n’en a besoin."
     },
     "periods": {
       "endTime": "Fin",
@@ -810,7 +836,8 @@
       "scaleErrors": {
         "empty": "Gardez au moins une lettre dans l’échelle GPA.",
         "blankLetter": "Chaque ligne de l’échelle GPA a besoin d’une lettre.",
-        "duplicateLetter": "Chaque lettre ne peut figurer qu’une fois dans l’échelle GPA."
+        "duplicateLetter": "Chaque lettre ne peut figurer qu’une fois dans l’échelle GPA.",
+        "points": "Les points GPA vont de 0 à 100."
       }
     },
     "subjects": {
@@ -835,7 +862,8 @@
       "year": "Année",
       "yearName": "Année",
       "years": "Années scolaires",
-      "yearsHint": "Une année scolaire contient ses trimestres."
+      "yearsHint": "Une année scolaire contient ses trimestres.",
+      "yearInUse": "Des trimestres appartiennent encore à « {name} » : déplacez-les vers une autre année ou supprimez-les d’abord."
     }
   },
   "where": {

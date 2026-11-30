@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * The LMS contract probe: which LMS and Studio capabilities this platform
- * admin's browser session really has. Reads the Playwright storage state
- * (`e2e/auth.setup.ts` writes it; it holds `edx_jwt_token` and `dm_token`)
- * and reports status + first bytes per call — never a token.
+ * admin's browser session really has, through the DM's edX proxy
+ * (`<api>/dm/v1/lms`, `<api>/dm/v1/studio`) as the app calls them. Reads the
+ * Playwright storage state's `dm_token` (`e2e/auth.setup.ts` writes it) and
+ * reports status + first bytes per call — never a token.
  *
  *   pnpm e2e:accounts   # once, the test accounts
  *   pnpm exec playwright test --config e2e/playwright.config.ts --project=setup-chromium
@@ -44,11 +45,14 @@ const state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
 const storage = Object.fromEntries(
   (state.origins ?? []).flatMap((o) => (o.localStorage ?? []).map((e) => [e.name, e.value])),
 );
-const jwt = storage.edx_jwt_token;
-if (!jwt) {
-  console.error("The storage state holds no edx_jwt_token — sign in again through the app.");
+const token = storage.dm_token;
+if (!token) {
+  console.error("The storage state holds no dm_token — sign in again through the app.");
   process.exit(1);
 }
+const lms = `${api}/dm/v1/lms`;
+const studio = `${api}/dm/v1/studio`;
+const auth = { Authorization: `Token ${token}` };
 const me = (() => {
   try {
     return JSON.parse(storage.userData ?? "{}").user_nicename ?? "";
@@ -65,7 +69,7 @@ async function probe(label, url, init = {}) {
   try {
     const res = await fetch(url, {
       ...init,
-      headers: { Authorization: `JWT ${jwt}`, Accept: "application/json", ...init.headers },
+      headers: { ...auth, Accept: "application/json", ...init.headers },
       credentials: "omit",
     });
     status = res.status;
@@ -80,14 +84,14 @@ async function probe(label, url, init = {}) {
 const form = (fields) => new URLSearchParams(fields);
 
 console.log(`Probing ${api} as ${me || "(unknown user)"} for org ${org}\n`);
-await probe("GET lms/api/user/v1/me", `${api}/lms/api/user/v1/me`);
+await probe("GET lms/api/user/v1/me", `${lms}/api/user/v1/me`);
 await probe(
   "GET lms/api/courses/v1/courses/?org= (403 expected: blocked at the edge for every caller, the app lists from Studio)",
-  `${api}/lms/api/courses/v1/courses/?org=${encodeURIComponent(org)}&username=${encodeURIComponent(me)}&page_size=5`,
+  `${lms}/api/courses/v1/courses/?org=${encodeURIComponent(org)}&username=${encodeURIComponent(me)}&page_size=5`,
 );
 const courses = await probe(
   "GET studio/api/contentstore/v1/home/courses?org= (the section list)",
-  `${api}/studio/api/contentstore/v1/home/courses?org=${encodeURIComponent(org)}`,
+  `${studio}/api/contentstore/v1/home/courses?org=${encodeURIComponent(org)}`,
 );
 if (!course) {
   try {
@@ -99,8 +103,8 @@ if (!course) {
 }
 if (!course) {
   const res = await fetch(
-    `${api}/studio/api/contentstore/v1/home/courses?org=${encodeURIComponent(org)}`,
-    { headers: { Authorization: `JWT ${jwt}` }, credentials: "omit" },
+    `${studio}/api/contentstore/v1/home/courses?org=${encodeURIComponent(org)}`,
+    { headers: auth, credentials: "omit" },
   )
     .then((r) => r.json())
     .catch(() => null);
@@ -114,14 +118,14 @@ console.log(`\nCourse under test: ${course}\n`);
 
 await probe(
   "POST …/instructor/api/get_students_features (org-instructor implied rights)",
-  `${api}/lms/courses/${course}/instructor/api/get_students_features`,
+  `${lms}/courses/${course}/instructor/api/get_students_features`,
   { method: "POST", body: form({}) },
 );
 if (!studentId) {
-  const res = await fetch(`${api}/lms/courses/${course}/instructor/api/get_students_features`, {
+  const res = await fetch(`${lms}/courses/${course}/instructor/api/get_students_features`, {
     method: "POST",
     body: form({}),
-    headers: { Authorization: `JWT ${jwt}` },
+    headers: auth,
     credentials: "omit",
   })
     .then((r) => r.json())
@@ -130,7 +134,7 @@ if (!studentId) {
 }
 await probe(
   "POST …/instructor/api/list_course_role_members {staff}",
-  `${api}/lms/courses/${course}/instructor/api/list_course_role_members`,
+  `${lms}/courses/${course}/instructor/api/list_course_role_members`,
   {
     method: "POST",
     body: form({ rolename: "staff" }),
@@ -138,53 +142,53 @@ await probe(
 );
 await probe(
   "GET lms/api/grades/v1/gradebook/{C}/ (403 = grades.writable_gradebook off)",
-  `${api}/lms/api/grades/v1/gradebook/${course}/?page_size=1`,
+  `${lms}/api/grades/v1/gradebook/${course}/?page_size=1`,
 );
 await probe(
   "GET lms/api/grades/v1/gradebook/{C}/grading-info",
-  `${api}/lms/api/grades/v1/gradebook/${course}/grading-info`,
+  `${lms}/api/grades/v1/gradebook/${course}/grading-info`,
 );
 if (studentId) {
   await probe(
     `GET lms/api/course_home/v1/progress/{C}/${studentId}`,
-    `${api}/lms/api/course_home/v1/progress/${course}/${studentId}`,
+    `${lms}/api/course_home/v1/progress/${course}/${studentId}`,
   );
 } else {
   console.log("     (no student on the roster — progress skipped)");
 }
 await probe(
   "OPTIONS …/instructor/api/students_update_enrollment (401/403 = session-only; 405 = JWT query-param middleware on)",
-  `${api}/lms/courses/${course}/instructor/api/students_update_enrollment`,
+  `${lms}/courses/${course}/instructor/api/students_update_enrollment`,
   { method: "OPTIONS" },
 );
 await probe(
   "GET lms/api/enrollment/v1/enrollment?user=<me>",
-  `${api}/lms/api/enrollment/v1/enrollment?user=${encodeURIComponent(me)}`,
+  `${lms}/api/enrollment/v1/enrollment?user=${encodeURIComponent(me)}`,
 );
 await probe(
   "GET lms/api/ibl/users/manage/roles/?username=<me>",
-  `${api}/lms/api/ibl/users/manage/roles/?username=${encodeURIComponent(me)}`,
+  `${lms}/api/ibl/users/manage/roles/?username=${encodeURIComponent(me)}`,
 );
-await probe("GET lms/api/instructor/v1/tasks/{C}", `${api}/lms/api/instructor/v1/tasks/${course}`);
+await probe("GET lms/api/instructor/v1/tasks/{C}", `${lms}/api/instructor/v1/tasks/${course}`);
 await probe(
   "GET lms/api/instructor_task/v1/schedules/{C}/bulk_email/",
-  `${api}/lms/api/instructor_task/v1/schedules/${course}/bulk_email/`,
+  `${lms}/api/instructor_task/v1/schedules/${course}/bulk_email/`,
 );
 await probe(
   "GET studio/api/contentstore/v1/course_details/{C}",
-  `${api}/studio/api/contentstore/v1/course_details/${course}`,
+  `${studio}/api/contentstore/v1/course_details/${course}`,
 );
 await probe(
   "GET studio/api/contentstore/v1/course_grading/{C}",
-  `${api}/studio/api/contentstore/v1/course_grading/${course}`,
+  `${studio}/api/contentstore/v1/course_grading/${course}`,
 );
 await probe(
   "GET studio/api/ibl/manage/course/?course_key=",
-  `${api}/studio/api/ibl/manage/course/?course_key=${encodeURIComponent(course)}`,
+  `${studio}/api/ibl/manage/course/?course_key=${encodeURIComponent(course)}`,
 );
 await probe(
   "GET lms/api/course_home/v1/course_metadata/{C} (the section header)",
-  `${api}/lms/api/course_home/v1/course_metadata/${course}`,
+  `${lms}/api/course_home/v1/course_metadata/${course}`,
 );
 
 console.log("\nSummary");

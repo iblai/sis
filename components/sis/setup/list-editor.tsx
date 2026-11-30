@@ -20,6 +20,8 @@ export interface Column<T> {
   options?: { value: string; label: string }[];
   required?: boolean;
   width?: string;
+  /** A number column's smallest and largest whole number. */
+  range?: [number, number];
 }
 
 /**
@@ -34,6 +36,8 @@ export function ListEditor<T extends { id: string }>({
   save,
   description,
   extra,
+  rowError,
+  onRemove,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -42,6 +46,10 @@ export function ListEditor<T extends { id: string }>({
   description?: string;
   /** Extra cells per row; `save` stores the list with `patch` on the row, absent while it cannot. */
   extra?: (row: T, save?: (patch: Partial<T>) => Promise<boolean>) => React.ReactNode;
+  /** Why a row cannot be saved, or null. */
+  rowError?: (row: T) => string | null;
+  /** What removing a row affects: `block` refuses the removal, otherwise the note goes with it. */
+  onRemove?: (row: T) => { message: string; block?: boolean } | null;
 }) {
   const t = useTranslations("setup.editor");
   const tc = useTranslations("common");
@@ -51,9 +59,29 @@ export function ListEditor<T extends { id: string }>({
   const dirty = JSON.stringify(rows) !== JSON.stringify(initial);
   const update = (id: string, patch: Partial<T>) =>
     setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const valid = rows.every((r) =>
-    columns.every((c) => !c.required || String(r[c.key] ?? "").trim() !== ""),
-  );
+  const outOfRange = (c: Column<T>, v: unknown) =>
+    !!c.range &&
+    v !== undefined &&
+    v !== null &&
+    !(Number.isInteger(v) && (v as number) >= c.range[0] && (v as number) <= c.range[1]);
+  const problem =
+    rows
+      .map((r) => {
+        const c = columns.find((col) => outOfRange(col, r[col.key]));
+        return c?.range
+          ? t("outOfRange", { label: c.label, min: c.range[0], max: c.range[1] })
+          : (rowError?.(r) ?? null);
+      })
+      .find(Boolean) ?? null;
+  const valid =
+    !problem &&
+    rows.every((r) => columns.every((c) => !c.required || String(r[c.key] ?? "").trim() !== ""));
+  const remove = (row: T) => {
+    const note = onRemove?.(row);
+    if (note?.block) return void toast.error(note.message);
+    setRows((rs) => rs.filter((x) => x.id !== row.id));
+    if (note) toast.message(note.message);
+  };
 
   /** Saves `next` whole; a failure is toasted and leaves the form as it was. */
   const persist = async (next: T[]) => {
@@ -136,6 +164,7 @@ export function ListEditor<T extends { id: string }>({
                           }
                           className="h-8 min-w-32 text-sm"
                           aria-label={c.label}
+                          {...(c.range ? { min: c.range[0], max: c.range[1], step: 1 } : {})}
                         />
                       )}
                     </td>
@@ -149,7 +178,7 @@ export function ListEditor<T extends { id: string }>({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}
+                      onClick={() => remove(r)}
                       aria-label={tc("remove")}
                     >
                       <X />
@@ -161,6 +190,7 @@ export function ListEditor<T extends { id: string }>({
           </tbody>
         </table>
       </div>
+      {problem ? <p className="text-destructive text-xs">{problem}</p> : null}
       <div className="flex items-center justify-between">
         <Button
           variant="outline"

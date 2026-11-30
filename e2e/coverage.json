@@ -1,7 +1,7 @@
 {
   "version": 2,
   "summary": {
-    "totalCheckpoints": 154,
+    "totalCheckpoints": 193,
     "totalJourneys": 18
   },
   "journeys": [
@@ -56,6 +56,18 @@
         {
           "id": "A8",
           "name": "the auth-redirect proxy hops only to the Auth SPA"
+        },
+        {
+          "id": "A9",
+          "name": "a sign-in landing with no session payload, or a malformed one, ends on the 400 page"
+        },
+        {
+          "id": "A10",
+          "name": "a malformed percent-encoding in a page's path ends on the 404 page, not a bare server error"
+        },
+        {
+          "id": "A11",
+          "name": "a fresh password sign-in stays signed in and reads the Studio course list, a roster and a gradebook"
         }
       ]
     },
@@ -171,6 +183,18 @@
         {
           "id": "S32",
           "name": "Organizations opens the sign-in chooser in its own tab and this tab stays put"
+        },
+        {
+          "id": "S33",
+          "name": "⌘K opened from the sidebar's Search gives focus back to Search when it closes"
+        },
+        {
+          "id": "S34",
+          "name": "a learner with a long email keeps a name link to open on the home's Learners panel"
+        },
+        {
+          "id": "S35",
+          "name": "a new period dims the dashboard until its reads answer"
         }
       ]
     },
@@ -201,6 +225,10 @@
         {
           "id": "S28",
           "name": "the setup flow and the platform preview fit a phone without sideways overflow"
+        },
+        {
+          "id": "S36",
+          "name": "a tap opens a help tip on a phone, its help is the button's description, and the target is 24 px"
         }
       ]
     },
@@ -249,6 +277,10 @@
         {
           "id": "M9",
           "name": "the student"
+        },
+        {
+          "id": "M10",
+          "name": "a student's Notifications has no Alerts tab and no New Notification"
         }
       ]
     },
@@ -294,6 +326,18 @@
         {
           "id": "AX8",
           "name": "the platform preview has no WCAG 2.1 AA violation beyond the muted text"
+        },
+        {
+          "id": "AX9",
+          "name": "the open ⌘K palette has no WCAG 2.1 AA violation"
+        },
+        {
+          "id": "AX10",
+          "name": "Setup's tabs, the inactive ones too, read at 4.5:1"
+        },
+        {
+          "id": "AX11",
+          "name": "the course Grading Policy names every input it draws"
         }
       ]
     },
@@ -323,7 +367,7 @@
         },
         {
           "id": "ST4",
-          "name": "one CSV row is imported into the seeded course"
+          "name": "one CSV row of an existing member is imported into the seeded course"
         },
         {
           "id": "ST5",
@@ -367,7 +411,23 @@
         },
         {
           "id": "ST14",
-          "name": "a student the page cannot identify asks for no one's progress"
+          "name": "a student the page cannot identify is not found, and asks for no one's progress"
+        },
+        {
+          "id": "ST15",
+          "name": "a staff member's student link lands on their staff page"
+        },
+        {
+          "id": "ST16",
+          "name": "with the guardians read failed, Add Guardian is not offered"
+        },
+        {
+          "id": "ST17",
+          "name": "the Students and Staff searches say they find usernames and emails"
+        },
+        {
+          "id": "ST18",
+          "name": "a required select offers no None, and a field the platform refuses is named"
         }
       ]
     },
@@ -390,6 +450,10 @@
         {
           "id": "SF3",
           "name": "the admin"
+        },
+        {
+          "id": "SF4",
+          "name": "Make Admin asks before it changes another account, Cancel sends nothing, and the teacher role says it cannot change here"
         }
       ]
     },
@@ -427,7 +491,7 @@
         },
         {
           "id": "CO5",
-          "name": "the gradebook grid lists the learner, filters, and opens the embedded gradebook"
+          "name": "the gradebook grid lists the learner and filters, with no embedded gradebook to fall back on"
         },
         {
           "id": "C5",
@@ -451,7 +515,7 @@
         },
         {
           "id": "CO10",
-          "name": "New Course derives the run id and the name from the source and the term before Create Course enables"
+          "name": "New Course says it cannot create yet, and still derives the run id and the name from the source and the term"
         },
         {
           "id": "CO11",
@@ -460,6 +524,34 @@
         {
           "id": "CO12",
           "name": "the Course card opens on the stored values after a reload"
+        },
+        {
+          "id": "CO13",
+          "name": "Remove Teacher asks before it revokes a course role, and Cancel sends nothing"
+        },
+        {
+          "id": "CO14",
+          "name": "an emptied, negative or over-the-top score says why and sends nothing"
+        },
+        {
+          "id": "CO15",
+          "name": "an override the learning platform refuses says so instead of Grade saved"
+        },
+        {
+          "id": "CO16",
+          "name": "History shows each entry's own time and its reason"
+        },
+        {
+          "id": "CO17",
+          "name": "an unchanged Term and Dates save sends the stored dates back as they are"
+        },
+        {
+          "id": "CO18",
+          "name": "an invalid grading policy keeps Save disabled and says why"
+        },
+        {
+          "id": "CO19",
+          "name": "New Course refuses a run id with spaces or symbols and a blank name"
         }
       ]
     },
@@ -502,6 +594,22 @@
         {
           "id": "G6",
           "name": "Delete removes the group and the list no longer finds it"
+        },
+        {
+          "id": "G8",
+          "name": "with the member read failed, the group page offers no Add, Add All or Remove"
+        },
+        {
+          "id": "G9",
+          "name": "a 255-character group name keeps the Delete confirmation's buttons on screen"
+        },
+        {
+          "id": "G10",
+          "name": "a group's name stops at the platform's 255 characters"
+        },
+        {
+          "id": "G11",
+          "name": "a long group name ends in an ellipsis instead of widening the Groups table"
         }
       ]
     },
@@ -525,6 +633,10 @@
         {
           "id": "GR4",
           "name": "the All Platforms switch toggles and the table still renders"
+        },
+        {
+          "id": "GR5",
+          "name": "a course average reads in the platform's {data: {average}} shape, and a failed read says so"
         }
       ]
     },
@@ -548,6 +660,10 @@
         {
           "id": "CR5",
           "name": "Generate Certificates starts the learning platform"
+        },
+        {
+          "id": "CR6",
+          "name": "Generate Certificates asks before it starts, and Cancel sends nothing"
         }
       ]
     },
@@ -605,6 +721,18 @@
         {
           "id": "MS5",
           "name": "an edit after Preview takes the preview back, so Send waits for a new one"
+        },
+        {
+          "id": "MS6",
+          "name": "Messages waits for Admin mode: User mode sends the admin home, from the page or its URL"
+        },
+        {
+          "id": "MS7",
+          "name": "the Announcement says so when its channels or its groups cannot be read"
+        },
+        {
+          "id": "MS8",
+          "name": "a course email's subject stops at the learning platform's 128 characters"
         }
       ]
     },
@@ -672,6 +800,22 @@
         {
           "id": "SU14",
           "name": "a removed GPA letter and a cleared phone stay gone after a reload"
+        },
+        {
+          "id": "SU15",
+          "name": "a Student Field key keeps its underscores as typed, and the field types read as words"
+        },
+        {
+          "id": "SU16",
+          "name": "a school year its terms use cannot be removed, and removing a level with a cohort group says the group stays"
+        },
+        {
+          "id": "SU17",
+          "name": "out-of-range numbers and rows that end before they start keep Save disabled and say why"
+        },
+        {
+          "id": "SU18",
+          "name": "a tab switch writes ?tab= without a navigation, so offline it keeps the page"
         }
       ]
     },
@@ -691,6 +835,10 @@
         {
           "id": "N3",
           "name": "an admin"
+        },
+        {
+          "id": "N4",
+          "name": "an admin in User mode gets the Inbox only: no Alerts tab and no New Notification"
         }
       ]
     },
@@ -780,6 +928,14 @@
         {
           "id": "E2",
           "name": "a throttled platform read is retried until the page paints"
+        },
+        {
+          "id": "E3",
+          "name": "a failed courses or members read says so on the home's stat card instead of a count"
+        },
+        {
+          "id": "E4",
+          "name": "an unknown student, staff member, group or course is a not-found state with none of the page's tools"
         }
       ]
     }

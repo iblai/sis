@@ -147,3 +147,18 @@ test.describe("mobile journey", () => {
     });
   });
 });
+
+test.describe("mobile journey — touch pass", () => {
+  test("S36 · a tap opens a help tip on a phone, its help is the button's description, and the target is 24 px", async ({
+    page,
+  }) => {
+    await open(page, "", /^Home\b/);
+    const tip = page.getByRole("button", { name: "About This Metric" }).first();
+    const help = /^Everyone on the platform the directory lists/;
+    await expect(tip).toHaveAccessibleDescription(help);
+    const box = await tip.boundingBox();
+    expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(24);
+    await tip.tap();
+    await expect(page.getByText(help).filter({ visible: true })).toBeVisible();
+  });
+});

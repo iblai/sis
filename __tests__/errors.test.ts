@@ -12,6 +12,20 @@ describe("detailFromBody", () => {
     expect(detailFromBody({ error: "Course not found" })).toBe("Course not found");
     expect(detailFromBody({ developer_message: "Bad key" })).toBe("Bad key");
   });
+  it("reads the DM's validation details, which name the field, over its generic error", () => {
+    expect(
+      detailFromBody({
+        error: "Validation failed",
+        details: { enrollment_status: "Field 'enrollment_status' is required." },
+      }),
+    ).toBe("Field 'enrollment_status' is required.");
+    expect(detailFromBody({ error: "Validation failed", details: { a: ["One.", "Two."] } })).toBe(
+      "One. Two.",
+    );
+    expect(detailFromBody({ error: "Validation failed", details: { a: 1 } })).toBe(
+      "Validation failed",
+    );
+  });
   it("names the field of a DRF field error", () => {
     expect(detailFromBody({ name: ["This field is required."] })).toBe(
       "name: This field is required.",

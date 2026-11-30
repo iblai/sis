@@ -105,7 +105,7 @@ The native apps are [Tauri 2](https://tauri.app) WebView shells around the hoste
 - **Courses** — the platform's course runs joined with term, subject, grade level, room, period, credits and seats; filters by term, subject and level
 - **New course** — rerun an existing course into a term (Studio); the dates follow the term
 - **Roster** — the instructor API's roster; enroll an existing member, import, export CSV, email
-- **Gradebook** — the grid of learners × graded subsections with overrides and their history, or the embedded gradebook when the platform keeps the API closed
+- **Gradebook** — the grid of learners × graded subsections with overrides and their history
 - **Settings** — term and dates, grading policy and letter cutoffs (Studio), teachers (course roles), the course's own data
 - **Groups** — homerooms and cohorts as platform user groups; bulk add by username; announce
 - **Setup** — school, years and terms, grade levels with cohort groups, periods, rooms, subjects, the student-record fields (seed the defaults, export, import)
@@ -220,17 +220,16 @@ Set the service URLs in `.env.local` for `pnpm dev` and `pnpm build`, or as Dock
 
 All app config is `NEXT_PUBLIC_*` and optional against hosted `iblai.app`. Defaults live in [`lib/iblai/config.ts`](lib/iblai/config.ts).
 
-| Variable                           | Default                        | Description                                                                           |
-| ---------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_API_BASE_URL`         | `https://api.iblai.app`        | Consolidated API; `/dm`, `/lms`, `/studio` and `/axd` are derived from it             |
-| `NEXT_PUBLIC_AUTH_URL`             | `https://login.iblai.app`      | The hosted Auth SPA                                                                   |
-| `NEXT_PUBLIC_PLATFORM_BASE_DOMAIN` | `iblai.app`                    | Base domain; with no API base, services resolve to their own subdomains               |
-| `NEXT_PUBLIC_MFE_URL`              | `https://apps.learn.iblai.app` | The Open edX micro-frontends (the embedded gradebook)                                 |
-| `NEXT_PUBLIC_LMS_APP_URL`          | `https://lms.ibl.ai`           | The learner app, where "Open in the Learning Platform" lands                          |
-| `NEXT_PUBLIC_MAIN_TENANT_KEY`      | `main`                         | The community platform — the trial-gated shell for a user who belongs to nothing else |
-| `NEXT_PUBLIC_IBL_PLATFORM`         | `mentor`                       | `app=` sent to the Auth SPA (the OS's value, so every platform signs in)              |
-| `NEXT_PUBLIC_ENABLE_RBAC`          | `false`                        | Gate SDK admin surfaces on RBAC policies as well as the admin flag                    |
-| `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME`  | `iblai-sis`                    | Deep-link scheme the native shells return through after SSO                           |
+| Variable                           | Default                   | Description                                                                           |
+| ---------------------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_BASE_URL`         | `https://api.iblai.app`   | Consolidated API; `/dm`, `/lms`, `/studio` and `/axd` are derived from it             |
+| `NEXT_PUBLIC_AUTH_URL`             | `https://login.iblai.app` | The hosted Auth SPA                                                                   |
+| `NEXT_PUBLIC_PLATFORM_BASE_DOMAIN` | `iblai.app`               | Base domain; with no API base, services resolve to their own subdomains               |
+| `NEXT_PUBLIC_LMS_APP_URL`          | `https://lms.ibl.ai`      | The learner app, where "Open in the Learning Platform" lands                          |
+| `NEXT_PUBLIC_MAIN_TENANT_KEY`      | `main`                    | The community platform — the trial-gated shell for a user who belongs to nothing else |
+| `NEXT_PUBLIC_IBL_PLATFORM`         | `mentor`                  | `app=` sent to the Auth SPA (the OS's value, so every platform signs in)              |
+| `NEXT_PUBLIC_ENABLE_RBAC`          | `false`                   | Gate SDK admin surfaces on RBAC policies as well as the admin flag                    |
+| `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME`  | `iblai-sis`               | Deep-link scheme the native shells return through after SSO                           |
 
 ---
 
@@ -270,8 +269,8 @@ sis/
 
 ```
 User → React pages → RTK Query ┬─ lib/sis/api.ts        → https://api.iblai.app/dm/…      Authorization: Token <dm_token>
-                               ├─ lib/sis/lms-api.ts    → https://api.iblai.app/lms/…     Authorization: JWT <edx_jwt_token>
-                               └─ lib/sis/studio-api.ts → https://api.iblai.app/studio/…  Authorization: JWT <edx_jwt_token>
+                               ├─ lib/sis/lms-api.ts    → https://api.iblai.app/dm/v1/lms/…     Authorization: Token <dm_token>
+                               └─ lib/sis/studio-api.ts → https://api.iblai.app/dm/v1/studio/…  Authorization: Token <dm_token>
                                             ↓
                                    @iblai/iblai-js SDK
                                    ├── /web-utils        AuthProvider · TenantProvider · platform switch
@@ -286,8 +285,8 @@ Sign-in is the platform's hosted round trip (`login.<domain>/login?app=mentor&re
 Existing endpoints only, as they are:
 
 - **Data Manager** (ibl-dm-pro 4.416.0+): the platform users list (the directory) and user links, demographics and field definitions, platform metadata (`/api/core/orgs/{key}/metadata/`, where the school's own data lives under `sis`), user groups, platform and course invitations, watched groups, credentials, reports, the notification builder, and the analytics families (`overview`, `platform`, `audience`, `engagement`, `perlearner`, `performance`).
-- **Open edX Sumac with the ibl plugins** (iblai-edx-pro 2.62+), through the gateway with the edX JWT: the DRF instructor API (`get_students_features`, `list_course_role_members`, `modify_access`, `register_and_enroll_students`, `send_email`, `start_certificate_generation`, `change_due_date`), `enrollment/v1` (read), `course_home/v1/progress`, `grades/v1/gradebook` (+ `bulk-update`, `grading-info`, `subsection`), `instructor/v1/{tasks,reports}`, `instructor_task/v1/schedules`, `/api/ibl/users/manage/roles/`, `user/v1/accounts`, `course_home/v1/course_metadata`. Not `courses/v1/courses`: the edge in front of the LMS answers 403 to every caller on that path, preflights included.
-- **Studio**: `contentstore/v1/home/courses` (the course list: the runs the caller can author, active and archived, in one call), `/api/ibl/manage/course/` (rerun), `contentstore/v1/course_details`, `contentstore/v1/course_grading`.
+- **Open edX Sumac with the ibl plugins** (iblai-edx-pro 2.62+), through the DM's edX proxy (`<dmUrl>/v1/lms`) with the `dm_token`: the DRF instructor API (`get_students_features`, `list_course_role_members`, `modify_access`, `register_and_enroll_students`, `send_email`, `start_certificate_generation`, `change_due_date`), `enrollment/v1` (read), `course_home/v1/progress`, `grades/v1/gradebook` (+ `bulk-update`, `grading-info`, `subsection`), `instructor/v1/{tasks,reports}`, `instructor_task/v1/schedules`, `user/v1/accounts`, `course_home/v1/course_metadata`. Not `courses/v1/courses`: the edge in front of the LMS answers 403 to every caller on that path, preflights included.
+- **Studio**, through the same proxy (`<dmUrl>/v1/studio`): `contentstore/v1/home/courses` (the course list: the runs the caller can author, active and archived, in one call), `contentstore/v1/course_details`, `contentstore/v1/course_grading`. The proxy blocks the `api/ibl/*` routes (the rerun and the platform-wide teacher role): see `TODOS.md`.
 
 A platform admin passes the course-staff checks through ibl's implied org-instructor rights. Some capabilities are operator settings per platform — the gradebook API flag, automated sign-ups on import, course email, the JWT lifetime — and `pnpm probe:lms` tells you which ones yours has before the app relies on them.
 

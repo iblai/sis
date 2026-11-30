@@ -138,7 +138,12 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="email-subject">{t("subject")}</Label>
-        <Input id="email-subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
+        <Input
+          id="email-subject"
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          maxLength={128}
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="email-message">{t("message")}</Label>
@@ -286,6 +291,8 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
         </h2>
         <p className="text-muted-foreground text-xs">{t("hint")}</p>
       </div>
+      {/* Without the channels nothing can be previewed or sent. */}
+      {context.error ? <LoadError error={context.error} className="py-4" /> : null}
       <div className="space-y-1.5">
         <Label htmlFor="announce-audience">{t("audience")}</Label>
         <SimpleSelect
@@ -299,7 +306,9 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
           ]}
         />
       </div>
-      {audience === "usergroup" ? (
+      {audience === "usergroup" && groups.error ? (
+        <LoadError error={groups.error} className="py-4" />
+      ) : audience === "usergroup" ? (
         <SimpleSelect
           id="announce-group"
           aria-label={t("pickGroup")}

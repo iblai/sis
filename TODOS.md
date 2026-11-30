@@ -67,6 +67,27 @@ Each entry: what the app does today · what it needs · where that change sits.
   creates stub users for unknown ids. #3104 fixes all three; the app sends only ids it already
   has. Nothing changes in the app.
 
+## Off since the edX JWT left the browser (2026-11-29)
+
+The Auth SPA stopped handing apps the edX JWT (iblai-web-frontend `67bd4d2d1`), so the LMS and
+Studio slices call through the DM's edX proxy (`<dmUrl>/v1/lms`, `<dmUrl>/v1/studio`, the
+`dm_token`). The proxy blocks the `api/ibl/*` routes (`pnpm probe:lms`: 403), and four features
+have no route:
+
+- **Make or Remove Teacher** (the platform-wide LMS `org-staff` role, `POST
+  /api/ibl/users/manage/roles/`) — the Staff page shows the role and says it cannot change it.
+  Needs the proxy to admit that route for platform admins, or an `is_staff` write on the DM's
+  `POST /api/core/users/platforms/` (it takes `is_admin` only).
+- **New Course** (a Studio rerun, `POST /api/ibl/manage/course/`) — the button is disabled with
+  the reason; course runs are made in Studio. Needs the proxy to admit the rerun route, or a DM
+  rerun endpoint.
+- **Import new students** — `register_and_enroll_students` through the proxy enrolls existing
+  members only; one unknown email refuses the whole file. The dialog says so. Needs the DM's
+  tenancy check to let the import create accounts for the token's platform.
+- **The embedded gradebook** (the Open edX gradebook MFE, which took the JWT by `postMessage`) —
+  removed; a platform without the gradebook API shows that state and no fallback. Needs a way to
+  sign the MFE in without a browser-held JWT.
+
 ## Never built — needs an endpoint that does not exist
 
 - **Add a student without an email round trip** — today an invitation by email or the LMS CSV

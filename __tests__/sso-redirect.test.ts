@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { resolveSsoRedirectPath } from "../lib/iblai/sso-redirect";
+import { parseSsoData, resolveSsoRedirectPath } from "../lib/iblai/sso-redirect";
 
 describe("resolveSsoRedirectPath", () => {
   it("uses the path SsoLogin resolved", () => {
@@ -105,5 +105,16 @@ describe("resolveSsoRedirectPath", () => {
     it("leaves non-org paths alone", () => {
       expect(resolveSsoRedirectPath("/settings", { tenant: "acme" }, "")).toBe("/settings");
     });
+  });
+});
+
+describe("parseSsoData", () => {
+  it("takes the session object, and refuses a missing, malformed or non-object payload", () => {
+    expect(parseSsoData('{"dm_token":"t","tenant":"acme"}')).toEqual({
+      dm_token: "t",
+      tenant: "acme",
+    });
+    for (const raw of [null, "", "not-json", "1", '"text"', "null", "[]", '[{"a":1}]'])
+      expect(parseSsoData(raw)).toBeNull();
   });
 });

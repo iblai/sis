@@ -21,7 +21,6 @@ const env = {
   NEXT_PUBLIC_AUTH_URL: process.env.NEXT_PUBLIC_AUTH_URL,
   NEXT_PUBLIC_BASE_WS_URL: process.env.NEXT_PUBLIC_BASE_WS_URL,
   NEXT_PUBLIC_LEGACY_LMS_URL: process.env.NEXT_PUBLIC_LEGACY_LMS_URL,
-  NEXT_PUBLIC_MFE_URL: process.env.NEXT_PUBLIC_MFE_URL,
   NEXT_PUBLIC_PLATFORM_BASE_DOMAIN: process.env.NEXT_PUBLIC_PLATFORM_BASE_DOMAIN,
   NEXT_PUBLIC_MAIN_TENANT_KEY: process.env.NEXT_PUBLIC_MAIN_TENANT_KEY,
   NEXT_PUBLIC_TAURI_CUSTOM_SCHEME: process.env.NEXT_PUBLIC_TAURI_CUSTOM_SCHEME,
@@ -70,22 +69,19 @@ const apiBase = () => {
 const config = {
   authUrl: () => getEnv("NEXT_PUBLIC_AUTH_URL", `https://login.${domain()}`),
 
-  /** The LMS (Open edX) — rosters, gradebook, roles; JWT through the gateway. */
+  /** The LMS (Open edX), as the SDK's data layer names it; calls go through the DM's edX proxy. */
   lmsUrl: () => {
     const base = apiBase();
     if (base) return `${base}/lms`;
     return `https://learn.${domain()}`;
   },
 
-  /** Studio (the CMS) — course reruns, dates, grading policy; JWT through the gateway. */
+  /** Studio (the CMS), as the SDK's data layer names it; calls go through the DM's edX proxy. */
   studioUrl: () => {
     const base = apiBase();
     if (base) return `${base}/studio`;
     return `https://studio.learn.${domain()}`;
   },
-
-  /** The Open edX micro-frontends (the gradebook embed). */
-  mfeUrl: () => getEnv("NEXT_PUBLIC_MFE_URL", `https://apps.learn.${domain()}`),
 
   /** Data Manager — directory, student records, groups, analytics, reports. */
   dmUrl: () => {
