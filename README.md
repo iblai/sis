@@ -11,6 +11,7 @@ Students, staff, courses, grades, credentials, reports and messages — for ever
 [![Join](https://img.shields.io/badge/Join-blue)](https://ibl.ai/join)
 [![About](https://img.shields.io/badge/About-ibl.ai-blue)](https://ibl.ai)
 [![Docs](https://img.shields.io/badge/Docs-ibl.ai%2Fdocs-green)](https://ibl.ai/docs)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 [![SOC 2 Type II](https://img.shields.io/badge/SOC_2-Type_II-blue)](https://ibl.ai)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org)
 [![Spec Kit](https://img.shields.io/badge/Spec_Kit-spec--driven-blue)](https://github.com/github/spec-kit)
@@ -49,9 +50,9 @@ Students, staff, courses, grades, credentials, reports and messages — for ever
 
 ## Status
 
-This is the rebuild of [the first SIS](https://github.com/iblai/sis), done with [Spec Kit](https://github.com/github/spec-kit): the same routes, journeys and platform data, under this repository's constitution. It keeps no records of its own — everything lives on the ibl.ai platform.
+This repository rebuilds ibl.ai/sis with [Spec Kit](https://github.com/github/spec-kit), under its own constitution. It keeps no records of its own — everything lives on the ibl.ai platform.
 
-Today the repository holds the spec and its tasks. Task T001 imports the first SIS; this README then takes the first SIS's sections (Features, Quick Start, Deployment, Architecture, Testing) and keeps [Working from the spec](#working-from-the-spec).
+Today the repository holds the spec and its tasks. The code arrives with task T001; this README then gains Features, Quick Start, Deployment, Architecture and Testing, and keeps [Working from the spec](#working-from-the-spec).
 
 ---
 
@@ -61,25 +62,25 @@ The spec decides what the SIS does, and the code follows it. Every change starts
 
 ### Read in this order
 
-|     | Document                              | What it holds                                                                                            |
-| --- | ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 1   | `.specify/memory/constitution.md`     | The rules every change keeps. It wins over everything below.                                             |
-| 2   | `specs/001-port-existing-sis/spec.md` | The routes, the journeys, the deliberate differences from the first SIS, and what waits on the platform. |
-| 3   | `plan.md` · `research.md`             | How: the stack and the decisions behind it.                                                              |
-| 4   | `data-model.md` · `contracts/`        | What is read, written and tested.                                                                        |
-| 5   | `tasks.md`                            | The work, in order.                                                                                      |
-| 6   | `checklists/`                         | Open questions about the spec.                                                                           |
+|     | Document                              | What it holds                                                                         |
+| --- | ------------------------------------- | ------------------------------------------------------------------------------------- |
+| 1   | `.specify/memory/constitution.md`     | The rules every change keeps. It wins over everything below.                          |
+| 2   | `specs/001-port-existing-sis/spec.md` | The routes, the journeys, the deliberate differences, and what waits on the platform. |
+| 3   | `plan.md` · `research.md`             | How: the stack and the decisions behind it.                                           |
+| 4   | `data-model.md` · `contracts/`        | What is read, written and tested.                                                     |
+| 5   | `tasks.md`                            | The work, in order.                                                                   |
+| 6   | `checklists/`                         | Open questions about the spec.                                                        |
 
 ### Rules
 
-|                                   |                                                                                                                                                                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🧭 **A journey is a requirement** | Its ID (`STU-12`) names its one test, titled `"STU-12 · …"`. A journey tagged `D-nn` differs from the first SIS on purpose, as the Deliberate Differences table says; an untagged one behaves exactly as the first SIS does. |
-| ✏️ **Spec before code**           | A change in behaviour edits `spec.md` in place — the journey, and a `D-nn` row when it departs from the first SIS — then `tasks.md`, then the code.                                                                          |
-| 🧱 **Gaps wait on the platform**  | What the platform can't do yet goes under "Waiting on the Platform" in the spec, never into a workaround.                                                                                                                    |
-| 🆕 **New feature, new spec**      | `/speckit-specify` starts a new numbered feature under `specs/` and makes it the current one; an existing spec is edited in place.                                                                                           |
-| 🔎 **Analyze, then implement**    | Run `/speckit-analyze` before `/speckit-implement`, and resolve what it finds critical.                                                                                                                                      |
-| 📜 **The constitution wins**      | A conflict with it changes the spec, plan or tasks — or the constitution itself, through `/speckit-constitution` with the maintainer's approval.                                                                             |
+|                                   |                                                                                                                                                                                                               |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🧭 **A journey is a requirement** | Its ID (`STU-12`) names its one test, titled `"STU-12 · …"`. A journey tagged `D-nn` is a deliberate change, listed in the spec's Deliberate Differences table; an untagged one keeps the existing behaviour. |
+| ✏️ **Spec before code**           | A change in behaviour edits `spec.md` in place — the journey, and a `D-nn` row when it changes existing behaviour — then `tasks.md`, then the code.                                                           |
+| 🧱 **Gaps wait on the platform**  | What the platform can't do yet goes under "Waiting on the Platform" in the spec, never into a workaround.                                                                                                     |
+| 🆕 **New feature, new spec**      | `/speckit-specify` starts a new numbered feature under `specs/` and makes it the current one; an existing spec is edited in place.                                                                            |
+| 🔎 **Analyze, then implement**    | Run `/speckit-analyze` before `/speckit-implement`, and resolve what it finds critical.                                                                                                                       |
+| 📜 **The constitution wins**      | A conflict with it changes the spec, plan or tasks — or the constitution itself, through `/speckit-constitution` with the maintainer's approval.                                                              |
 
 ### Enforced by
 
@@ -95,7 +96,6 @@ The spec decides what the SIS does, and the code follows it. Every change starts
 ## Resources
 
 - [Documentation](https://ibl.ai/docs)
-- [The first SIS](https://github.com/iblai/sis) — the app this repository ports
 - [Spec Kit](https://github.com/github/spec-kit) — the spec-driven workflow behind `specs/` and `.specify/`
 - [Agentic OS](https://github.com/iblai/os) · [Agentic LMS](https://github.com/iblai/lms) · [CRM](https://github.com/iblai/crm) — the sibling apps this one mirrors
 - [Base](https://github.com/iblai/base) — the skills and SDK toolkit for building on ibl.ai
@@ -108,7 +108,7 @@ The spec decides what the SIS does, and the code follows it. Every change starts
 
 ## License
 
-MIT License, as [the first SIS](https://github.com/iblai/sis/blob/main/LICENSE); the `LICENSE` file arrives with the import.
+MIT License. See [LICENSE](LICENSE) for details.
 
 <br>
 
