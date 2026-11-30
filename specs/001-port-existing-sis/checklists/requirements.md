@@ -1,0 +1,51 @@
+# Specification Quality Checklist: Port the First SIS
+
+**Purpose**: Validate specification completeness and quality before proceeding to planning
+**Created**: 2026-12-01
+**Feature**: [spec.md](../spec.md)
+
+## Content Quality
+
+- [x] No implementation details (languages, frameworks, APIs)
+- [x] Focused on user value and business needs
+- [x] Written for non-technical stakeholders
+- [x] All mandatory sections completed
+
+## Requirement Completeness
+
+- [x] No [NEEDS CLARIFICATION] markers remain
+- [x] Requirements are testable and unambiguous
+- [x] Success criteria are measurable
+- [x] Success criteria are technology-agnostic (no implementation details)
+- [x] All acceptance scenarios are defined
+- [x] Edge cases are identified
+- [x] Scope is clearly bounded
+- [x] Dependencies and assumptions identified
+
+## Feature Readiness
+
+- [x] All functional requirements have clear acceptance criteria
+- [x] User scenarios cover primary flows
+- [x] Feature meets measurable outcomes defined in Success Criteria
+- [x] No implementation details leak into specification
+
+## Notes
+
+- Iteration 1 failed "No implementation details": FR-055 named a browser engine, three
+  requirements said "production build", and the constitution assumption named a backend route.
+  All three were reworded; iteration 2 passes every item.
+- Checked mechanically: 377 journeys, no duplicate IDs; every `D-nn` tag in a journey has a row in
+  the differences table, and every row is used; all 193 checkpoints of the first SIS's e2e ledger
+  are cited by at least one journey; no machine-specific path; continuous integration appears only
+  where it is excluded.
+- URLs in the Route Inventory and journeys are user-visible addresses, kept on purpose: the port
+  must keep them working.
+- Rows marked "(inferred)" in the differences table rest on reading the first SIS's code; planning
+  confirms them live and drops any that don't happen.
+- Iteration 3 (2026-12-01): the first SIS's `TODOS.md` moved into "Waiting on the Platform" and
+  the file was removed. That section names platform endpoints on purpose — they are the external
+  changes each gap waits for, not choices for the SIS — so "No implementation details" still holds
+  for the SIS's own requirements. Checked mechanically: all 24 entries, 55 identifiers and both
+  pull requests of the ledger are in the spec.
+- Before `/speckit-plan`: amend the four constitution lines that still name `TODOS.md` as the place
+  for gaps (Principle II twice, Principle IV, Development Workflow).

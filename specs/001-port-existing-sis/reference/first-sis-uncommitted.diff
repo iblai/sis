@@ -1,0 +1,771 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index e93e648..c3b8c55 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -62,8 +62,11 @@ Three backends carry the data, all through existing endpoints:
+    course. Lists are server-paged; the Courses list (a bounded run list) is
+    the one client-side exception. The directory is `GET /api/core/platform/users/`
+    (the DM users search is a résumé search and returns no users); the course
+-   list is Studio's `home/courses` (the LMS `courses/v1` routes are blocked at
+-   the edge for every browser). **No new DM or LMS endpoint is written for
++   list is the DM course search, `GET /api/search/global/?content=courses`,
++   which leaves out ended runs, runs outside their enrollment window, hidden
++   runs and runs not in the DM catalog (Studio's `home/courses` outlasts the
++   proxy's 20 s timeout for an edX global-staff login; the LMS `courses/v1`
++   routes are blocked at the edge). **No new DM or LMS endpoint is written for
+    this app**: a gap goes into `TODOS.md`, never into a workaround that fakes
+    the feature.
+ 4. **Where data lives.** School data and each course's term, subject, room,
+diff --git a/README.md b/README.md
+index 9555396..9aebed6 100644
+--- a/README.md
++++ b/README.md
+@@ -284,9 +284,9 @@ Sign-in is the platform's hosted round trip (`login.<domain>/login?app=mentor&re
+ 
+ Existing endpoints only, as they are:
+ 
+-- **Data Manager** (ibl-dm-pro 4.416.0+): the platform users list (the directory) and user links, demographics and field definitions, platform metadata (`/api/core/orgs/{key}/metadata/`, where the school's own data lives under `sis`), user groups, platform and course invitations, watched groups, credentials, reports, the notification builder, and the analytics families (`overview`, `platform`, `audience`, `engagement`, `perlearner`, `performance`).
++- **Data Manager** (ibl-dm-pro 4.416.0+): the platform users list (the directory) and user links, demographics and field definitions, platform metadata (`/api/core/orgs/{key}/metadata/`, where the school's own data lives under `sis`), the course search (`/api/search/global/?content=courses`, the course list: it leaves out ended runs, runs outside their enrollment window, hidden runs and runs not in the DM catalog), user groups, platform and course invitations, watched groups, credentials, reports, the notification builder, and the analytics families (`overview`, `platform`, `audience`, `engagement`, `perlearner`, `performance`).
+ - **Open edX Sumac with the ibl plugins** (iblai-edx-pro 2.62+), through the DM's edX proxy (`<dmUrl>/v1/lms`) with the `dm_token`: the DRF instructor API (`get_students_features`, `list_course_role_members`, `modify_access`, `register_and_enroll_students`, `send_email`, `start_certificate_generation`, `change_due_date`), `enrollment/v1` (read), `course_home/v1/progress`, `grades/v1/gradebook` (+ `bulk-update`, `grading-info`, `subsection`), `instructor/v1/{tasks,reports}`, `instructor_task/v1/schedules`, `user/v1/accounts`, `course_home/v1/course_metadata`. Not `courses/v1/courses`: the edge in front of the LMS answers 403 to every caller on that path, preflights included.
+-- **Studio**, through the same proxy (`<dmUrl>/v1/studio`): `contentstore/v1/home/courses` (the course list: the runs the caller can author, active and archived, in one call), `contentstore/v1/course_details`, `contentstore/v1/course_grading`. The proxy blocks the `api/ibl/*` routes (the rerun and the platform-wide teacher role): see `TODOS.md`.
++- **Studio**, through the same proxy (`<dmUrl>/v1/studio`): `contentstore/v1/course_details`, `contentstore/v1/course_grading`. The proxy blocks the `api/ibl/*` routes (the rerun and the platform-wide teacher role): see `TODOS.md`.
+ 
+ A platform admin passes the course-staff checks through ibl's implied org-instructor rights. Some capabilities are operator settings per platform — the gradebook API flag, automated sign-ups on import, course email, the JWT lifetime — and `pnpm probe:lms` tells you which ones yours has before the app relies on them.
+ 
+diff --git a/TODOS.md b/TODOS.md
+index 78f4163..0719e7b 100644
+--- a/TODOS.md
++++ b/TODOS.md
+@@ -110,6 +110,8 @@ have no route:
+   declaring `page`, `length` and `search` (today ten rows); the catalog enrollment search admitting
+   a platform admin without a named user (a roster fallback); demographics PATCH.
+ - **A course-run list per org for every member** — the standard LMS route is blocked at the edge
+-  for every browser, and Studio's `home/courses` lists only what the caller can author; the app
+-  lists sections from Studio for admins and from the learner's own enrollments for students. A
+-  gateway ticket or an ibl route, the LMS team's call.
++  for every browser; Studio's `home/courses` lists only what the caller can author, and for edX
++  global staff every course on the instance, past the DM proxy's 20 s timeout; the DM course search
++  the app lists admins' sections from leaves out ended runs, runs outside their enrollment window,
++  hidden runs and runs not in the DM catalog. Students list their own enrollments. A gateway
++  ticket or an ibl route, the LMS team's call.
+diff --git a/__tests__/sample.test.ts b/__tests__/sample.test.ts
+index bae0684..ad25e9c 100644
+--- a/__tests__/sample.test.ts
++++ b/__tests__/sample.test.ts
+@@ -200,10 +200,16 @@ describe("sampleResponse — the LMS and Studio reads", () => {
+     expect(get(`/api/instructor/v1/reports/${first.key}`).downloads).toEqual([]);
+   });
+ 
+-  it("serves Studio's course list, details and grading policy", () => {
+-    const home = get("/api/contentstore/v1/home/courses?org=Northbridge");
+-    expect(home.courses).toHaveLength(8);
+-    expect(home.archived_courses).toHaveLength(2);
++  it("serves the course search without the ended runs, and Studio's details and grading policy", () => {
++    const search = get(`/api/search/global/?content=courses&tenant=${MAIN}&limit=100&offset=0`);
++    expect(search.results).toHaveLength(8);
++    expect(search.next).toBeNull();
++    const ids = search.results.map((r: { data: { course_id: string } }) => r.data.course_id);
++    for (const c of COURSES.filter((x) => x.archived)) expect(ids).not.toContain(c.key);
++    expect(search.results[0]).toEqual({
++      type: "course",
++      data: expect.objectContaining({ course_id: expect.any(String), name: expect.any(String) }),
++    });
+     expect(get(`/api/contentstore/v1/course_details/${first.key}`).display_name).toBe(first.name);
+     expect(
+       get(`/api/contentstore/v1/course_grading/${first.key}`).course_details.graders,
+diff --git a/__tests__/sections.test.ts b/__tests__/sections.test.ts
+index f0c106f..852c20e 100644
+--- a/__tests__/sections.test.ts
++++ b/__tests__/sections.test.ts
+@@ -1,10 +1,11 @@
+ import { describe, expect, it } from "vitest";
+ 
+ import {
++  allCatalogCourses,
+   courseRunParts,
+   filterSections,
+   fromEnrollment,
+-  fromStudioCourse,
++  fromSearchCourse,
+   joinSections,
+   sectionLabel,
+   sortSections,
+@@ -81,15 +82,13 @@ describe("fromEnrollment", () => {
+   });
+ });
+ 
+-describe("fromStudioCourse", () => {
+-  it("maps a Studio course-home row onto the app's course run", () => {
++describe("fromSearchCourse", () => {
++  it("maps a course-search row onto the app's course run, the org from its key", () => {
+     expect(
+-      fromStudioCourse({
+-        course_key: "course-v1:Org+Alg+Fall",
+-        display_name: "Algebra",
+-        org: "Org",
+-        number: "Alg",
+-        run: "Fall",
++      fromSearchCourse({
++        course_id: "course-v1:Org+Alg+Fall",
++        name: "Algebra",
++        edx_data: { start_date: "2026-09-01T08:00:00Z", end_date: "2027-01-15T23:59:00Z" },
+       }),
+     ).toEqual({
+       id: "course-v1:Org+Alg+Fall",
+@@ -98,29 +97,51 @@ describe("fromStudioCourse", () => {
+       org: "Org",
+       number: "Alg",
+       run: "Fall",
++      start: "2026-09-01T08:00:00Z",
++      end: "2027-01-15T23:59:00Z",
+       hidden: false,
+     });
+   });
+ 
+-  it("fills org, number and run from the key and hides archived or inactive runs", () => {
+-    const row = fromStudioCourse(
+-      { course_key: "course-v1:Org+Bio+Spring", display_name: "" },
+-      true,
+-    );
+-    expect(row).toMatchObject({
+-      name: "course-v1:Org+Bio+Spring",
+-      org: "Org",
+-      number: "Bio",
+-      run: "Spring",
+-      hidden: true,
+-    });
+-    expect(
+-      fromStudioCourse({ course_key: "x", display_name: "X", is_active: false }),
+-    ).toMatchObject({
+-      org: "",
+-      number: "",
+-      hidden: true,
++  it("falls back to edX's display name, then the id, and leaves an old-style key's parts empty", () => {
++    const named = fromSearchCourse({
++      course_id: "course-v1:Org+Bio+Spring",
++      name: "",
++      edx_data: { display_name: "Biology" },
+     });
++    expect(named.name).toBe("Biology");
++    const run = fromSearchCourse({ course_id: "Org/Art/Open", edx_data: null });
++    expect(run).toMatchObject({ name: "Org/Art/Open", org: "", number: "" });
++    expect(run.run).toBeUndefined();
++  });
++});
++
++describe("allCatalogCourses", () => {
++  const row = (course_id: string) => ({ type: "course", data: { course_id } });
++
++  it("pages through the course search to the last page and keeps only courses", async () => {
++    const urls: string[] = [];
++    const pages = [
++      { results: [row("a"), { type: "program", data: { course_id: "p" } }], next: "more" },
++      { results: [row("b")], next: null },
++    ];
++    const result = await allCatalogCourses((url) => {
++      urls.push(url);
++      return { data: pages[urls.length - 1] };
++    }, "acme");
++    expect(result).toEqual({ data: [{ course_id: "a" }, { course_id: "b" }] });
++    expect(urls).toEqual([
++      "/api/search/global/?content=courses&tenant=acme&limit=100&offset=0&return_facet=false",
++      "/api/search/global/?content=courses&tenant=acme&limit=100&offset=100&return_facet=false",
++    ]);
++  });
++
++  it("stops on an empty or missing page and returns the first error", async () => {
++    const empty = { data: { results: [], next: "more" } };
++    expect(await allCatalogCourses(async () => empty, "acme")).toEqual({ data: [] });
++    expect(await allCatalogCourses(() => ({}), "acme")).toEqual({ data: [] });
++    const error = { status: 503, detail: "Unavailable" };
++    expect(await allCatalogCourses(async () => ({ error }), "acme")).toEqual({ error });
+   });
+ });
+ 
+diff --git a/app/platform/[tenantKey]/courses/page.tsx b/app/platform/[tenantKey]/courses/page.tsx
+index 8df079a..e04219c 100644
+--- a/app/platform/[tenantKey]/courses/page.tsx
++++ b/app/platform/[tenantKey]/courses/page.tsx
+@@ -7,7 +7,6 @@ import { useLocale, useTranslations } from "next-intl";
+ import { BookOpen, Plus, Search } from "lucide-react";
+ import { Button } from "@/components/ui/button";
+ import { Input } from "@/components/ui/input";
+-import { Switch } from "@/components/ui/switch";
+ import {
+   Table,
+   TableBody,
+@@ -49,8 +48,7 @@ function CoursesView() {
+   const searchParams = useSearchParams();
+   const { username, href } = useSession();
+   const isLiveAdmin = useIsLiveAdmin();
+-  const [allPlatforms, setAllPlatforms] = useState(false);
+-  const sections = useSections({ skip: !isLiveAdmin, allPlatforms });
++  const sections = useSections({ skip: !isLiveAdmin });
+   const [query, setQuery] = useState("");
+   const [termId, setTermId] = useState("");
+   const [subjectId, setSubjectId] = useState("");
+@@ -142,14 +140,6 @@ function CoursesView() {
+                 aria-label={t("columns.gradeLevel")}
+               />
+             ) : null}
+-            <label className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
+-              <Switch
+-                checked={allPlatforms}
+-                onCheckedChange={setAllPlatforms}
+-                className="data-[checked]:bg-[#0058cc]"
+-              />
+-              {t("filters.allPlatforms")}
+-            </label>
+           </>
+         }
+       />
+diff --git a/app/platform/[tenantKey]/grades/page.tsx b/app/platform/[tenantKey]/grades/page.tsx
+index fa20759..4bffb57 100644
+--- a/app/platform/[tenantKey]/grades/page.tsx
++++ b/app/platform/[tenantKey]/grades/page.tsx
+@@ -8,7 +8,6 @@ import { toast } from "sonner";
+ import { Spinner } from "@iblai/iblai-js/web-containers";
+ import { Button } from "@/components/ui/button";
+ import { Skeleton } from "@/components/ui/skeleton";
+-import { Switch } from "@/components/ui/switch";
+ import {
+   Table,
+   TableBody,
+@@ -49,8 +48,7 @@ export default function GradesPage() {
+   const { tenantKey, href } = useSession();
+   const isLiveAdmin = useIsLiveAdmin();
+   const toastError = useToastError();
+-  const [allPlatforms, setAllPlatforms] = useState(false);
+-  const sections = useSections({ allPlatforms });
++  const sections = useSections();
+   const terms = sections.meta?.terms ?? [];
+   const [termId, setTermId] = useState<string | null>(null);
+   const selected = termId ?? currentTerm(terms, isoDay())?.id ?? "";
+@@ -119,14 +117,6 @@ export default function GradesPage() {
+                 aria-label={t("level")}
+               />
+             ) : null}
+-            <label className="text-muted-foreground flex items-center gap-2 text-xs font-medium">
+-              <Switch
+-                checked={allPlatforms}
+-                onCheckedChange={setAllPlatforms}
+-                className="data-[checked]:bg-[#0058cc]"
+-              />
+-              {t("allPlatforms")}
+-            </label>
+           </>
+         }
+       />
+diff --git a/docs/development.md b/docs/development.md
+index f4a1177..7956efa 100644
+--- a/docs/development.md
++++ b/docs/development.md
+@@ -59,11 +59,11 @@ platform).
+ 
+ ## The three backends
+ 
+-| Slice                   | Base                | Auth                                                               | Carries                                                                                                                                                             |
+-| ----------------------- | ------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+-| `lib/sis/api.ts`        | `<apiBase>/dm`      | `Authorization: Token <dm_token>`                                  | directory (platform users), demographics, field definitions, platform metadata, groups, invitations, watched groups, reports, credentials, announcements, analytics |
+-| `lib/sis/lms-api.ts`    | `<dmUrl>/v1/lms`    | `Authorization: Token <dm_token>`, no cookies (the DM's edX proxy) | roster, course roles, import, enrollments, progress, course home header, gradebook, course email, tasks                                                             |
+-| `lib/sis/studio-api.ts` | `<dmUrl>/v1/studio` | same                                                               | the section list (`home/courses`), course details, grading policy                                                                                                   |
++| Slice                   | Base                | Auth                                                               | Carries                                                                                                                                                                                                   |
++| ----------------------- | ------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
++| `lib/sis/api.ts`        | `<apiBase>/dm`      | `Authorization: Token <dm_token>`                                  | directory (platform users), the section list (the course search), demographics, field definitions, platform metadata, groups, invitations, watched groups, reports, credentials, announcements, analytics |
++| `lib/sis/lms-api.ts`    | `<dmUrl>/v1/lms`    | `Authorization: Token <dm_token>`, no cookies (the DM's edX proxy) | roster, course roles, import, enrollments, progress, course home header, gradebook, course email, tasks                                                                                                   |
++| `lib/sis/studio-api.ts` | `<dmUrl>/v1/studio` | same                                                               | course details, grading policy                                                                                                                                                                            |
+ 
+ All three share `lib/sis/base-query.ts`: `credentials: "omit"` (the gateway answers
+ `Access-Control-Allow-Origin: *`), a stale-tab guard, a 401 → sign in again.
+@@ -101,13 +101,13 @@ feature on a platform:
+ ```bash
+ pnpm e2e:accounts   # once, creates the admin and the student test accounts in the platform iblai.env names
+ pnpm exec playwright test --config e2e/playwright.config.ts --project=setup-chromium   # once, saves the session, walks the admin's setup flow and seeds the school
+-pnpm probe:lms --org <the platform's edX org> [--course <course-v1:…>]
++pnpm probe:lms --org <the platform's edX org> [--platform <its key>] [--course <course-v1:…>]
+ ```
+ 
+ The probe reports status + first bytes (never a token) for: the identity, the
+ LMS course list (403 expected: the edge blocks that path for every caller,
+-preflights included, which is why the app lists sections from Studio's
+-`home/courses`), the Studio course list, the roster (proves the implied org-instructor rights), role members,
++preflights included), the DM course search the app lists sections from, the
++roster (proves the implied org-instructor rights), role members,
+ the gradebook API (**403 = `grades.writable_gradebook` is off** → the grid is
+ unavailable, the embedded gradebook MFE still works), grading info, a student's
+ progress, `students_update_enrollment` (401/403 = session-only → Drop stays a
+diff --git a/hooks/use-sections.ts b/hooks/use-sections.ts
+index 96e6cdd..42374a8 100644
+--- a/hooks/use-sections.ts
++++ b/hooks/use-sections.ts
+@@ -4,39 +4,37 @@ import { useMemo } from "react";
+ import { useAdminMode } from "@/components/sis/admin-mode";
+ import { useSession } from "@/hooks/use-session";
+ import { useSisMetadata } from "@/hooks/use-sis-metadata";
++import { useCatalogCoursesQuery } from "@/lib/sis/api";
+ import { useUserEnrollmentsQuery } from "@/lib/sis/lms-api";
+-import { useHomeCoursesQuery } from "@/lib/sis/studio-api";
+ import {
+   fromEnrollment,
+-  fromStudioCourse,
++  fromSearchCourse,
+   joinSections,
+   sortSections,
+   type SectionRow,
+ } from "@/lib/sis/sections";
+ 
+ /**
+- * The caller's course runs joined with the school's section data: Studio's org
+- * list (what an admin can author) for an admin, their own enrollments for a
+- * student, to whom Studio lists nothing. The platform's own runs unless
+- * `allPlatforms` keeps the other orgs an admin can author.
++ * The caller's course runs joined with the school's section data: the platform's runs from the
++ * DM course search for an admin, their own enrollments on this platform for a student.
+  */
+-export function useSections(options?: { skip?: boolean; allPlatforms?: boolean }) {
+-  const { org, username } = useSession();
++export function useSections(options?: { skip?: boolean }) {
++  const { tenantKey, org, username } = useSession();
+   const { isAdmin } = useAdminMode();
+   const skip = options?.skip;
+-  const allPlatforms = options?.allPlatforms ?? false;
+-  const courses = useHomeCoursesQuery({ org }, { skip: skip || !org || !isAdmin });
++  const courses = useCatalogCoursesQuery(tenantKey, { skip: skip || !tenantKey || !isAdmin });
+   const enrollments = useUserEnrollmentsQuery(username, { skip: skip || isAdmin || !username });
+   const metadata = useSisMetadata();
+-  const runs = useMemo(() => {
+-    const all = isAdmin
+-      ? [
+-          ...(courses.data?.courses ?? []).map((c) => fromStudioCourse(c)),
+-          ...(courses.data?.archived_courses ?? []).map((c) => fromStudioCourse(c, true)),
+-        ]
+-      : (enrollments.data ?? []).filter((e) => e.is_active).map(fromEnrollment);
+-    return allPlatforms ? all : all.filter((c) => c.org === org);
+-  }, [isAdmin, courses.data, enrollments.data, allPlatforms, org]);
++  const runs = useMemo(
++    () =>
++      isAdmin
++        ? (courses.data ?? []).map(fromSearchCourse)
++        : (enrollments.data ?? [])
++            .filter((e) => e.is_active)
++            .map(fromEnrollment)
++            .filter((c) => c.org === org),
++    [isAdmin, courses.data, enrollments.data, org],
++  );
+   const rows = useMemo<SectionRow[]>(
+     () => sortSections(joinSections(runs, metadata.meta)),
+     [runs, metadata.meta],
+diff --git a/lib/sis/api.ts b/lib/sis/api.ts
+index 0a95fea..7bb975d 100644
+--- a/lib/sis/api.ts
++++ b/lib/sis/api.ts
+@@ -14,6 +14,7 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
+ import { makeBaseQuery } from "./base-query";
+ import { qs } from "./qs";
+ import { customFieldsBySlug } from "./demographics";
++import { allCatalogCourses } from "./sections";
+ import type {
+   Assertion,
+   AxdPage,
+@@ -38,6 +39,7 @@ import type {
+   PlatformUsersResponse,
+   ReportInfo,
+   ReportStatus,
++  SearchCourse,
+   UserGroup,
+   UserPlatformLink,
+   WatchedGroup,
+@@ -212,6 +214,13 @@ export const sisApi = createApi({
+       invalidatesTags: ["PlatformMetadata"],
+     }),
+ 
++    // --------------------------------------------------------------- courses
++    /** The platform's course runs from the DM course search, every page. */
++    catalogCourses: b.query<SearchCourse[], string>({
++      queryFn: (platformKey, _api, _extra, baseQuery) =>
++        allCatalogCourses((url) => baseQuery(url), platformKey),
++    }),
++
+     // ---------------------------------------------------------------- groups
+     userGroups: b.query<
+       PaginatedDrf<UserGroup>,
+@@ -590,6 +599,7 @@ export const {
+   usePlatformMetadataQuery,
+   useLazyPlatformMetadataQuery,
+   useUpdatePlatformMetadataMutation,
++  useCatalogCoursesQuery,
+   useUserGroupsQuery,
+   useUserGroupQuery,
+   useCreateUserGroupMutation,
+diff --git a/lib/sis/sample/respond.ts b/lib/sis/sample/respond.ts
+index 5581dfb..d2c9225 100644
+--- a/lib/sis/sample/respond.ts
++++ b/lib/sis/sample/respond.ts
+@@ -26,7 +26,7 @@ import type {
+   Progress,
+   ReportInfo,
+   RosterResponse,
+-  StudioHomeCourse,
++  SearchCourse,
+   SubsectionHistory,
+   UserGroup,
+   UserPlatformLink,
+@@ -713,19 +713,19 @@ function subsectionHistory(usageKey: string, userId: number): SubsectionHistory
+   };
+ }
+ 
+-// ------------------------------------------------------------------- Studio
+-
+-const studioCourse = (c: SampleCourse): StudioHomeCourse => ({
+-  course_key: c.key,
+-  display_name: c.name,
+-  org: SAMPLE_ORG,
+-  number: c.number,
+-  run: c.run,
+-  lms_link: null,
+-  url: null,
+-  is_active: !c.archived,
++/** A sample course as a row of the DM course search. */
++const searchCourse = (c: SampleCourse): SearchCourse => ({
++  course_id: c.key,
++  name: c.name,
++  edx_data: {
++    display_name: c.name,
++    start_date: `${termOf(c).start}T08:00:00Z`,
++    end_date: `${termOf(c).end}T23:59:00Z`,
++  },
+ });
+ 
++// ------------------------------------------------------------------- Studio
++
+ const courseDetails = (c: SampleCourse) => ({
+   org: SAMPLE_ORG,
+   course_id: c.number,
+@@ -782,6 +782,14 @@ export function sampleResponse(method: string, url: string, body?: unknown): unk
+     }
+     if (path === "/api/catalog/invitations/platform/") return platformInvitations();
+     if (path === "/api/catalog/invitations/course/") return courseInvitations(q);
++    if (path === "/api/search/global/") {
++      // The course search leaves out ended runs: the sample's archived ones.
++      const results = COURSES.filter((c) => !c.archived).map((c) => ({
++        type: "course",
++        data: searchCourse(c),
++      }));
++      return { count: results.length, next: null, previous: null, results };
++    }
+     if (path === "/api/core/watched-groups/") {
+       const results = watchedRows();
+       return { count: results.length, next: null, previous: null, results };
+@@ -891,13 +899,6 @@ export function sampleResponse(method: string, url: string, body?: unknown): unk
+     }
+     if (/^\/api\/instructor\/v1\/reports\/.+$/.test(path)) return { downloads: [] };
+     // Studio
+-    if (path === "/api/contentstore/v1/home/courses") {
+-      return {
+-        courses: COURSES.filter((c) => !c.archived).map(studioCourse),
+-        archived_courses: COURSES.filter((c) => c.archived).map(studioCourse),
+-        in_process_course_actions: [],
+-      };
+-    }
+     if ((m = path.match(/^\/api\/contentstore\/v1\/course_details\/(.+)$/))) {
+       const c = courseIn(m[1]);
+       return c && courseDetails(c);
+diff --git a/lib/sis/sections.ts b/lib/sis/sections.ts
+index fa56b07..510756f 100644
+--- a/lib/sis/sections.ts
++++ b/lib/sis/sections.ts
+@@ -1,4 +1,5 @@
+-import type { LmsCourse, LmsEnrollment, StudioHomeCourse } from "./types";
++import { qs } from "./qs";
++import type { LmsCourse, LmsEnrollment, SearchCourse, SearchPage } from "./types";
+ import type { GradeLevel, Period, Room, Section, SisMetadata, Subject, Term } from "./metadata";
+ 
+ /** An LMS course run joined with the school's section data and its teachers. */
+@@ -35,20 +36,44 @@ export function courseRunParts(
+   return m ? { org: m[1], number: m[2], run: m[3] } : null;
+ }
+ 
+-/** A Studio course-home row as the app's course run; an archived run is hidden. */
+-export function fromStudioCourse(row: StudioHomeCourse, archived = false): LmsCourse {
+-  const parts = courseRunParts(row.course_key);
++/** A DM course-search row as the app's course run; org, number and run come from its key. */
++export function fromSearchCourse(row: SearchCourse): LmsCourse {
++  const parts = courseRunParts(row.course_id);
+   return {
+-    id: row.course_key,
+-    course_id: row.course_key,
+-    name: row.display_name || row.course_key,
+-    org: row.org || parts?.org || "",
+-    number: row.number || parts?.number || "",
+-    run: row.run || parts?.run,
+-    hidden: archived || row.is_active === false,
++    id: row.course_id,
++    course_id: row.course_id,
++    name: row.name || row.edx_data?.display_name || row.course_id,
++    org: parts?.org ?? "",
++    number: parts?.number ?? "",
++    run: parts?.run,
++    start: row.edx_data?.start_date,
++    end: row.edx_data?.end_date,
++    hidden: false,
+   };
+ }
+ 
++/** The DM course search's page cap (its `MAX_LIMIT`). */
++const SEARCH_PAGE = 100;
++
++type Answer<E> = { data?: unknown; error?: E };
++
++/** Every course the DM course search lists for the platform, page by page. */
++export async function allCatalogCourses<E>(
++  get: (url: string) => Answer<E> | PromiseLike<Answer<E>>,
++  tenant: string,
++): Promise<{ data: SearchCourse[] } | { error: E }> {
++  const courses: SearchCourse[] = [];
++  for (let offset = 0; ; offset += SEARCH_PAGE) {
++    const page = await get(
++      `/api/search/global/${qs({ content: "courses", tenant, limit: SEARCH_PAGE, offset, return_facet: false })}`,
++    );
++    if (page.error) return { error: page.error };
++    const { results = [], next } = (page.data ?? {}) as SearchPage;
++    for (const r of results) if (r.type === "course") courses.push(r.data);
++    if (!next || !results.length) return { data: courses };
++  }
++}
++
+ /** A user's LMS enrollment as the course run it is in (a student's own course list). */
+ export function fromEnrollment(e: LmsEnrollment): LmsCourse {
+   const id = e.course_details.course_id;
+diff --git a/lib/sis/studio-api.ts b/lib/sis/studio-api.ts
+index 6a7253c..49957f2 100644
+--- a/lib/sis/studio-api.ts
++++ b/lib/sis/studio-api.ts
+@@ -1,8 +1,7 @@
+ /**
+  * RTK Query slice for Studio (the CMS) through the DM's edX proxy
+  * (`<dmUrl>/v1/studio`) with `Authorization: Token <dm_token>` and no
+- * credentials — never the SDK's Studio service, which sends credentials. The
+- * section list is Studio's own course home (what the caller can author); a
++ * credentials — never the SDK's Studio service, which sends credentials. A
+  * new section is a rerun (`/api/ibl/manage/course/`, open to the org admin);
+  * a term's dates and the grading policy live on the run.
+  */
+@@ -16,23 +15,16 @@ import type {
+   ManagedCourse,
+   RerunCourseRequest,
+   StudioCourseDetails,
+-  StudioHomeCoursesResponse,
+ } from "./types";
+ 
+ export const studioApi = createApi({
+   reducerPath: "studioApi",
+   baseQuery: makeBaseQuery(`${config.dmUrl()}/v1/studio`, LOCAL_STORAGE_KEYS.DM_TOKEN),
+-  tagTypes: ["CourseDetails", "CourseGrading", "ManagedCourse", "HomeCourses"],
++  tagTypes: ["CourseDetails", "CourseGrading", "ManagedCourse"],
+   keepUnusedDataFor: 60,
+   endpoints: (b) => ({
+-    /** The org's course runs the caller can author, active and archived, in one call. */
+-    homeCourses: b.query<StudioHomeCoursesResponse, { org: string }>({
+-      query: ({ org }) => `/api/contentstore/v1/home/courses${qs({ org })}`,
+-      providesTags: ["HomeCourses"],
+-    }),
+     rerunCourse: b.mutation<ManagedCourse, RerunCourseRequest>({
+       query: (body) => ({ url: "/api/ibl/manage/course/", method: "POST", body }),
+-      invalidatesTags: ["HomeCourses"],
+     }),
+     managedCourse: b.query<ManagedCourse, string>({
+       query: (courseKey) => `/api/ibl/manage/course/${qs({ course_key: courseKey })}`,
+@@ -74,7 +66,6 @@ export const studioApi = createApi({
+ });
+ 
+ export const {
+-  useHomeCoursesQuery,
+   useRerunCourseMutation,
+   useManagedCourseQuery,
+   useCourseDetailsQuery,
+diff --git a/lib/sis/types.ts b/lib/sis/types.ts
+index def1708..6d0044c 100644
+--- a/lib/sis/types.ts
++++ b/lib/sis/types.ts
+@@ -343,7 +343,7 @@ export interface LmsCourseMedia {
+   course_image?: { uri?: string };
+ }
+ 
+-/** A course run as the app sees it, built from Studio's course list (`fromStudioCourse`). */
++/** A course run as the app sees it, built from the DM course search (`fromSearchCourse`). */
+ export interface LmsCourse {
+   id: string;
+   course_id: string;
+@@ -362,22 +362,21 @@ export interface LmsCourse {
+   invitation_only?: boolean;
+ }
+ 
+-/** One row of Studio's `GET /api/contentstore/v1/home/courses` (`courses` and `archived_courses`). */
+-export interface StudioHomeCourse {
+-  course_key: string;
+-  display_name: string;
+-  org?: string;
+-  number?: string;
+-  run?: string;
+-  lms_link?: string | null;
+-  url?: string | null;
+-  is_active?: boolean;
++/** A course in the DM course search, `GET /api/search/global/` (`results[].data`). */
++export interface SearchCourse {
++  course_id: string;
++  name?: string | null;
++  edx_data?: {
++    display_name?: string | null;
++    start_date?: string | null;
++    end_date?: string | null;
++  } | null;
+ }
+ 
+-export interface StudioHomeCoursesResponse {
+-  courses: StudioHomeCourse[];
+-  archived_courses?: StudioHomeCourse[];
+-  in_process_course_actions?: unknown[];
++/** One page of the DM course search; `next` is null on the last. */
++export interface SearchPage {
++  results?: { type: string; data: SearchCourse }[];
++  next?: string | null;
+ }
+ 
+ /** `GET /api/course_home/v1/course_metadata/{C}` — the course home header, for staff and the enrolled. */
+diff --git a/messages/en.json b/messages/en.json
+index f87877e..11b3f74 100644
+--- a/messages/en.json
++++ b/messages/en.json
+@@ -354,7 +354,6 @@
+     "notPassing": "Not Passing",
+     "openInLms": "Open in the Learning Platform",
+     "page": {
+-      "allPlatforms": "All Platforms",
+       "allTerms": "All Terms",
+       "cached": "refreshes within an hour",
+       "columns": {
+@@ -469,7 +468,6 @@
+     },
+     "filters": {
+       "allLevels": "All Grade Levels",
+-      "allPlatforms": "All Platforms",
+       "allSubjects": "All Subjects",
+       "allTerms": "All Terms"
+     },
+diff --git a/messages/es.json b/messages/es.json
+index e399044..f32fef0 100644
+--- a/messages/es.json
++++ b/messages/es.json
+@@ -354,7 +354,6 @@
+     "notPassing": "No aprobando",
+     "openInLms": "Abrir en la plataforma de aprendizaje",
+     "page": {
+-      "allPlatforms": "Todas las plataformas",
+       "allTerms": "Todos los periodos lectivos",
+       "cached": "se actualiza en menos de una hora",
+       "columns": {
+@@ -469,7 +468,6 @@
+     },
+     "filters": {
+       "allLevels": "Todos los niveles",
+-      "allPlatforms": "Todas las plataformas",
+       "allSubjects": "Todas las materias",
+       "allTerms": "Todos los periodos lectivos"
+     },
+diff --git a/messages/fr.json b/messages/fr.json
+index c71e9fc..56a6d10 100644
+--- a/messages/fr.json
++++ b/messages/fr.json
+@@ -354,7 +354,6 @@
+     "notPassing": "Non admis",
+     "openInLms": "Ouvrir dans la plateforme d’apprentissage",
+     "page": {
+-      "allPlatforms": "Toutes les plateformes",
+       "allTerms": "Tous les trimestres",
+       "cached": "se rafraîchit en moins d’une heure",
+       "columns": {
+@@ -469,7 +468,6 @@
+     },
+     "filters": {
+       "allLevels": "Tous les niveaux",
+-      "allPlatforms": "Toutes les plateformes",
+       "allSubjects": "Toutes les matières",
+       "allTerms": "Tous les trimestres"
+     },
+diff --git a/messages/zh.json b/messages/zh.json
+index 1b6cd0e..6acbc6c 100644
+--- a/messages/zh.json
++++ b/messages/zh.json
+@@ -354,7 +354,6 @@
+     "notPassing": "未及格",
+     "openInLms": "在学习平台中打开",
+     "page": {
+-      "allPlatforms": "所有平台",
+       "allTerms": "所有学期",
+       "cached": "一小时内刷新",
+       "columns": {
+@@ -469,7 +468,6 @@
+     },
+     "filters": {
+       "allLevels": "所有年级",
+-      "allPlatforms": "所有平台",
+       "allSubjects": "所有科目",
+       "allTerms": "所有学期"
+     },
+diff --git a/scripts/probe-lms.mjs b/scripts/probe-lms.mjs
+index c8eacc6..1cb59be 100755
+--- a/scripts/probe-lms.mjs
++++ b/scripts/probe-lms.mjs
+@@ -8,7 +8,8 @@
+  *
+  *   pnpm e2e:accounts   # once, the test accounts
+  *   pnpm exec playwright test --config e2e/playwright.config.ts --project=setup-chromium
+- *   pnpm probe:lms --org <edx org> [--course <course-v1:…>] [--student-id <numeric id>]
++ *   pnpm probe:lms --org <edx org> [--platform <platform key, default the org>]
++ *         [--course <course-v1:…>] [--student-id <numeric id>]
+  *         [--state playwright/.auth/user-setup-chromium.json] [--api https://api.iblai.app]
+  *
+  * Results go into docs/development.md and the knowledge base; the app trusts
+@@ -27,6 +28,7 @@ const api = opt("--api", process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.ib
+   "",
+ );
+ const org = opt("--org", "");
++const platform = opt("--platform", org);
+ let course = opt("--course", "");
+ let studentId = opt("--student-id", "");
+ 
+@@ -89,29 +91,16 @@ await probe(
+   "GET lms/api/courses/v1/courses/?org= (403 expected: blocked at the edge for every caller, the app lists from Studio)",
+   `${lms}/api/courses/v1/courses/?org=${encodeURIComponent(org)}&username=${encodeURIComponent(me)}&page_size=5`,
+ );
+-const courses = await probe(
+-  "GET studio/api/contentstore/v1/home/courses?org= (the section list)",
+-  `${studio}/api/contentstore/v1/home/courses?org=${encodeURIComponent(org)}`,
+-);
+-if (!course) {
+-  try {
+-    const body = JSON.parse(courses.head.length < 160 ? courses.head : "{}");
+-    course = body.courses?.[0]?.course_key ?? "";
+-  } catch {
+-    /* the head was truncated; pass --course */
+-  }
+-}
++const search = `${api}/dm/api/search/global/?content=courses&tenant=${encodeURIComponent(platform)}&limit=1&return_facet=false`;
++await probe("GET dm/api/search/global/?content=courses&tenant= (the section list)", search);
+ if (!course) {
+-  const res = await fetch(
+-    `${studio}/api/contentstore/v1/home/courses?org=${encodeURIComponent(org)}`,
+-    { headers: auth, credentials: "omit" },
+-  )
++  const res = await fetch(search, { headers: auth, credentials: "omit" })
+     .then((r) => r.json())
+     .catch(() => null);
+-  course = res?.courses?.[0]?.course_key ?? "";
++  course = res?.results?.find((r) => r.type === "course")?.data?.course_id ?? "";
+ }
+ if (!course) {
+-  console.error("\nNo course run found for the org; pass --course to continue.");
++  console.error("\nNo course run found for the platform; pass --course to continue.");
+   process.exit(1);
+ }
+ console.log(`\nCourse under test: ${course}\n`);
