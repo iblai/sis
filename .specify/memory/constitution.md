@@ -1,19 +1,17 @@
 <!--
 Sync Impact Report
-Version change: 3.0.0 → 4.0.0 (MAJOR: Principles I to IV redefined for the Constitution Check)
+Version change: 4.0.0 → 5.0.0 (MAJOR: Principle VI's coverage rule redefined)
 Modified principles:
-  I. Looks and Behaves Like the OS: the admin's first-run setup is the SDK OnboardingShell inside
-     the app shell, as in the first SIS, departing on purpose from the workspace standing note
-  II. Existing Endpoints Only: the community platform (`main`) is the one exception, for a person
-      who holds no other platform; every SIS write there opens the upgrade dialog
-  III. Fail Loudly, Never Fake: the community sample school is the one stand-in allowed
-  IV. Student Records Stay Private: every write and admin-only tool needs admin AND Admin mode;
-      an admin in User mode keeps read-only access to the other admin pages
-Modified sections:
-  Platform & Stack Constraints: the sample school's journeys visit `main` with a community-only
-  account made through sign-up, and no SIS write reaches it
+  V. English for Now, One Vocabulary: `pnpm typecheck` fails on a missing `en` key; `pnpm
+     i18n:check` fails on a banned word, an empty value, an ASCII apostrophe or a label not in
+     Title Case
+  VI. Done Means Proven End to End: ≥ 95 % line coverage on every pure module a change touches;
+      pages and components are proven by journeys that fail before a change and pass after, and
+      by the journey gate's line reach of ≥ 95 %
 Added sections: none
 Removed sections: none
+Follow-up: specs/001-port-existing-sis still reads 4.0.0 in plan.md's Constitution Check and
+  Testing line, quickstart §3, research R14, and tasks.md's Unit tests and Copy conventions and T007
 Deferred placeholders: none
 -->
 
@@ -110,7 +108,9 @@ the app keeps no second copy to leak.
 - The house vocabulary is students, staff, courses (a course is one course run on the learning
   platform), groups and terms. Users never see "tenant" (it is "platform"), "pupil", "section"
   or "class period"; SDK identifiers such as `tenantKey` keep their names.
-- `pnpm i18n:check` MUST fail on a missing `en` key or a banned word.
+- `pnpm typecheck` MUST fail on a missing `en` key (the messages are typed from `en.json`), and
+  `pnpm i18n:check` MUST fail on a banned word, an empty value, an ASCII apostrophe or a label
+  not in Title Case.
 
 Rationale: the maintainer deferred the other three languages on 2026-12-01; until they return,
 this principle departs on purpose from the workspace rule "i18n is not optional" that it used to
@@ -119,8 +119,12 @@ restate. One vocabulary keeps every screen consistent with the OS.
 ### VI. Done Means Proven End to End
 
 - Before anything is called working, `pnpm typecheck`, `pnpm lint`, `pnpm format:check`,
-  `pnpm i18n:check`, `pnpm test:coverage` and `pnpm build` MUST pass, and every file a change
-  touches MUST have ≥ 95 % line coverage.
+  `pnpm i18n:check`, `pnpm test:coverage` and `pnpm build` MUST pass, and every pure module a
+  change touches (the files in `vitest.config.ts` `coverage.include`) MUST have ≥ 95 % line
+  coverage.
+- Pages and components are proven by their journeys instead: every change in behaviour MUST come
+  with a journey that fails before it and passes after, and the journey gate MUST hold line reach
+  (the share of the app's lines in files the journeys' pages import) at ≥ 95 %.
 - A feature is done only when its Playwright journeys pass on a throwaway platform against the
   build that would ship, and the announcement names that run (build, browser, counts); no e2e
   run is required on the PR. A whole-app touch test is driven live with
@@ -131,7 +135,9 @@ restate. One vocabulary keeps every screen consistent with the OS.
 - An SDK upgrade is a change of its own and MUST re-run every journey.
 
 Rationale: a green build proves the code compiles, not that a registrar can enroll a student;
-only a journey on a real platform proves that.
+only a journey on a real platform proves that. Pages and components meet the real SDK and
+platform only in a journey, so journeys hold them, whereas the SDK and the OS measure every
+changed file by line.
 
 ## Platform & Stack Constraints
 
@@ -176,4 +182,4 @@ only a journey on a real platform proves that.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p sis <term>`), which holds the first SIS's lessons.
 
-**Version**: 4.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
+**Version**: 5.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-01
