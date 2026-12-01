@@ -6,7 +6,7 @@
 
 ## Summary
 
-Rebuild the first SIS in this repository with every route and journey it has, the 79 deliberate
+Rebuild the first SIS in this repository with every route and journey it has, the 78 deliberate
 differences fixed (clarified 2026-12-01: none deferred), English only for now (D-80), and one
 automated test per journey. The approach (research R1): import `iblai/sis` at `42a9317` plus the
 uncommitted snapshot unchanged, prove it passes the static gates, then refactor it in place story
@@ -56,7 +56,7 @@ its one exception; SDK components as shipped; spinner-only loading; English only
 not in CI, and the sample school's journeys on `main`; the school-data format stays version 1
 exactly, because the first SIS writes it too during the changeover (data-model.md)
 
-**Scale/Scope**: 21 routes; 16 user stories; 371 journeys; 79 deliberate differences; one `en`
+**Scale/Scope**: 21 routes; 16 user stories; 371 journeys; 78 deliberate differences; one `en`
 catalog of 714 strings (R14); about 760 KB of first-SIS source to bring over; 5 native targets
 
 ## Constitution Check

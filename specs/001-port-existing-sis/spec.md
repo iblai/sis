@@ -259,7 +259,7 @@ Settings, undoing every change.
 12. **CRS-12** — Given any course page, when anyone chooses "Open in the Learning Platform", then the course opens in a new tab, signed in, on this platform. _[was CO3, M5; D-02]_
 13. **CRS-13** — Given an admin in Admin mode, then "Instructor Dashboard" opens the learning platform's instructor dashboard for the course in a new tab; nobody else sees it. _[was CO3, M5]_
 14. **CRS-14** — Given an admin in Admin mode, then the course shows the tabs Roster, Gradebook and Settings; choosing one updates the address without a reload, a reload keeps it, an unknown tab shows Roster, and unsaved Settings changes survive a tab switch. _[was C4; D-38]_
-15. **CRS-15** — Given a course the learning platform doesn't know, when every source has answered, then "Course Not Found" shows with "Nothing on this platform matches this link. It may have been removed." and "Back to Courses", and no tools. _[was E4; D-39]_
+15. **CRS-15** — Given a course the learning platform doesn't know, when every source has answered, then "Course Not Found" shows with "Nothing on this platform matches this link. It may have been removed." and "Back to Courses", and no tools. _[was E4]_
 16. **CRS-16** — Given the course can't be read for another reason, then its id shows with "Couldn’t load this" and the reason.
 17. **CRS-17** — Given a course page, then the breadcrumbs read "Courses › <name>".
 18. **CRS-18** — Given the Roster tab, then each learner shows avatar and name (linking to their record), email, enrollment mode and last login ("—" when none), under "{n} learners enrolled". _[was CO4, C4]_
@@ -672,7 +672,7 @@ follow an outside link, export a CSV, sign out; run the shell smoke check on Lin
 - A platform with no school data yet (HOME-02, SET-07, CRS-42).
 - A person removed from a platform while signed in sees its preview on their next page and is never joined back (AUTH-10, D-50).
 - A deactivated member's links still open their record (STU-28).
-- A group holding someone who has left the platform can still be changed, or the SIS names who blocks the change (confirmed live before implementing).
+- A group holding someone who has left the platform takes no new member until they are removed: the DM refuses the change naming only their user id (confirmed live 2026-12-01, research R8), and the SIS names who blocks the change.
 - Phones 320 and 412 px wide (X-01), and the breadcrumbs from 640 to 767 px (SHELL-15).
 
 ## Requirements _(mandatory)_
@@ -768,7 +768,8 @@ Each row changes what the first SIS did; the journeys tagged with its ID say wha
 instead. "(inferred)" marks a first-SIS behaviour read from its code, to be confirmed live before
 implementing; a row whose behaviour doesn't happen is dropped, and its journeys keep their text
 without the tag, since that is then what the first SIS does. D-11 and D-72 left with the other
-languages on 2026-12-01; their numbers are not reused.
+languages on 2026-12-01, and D-39 when it didn't reproduce (research R8); their numbers are not
+reused.
 
 | ID   | The SIS now                                                                                                                                                                                 | The first SIS                                                                                                       |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -809,7 +810,6 @@ languages on 2026-12-01; their numbers are not reused.
 | D-36 | lists the catalog's current courses (the uncommitted work) plus every course the school placed in a term                                                                                    | with the uncommitted work alone, past terms vanished from Grades and courses with closed enrollment from every list |
 | D-37 | shows an enrollment made in the SIS at once, on the roster and the record                                                                                                                   | after a reload (inferred)                                                                                           |
 | D-38 | keeps unsaved changes across tab switches and a sibling list's save                                                                                                                         | dropped them without a word (inferred)                                                                              |
-| D-39 | shows "Course Not Found" only after every source answered                                                                                                                                   | could flash it for a real course (inferred)                                                                         |
 | D-40 | opens an unattempted score cleanly, hides the hint when grades can't change, explains frozen grades                                                                                         | an error on open; a misleading hint; a silent freeze                                                                |
 | D-41 | reports an override as sent, applied by the learning platform                                                                                                                               | "Grade saved" before it applied                                                                                     |
 | D-42 | refuses term dates that end before they start                                                                                                                                               | sent them                                                                                                           |
@@ -917,7 +917,7 @@ and four features have no route:
 
 **Found while specifying (2026-12-01)**
 
-- **Course report downloads** — the learning platform's course report files open as plain links to its media URLs, which look readable by anyone holding the link (inferred from the links; confirmed live before implementing). Needs downloads that check the requester's rights.
+- **Course report downloads** — the learning platform's course report files open as plain links to its media URLs, which anyone holding the link can read (confirmed live 2026-12-01: a request with no cookie or token got the CSV; research R8). Needs downloads that check the requester's rights.
 
 ### Out of Scope
 

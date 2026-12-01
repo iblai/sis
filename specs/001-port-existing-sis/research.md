@@ -99,9 +99,54 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
   D-29, D-31, D-37, D-38, D-39, D-46, D-48, D-49, D-50, D-60, D-71, D-74, D-75 — reproduce the
   first SIS's behaviour on a scratch build of `42a9317` plus the snapshot against the throwaway
   platform (never the `sis` checkout's own working tree), and record the result here. A row that
-  doesn't reproduce leaves the spec through `/speckit-specify`.
+  doesn't reproduce is removed from spec.md in place, and its journeys keep their text.
 - **Rationale**: the spec's assumption; a fix for a behaviour that doesn't happen is scope without
   value.
+- **Results** (T005, 2026-12-01; "simulated" is a Playwright route answer, writes answered locally):
+  - D-05 reproduces: "staff" in ⌘K highlights Invite Staff (the Create group renders before Go To
+    in `components/sis/command-palette.tsx`); Enter opens `/staff?invite=1`.
+  - D-07 reproduces: the top bar's Account › Onboarding copies `<origin>/onboarding/<agent>`, with
+    no platform; only the SIS's `PlatformAccountSheet` passes the SDK a base path.
+  - D-18 reproduces (simulated): after a successful Add, a failed refetch shows "Couldn’t load
+    this" but keeps Add and Add All, and the next Add writes `users_to_set` from the stale list.
+  - D-23 not confirmed: course email is off on the throwaway platform (403 "Email is not enabled
+    for this course."), so no schedule exists; the row stays on the code reading (R11).
+  - D-29 reproduces: with the second group's read held, the dialog keeps the first group's count
+    and Issue goes to its member (`useUserGroupQuery(...).data` keeps the previous result).
+  - D-31 reproduces (simulated): with the list running and the detail completed, the pill says
+    Completed, Run stays disabled and spinning, and the detail is polled every 5 s without end.
+  - D-37 reproduces: an enrollment made from the record shows only after a reload
+    (`createCourseInvitation` invalidates the DM slice; the tab and the roster read the LMS one).
+  - D-38 reproduces: Setup's School address and the Record's Student ID revert on a tab switch.
+  - D-39 does not reproduce: with the course list held 10 s, a real course page sampled 31 times
+    over 16 s never showed "Course Not Found" (the page gate waits for both sources). Removed.
+  - D-46 reproduces (simulated): a member's home lists an active enrollment on another org
+    (`components/sis/students/my-sections.tsx` filters on `is_active` only).
+  - D-48 reproduces: a password sign-in from a deep link lands on home. The sign-in app returns
+    `redirect-path=%2F`, which `resolveSsoRedirectPath` prefers to the saved page; a silent return
+    carries none, and the saved page wins without its fragment. The storage keys already match
+    (`redirect-to`), so R10's key mismatch is not the cause here.
+  - D-49 reproduces, its ignore half: after one round trip `ibl_login_timestamp` is past
+    `ibl_logout_timestamp`, so web-utils' `redirectToAuthSpa` skips the next 401 (no caller passes
+    `forceRedirect`); the first 401 returns to `/`, not the page. No endless spin was seen.
+  - D-50 reproduces (simulated): a membership read answering 500 makes the SDK post `self-link` for
+    the address's platform four times, then sign the person out; after the next sign-in, about 30 s
+    of loading, then "No access to this platform". A list without the platform posts the join too.
+  - D-60 reproduces (simulated 100+ groups): the tab lists no guardians and Add Guardian makes a
+    second "Guardians of <student>" group (`hooks/use-guardians.ts` reads one page of 100).
+  - D-71 reproduces (simulated agent-only form): Continue lands on home and straight back on
+    onboarding; nothing is ever submitted.
+  - D-74 and D-75 not confirmed: native, with no Tauri build and webview automation here; they stay
+    on the code reading (`src-tauri/src/lib.rs`: no new-window handler; `allowed_nav` refuses a URL
+    without a host, `blob:` included, and nothing handles downloads).
+  - A group holding someone who has left the platform takes no change: the DM answers 400
+    "non_field_errors: User with ID <id> does not exist or does not belong to platform <key>.",
+    shown raw; removing the departed member works. The spec's Edge Cases line says so now.
+  - Course report downloads open without sign-in: a file on the learning platform's media path
+    answered a request with no cookie or token, 200 `text/csv`. Also found: the first SIS links them
+    relatively (`reports/page.tsx` `href={d.url}`), so RPT-07's link opens the SIS's own 404.
+  - Left on the platform: the test student's enrollment in one extra course and its invitation,
+    which the proxy can't undo (the Drop gap; FR-052).
 
 ## R9. Sign-in landing and expired sessions (D-48, D-49)
 
