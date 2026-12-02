@@ -1,4 +1,5 @@
 import { handleTenantSwitch, redirectToAuthSpa } from "./auth-utils";
+import { forcedLeave } from "./forced-leave";
 
 /** When this tab last left for sign-in; a new "not signed in" within `LOOP_WINDOW_MS` is a loop. */
 export const SIGN_IN_STARTED_KEY = "sis_sign_in_started";
@@ -24,15 +25,18 @@ export function signIn(
     window.location.assign("/error/401");
     return;
   }
-  sessionStorage.setItem(SIGN_IN_STARTED_KEY, String(Date.now()));
   const { pathname, search, hash } = window.location;
-  void redirectToAuthSpa(
-    options.redirectTo ?? `${pathname}${search}${hash}`,
-    options.platformKey,
-    options.logout ?? false,
-    true,
-    true,
-  );
+  // With unsaved changes the page first says they will be lost, and waits (AUTH-16).
+  forcedLeave({ kind: "session" }, () => {
+    sessionStorage.setItem(SIGN_IN_STARTED_KEY, String(Date.now()));
+    void redirectToAuthSpa(
+      options.redirectTo ?? `${pathname}${search}${hash}`,
+      options.platformKey,
+      options.logout ?? false,
+      true,
+      true,
+    );
+  });
 }
 
 /** A platform answered: the session works, so the next "not signed in" is an expiry, not a loop. */

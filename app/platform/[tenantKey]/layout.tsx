@@ -14,6 +14,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { FirstRunGate } from "@/components/house/first-run-gate";
 import { SampleNotice } from "@/components/house/sample-notice";
 import { UpgradeModal } from "@/components/house/upgrade-modal";
+import { UnsavedChangesProvider } from "@/components/sis/unsaved-changes";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
 import { isSampleOrg } from "@/lib/iblai/house-journeys";
@@ -47,40 +48,42 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
     <AdminModeProvider isAdmin={isAdmin || sample} tenantKey={tenantKey}>
       <UpgradeModal org={tenantKey} app={config.iblPlatform()} />
       <TooltipProvider>
-        <AccountSheetProvider>
-          <CommandPaletteProvider>
-            <BreadcrumbProvider>
-              <div className="flex min-h-dvh flex-col bg-white md:h-dvh md:overflow-hidden">
-                <SidebarProvider defaultOpen={sidebarOpen} className="min-h-0 flex-1">
-                  <AppSidebar />
-                  <SidebarInset
-                    asChild
-                    className="flex min-h-0 w-full flex-1 flex-col bg-[var(--sidebar-bg,#fafbfc)] md:overflow-hidden"
-                  >
-                    <div>
-                      <TopBar />
-                      {sample ? <SampleNotice name={SAMPLE_SCHOOL} /> : null}
-                      <AccessGate>
-                        <main
-                          id="main-content"
-                          className="flex min-h-0 flex-1 flex-col md:overflow-hidden"
-                        >
-                          <FirstRunGate
-                            org={tenantKey}
-                            isAdmin={isAdmin}
-                            onboardingPath={href("/onboarding")}
+        <UnsavedChangesProvider>
+          <AccountSheetProvider>
+            <CommandPaletteProvider>
+              <BreadcrumbProvider>
+                <div className="flex min-h-dvh flex-col bg-white md:h-dvh md:overflow-hidden">
+                  <SidebarProvider defaultOpen={sidebarOpen} className="min-h-0 flex-1">
+                    <AppSidebar />
+                    <SidebarInset
+                      asChild
+                      className="flex min-h-0 w-full flex-1 flex-col bg-[var(--sidebar-bg,#fafbfc)] md:overflow-hidden"
+                    >
+                      <div>
+                        <TopBar />
+                        {sample ? <SampleNotice name={SAMPLE_SCHOOL} /> : null}
+                        <AccessGate>
+                          <main
+                            id="main-content"
+                            className="flex min-h-0 flex-1 flex-col md:overflow-hidden"
                           >
-                            {children}
-                          </FirstRunGate>
-                        </main>
-                      </AccessGate>
-                    </div>
-                  </SidebarInset>
-                </SidebarProvider>
-              </div>
-            </BreadcrumbProvider>
-          </CommandPaletteProvider>
-        </AccountSheetProvider>
+                            <FirstRunGate
+                              org={tenantKey}
+                              isAdmin={isAdmin}
+                              onboardingPath={href("/onboarding")}
+                            >
+                              {children}
+                            </FirstRunGate>
+                          </main>
+                        </AccessGate>
+                      </div>
+                    </SidebarInset>
+                  </SidebarProvider>
+                </div>
+              </BreadcrumbProvider>
+            </CommandPaletteProvider>
+          </AccountSheetProvider>
+        </UnsavedChangesProvider>
       </TooltipProvider>
     </AdminModeProvider>
   );

@@ -24,7 +24,7 @@ import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { SectionDialog } from "@/components/sis/courses/section-dialog";
 import { MySections } from "@/components/sis/students/my-sections";
-import { PageGate } from "@/components/sis/page-gate";
+import { OnceShown, PageGate } from "@/components/sis/page-gate";
 import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { filterSections } from "@/lib/sis/sections";
@@ -210,7 +210,9 @@ function CoursesView() {
           </Table>
         )}
       </div>
-      <SectionDialog open={newOpen} onOpenChange={(o) => (o ? null : closeNew())} />
+      <OnceShown>
+        <SectionDialog open={newOpen} onOpenChange={(o) => (o ? null : closeNew())} />
+      </OnceShown>
     </PageGate>
   );
 }

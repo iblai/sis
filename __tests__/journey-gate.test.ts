@@ -7,7 +7,8 @@ import { check, main, MIN_PER_KLOC, SPEC, THRESHOLD } from "../e2e/gate.mjs";
 /**
  * e2e/gate.mjs (`pnpm e2e:gate`) is the journey gate: every journey ID in the spec has exactly one
  * test titled "<ID> · …" (or one NAT check in the shell scripts), nothing else is titled, every
- * page and route is visited, and the journeys reach the threshold. Each case is a fixture tree.
+ * page and route is visited, every QA finding is answered and tagged, and the journeys reach the
+ * threshold. Each case is a fixture tree.
  */
 const roots: string[] = [];
 afterAll(() => roots.forEach((r) => fs.rmSync(r, { recursive: true, force: true })));
@@ -44,6 +45,28 @@ const passing = {
   // The same check in the Linux and the Windows script is one test.
   "scripts/shell-test.sh": 'echo "NAT-01 · the shell launches"\n',
   "scripts/shell-test.ps1": 'Write-Host "NAT-01 · the shell launches"\n',
+};
+
+const QA = SPEC.replace(/spec\.md$/, "qa");
+
+// A QA pass whose findings a tagged journey and a tagged Waiting entry answer.
+const qaPassing = {
+  ...passing,
+  [SPEC]: [
+    "1. **HOME-01** — Given someone, then something happens. _[Q1/SIS-1; Q1/OK-1]_",
+    "2. **NAT-01** — Given someone, then something happens.",
+    "- **Logo** — the platform answers its own logo (Q1/SHARED-8).",
+    "",
+  ].join("\n"),
+  [`${QA}/Q1-2026-11-25.md`]: [
+    "| ID | Severity | Seen | Finding | Answer |",
+    "| -- | -------- | ---- | ------- | ------ |",
+    "| SIS-1 | High | Confirmed live | Home breaks. | → HOME-01 — fixed there |",
+    "| SHARED-8 | Low | Confirmed live | The logo is ibl.ai's. | → Waiting: Logo |",
+    "",
+    "| ID | Check | Answer |",
+    "| OK-1 | Home opens. | → HOME-01 |",
+  ].join("\n"),
 };
 
 describe("pnpm e2e:gate", () => {
@@ -126,6 +149,47 @@ describe("pnpm e2e:gate", () => {
         /^journey tests per 1,000 app lines: 2\.0 \(2 for 10\d\d lines; floor 6\)/,
       ),
     ]);
+  });
+
+  it("passes QA findings answered by a tagged journey or a tagged list entry", () => {
+    const r = check(tree(qaPassing));
+    expect(r.errors).toEqual([]);
+    expect([r.qaPasses, r.qaFindings]).toEqual([1, 3]);
+  });
+
+  it("names every QA finding the spec leaves unanswered, untagged or tagged wrongly", () => {
+    const r = check(
+      tree({
+        ...qaPassing,
+        [`${QA}/notes.md`]: "scratch\n",
+        [`${QA}/Q2-2026-12-02.md`]: [
+          "| SIS-1 | High | Code only | No answer yet. | — |",
+          "| SIS-2 | Low | Code only | A journey that doesn't exist. | → HOME-09 |",
+          "| SIS-3 | Low | Code only | A journey without the tag. | → NAT-01 |",
+          "| SIS-4 | Low | Code only | A decision nobody recorded. | → Intended: kept |",
+          "| SIS-4 | Low | Code only | The same finding again. | → Intended: kept |",
+        ].join("\n"),
+        [SPEC]: qaPassing[SPEC] + "- A stray tag: Q2/SIS-9.\n",
+      }),
+    );
+    expect(r.errors.sort()).toEqual(
+      [
+        `${QA}/notes.md is not a QA pass (Q<n>-<date>.md)`,
+        "Q2/SIS-1 has no answer (→ journeys, Waiting:, Follow-up:, Intended: or Gone:)",
+        `Q2/SIS-2 answers HOME-09, which is not a journey in ${SPEC}`,
+        "NAT-01 answers Q2/SIS-3 but doesn't carry the tag",
+        "Q2/SIS-4 is listed twice",
+        `Q2/SIS-4 is answered, but ${SPEC} never tags it`,
+        `Q2/SIS-9 in ${SPEC} names no QA finding`,
+      ].sort(),
+    );
+  });
+
+  it("prints how many QA findings it checked", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    expect(main(tree(qaPassing))).toBe(0);
+    expect(log).toHaveBeenCalledWith("  QA passes 1 · findings 3");
+    log.mockRestore();
   });
 
   it("fails loudly when the spec is missing", () => {

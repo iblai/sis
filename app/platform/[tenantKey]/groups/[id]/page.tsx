@@ -28,6 +28,7 @@ import {
   useUpdateUserGroupMutation,
   useUserGroupQuery,
 } from "@/lib/sis/api";
+import { blockingUserId } from "@/lib/sis/errors";
 import { displayName } from "@/lib/sis/format";
 import type { PlatformUser } from "@/lib/sis/types";
 
@@ -68,7 +69,10 @@ export default function GroupPage() {
       await update({ id, body: { users_to_set: ids } }).unwrap();
       toast.success(message);
     } catch (err) {
-      toastError(err);
+      // A member who has left the platform blocks every change: name them (D-82).
+      const left = users.find((u) => u.id === blockingUserId(err));
+      if (left) toast.error(t("memberLeft", { name: displayName(left) }));
+      else toastError(err);
     }
   };
   const add = async () => {

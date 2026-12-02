@@ -51,6 +51,20 @@ export function PageGate({
   );
 }
 
+const noSubscribe = () => () => {};
+const always = () => true;
+
+/** Its children once the nearest `PageGate` has shown the page: a dialog the address opens waits for it (FR-020). */
+export function OnceShown({ children }: { children: ReactNode }) {
+  const gate = useContext(GateContext);
+  const ready = useSyncExternalStore(
+    gate?.subscribe ?? noSubscribe,
+    gate?.isReady ?? always,
+    gate?.isReady ?? always,
+  );
+  return ready ? children : null;
+}
+
 /** Reports a query's first-load flag to the nearest `PageGate`. */
 export function useGateLoading(loading: boolean) {
   const gate = useContext(GateContext);

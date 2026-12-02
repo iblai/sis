@@ -32,7 +32,13 @@ export function OverTimeChart({
   return (
     <div className="h-56 w-full min-w-0 overflow-hidden">
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
+        {/* Focusable, with the arrow keys moving between bars (D-115). */}
+        <BarChart
+          data={data}
+          margin={{ top: 8, right: 8, bottom: 0, left: -20 }}
+          accessibilityLayer
+          aria-label={label}
+        >
           <XAxis
             dataKey="day"
             tickLine={false}
@@ -54,12 +60,14 @@ export function OverTimeChart({
               if (!active || !payload?.length) return null;
               const d = payload[0].payload as { day: string; value: number };
               return (
-                <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-md">
-                  <p className="font-medium text-gray-900">{formatDay(d.day, locale)}</p>
-                  <p className="text-[#0058cc]">
+                <output className="block rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-md">
+                  <span className="block font-medium text-gray-900">
+                    {formatDay(d.day, locale)}
+                  </span>
+                  <span className="block text-[#0058cc]">
                     {label}: {d.value}
-                  </p>
-                </div>
+                  </span>
+                </output>
               );
             }}
           />

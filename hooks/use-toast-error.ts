@@ -11,6 +11,7 @@ export function useToastError() {
     toast.error(
       failureText(err, {
         network: tc("errorNetwork"),
+        timeout: tc("errorTimeout"),
         forbidden: tc("errorForbidden"),
         generic: tc("errorGeneric"),
       }),

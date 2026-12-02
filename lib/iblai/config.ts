@@ -115,7 +115,9 @@ const config = {
   appUrl: () => getEnv("NEXT_PUBLIC_APP_URL", "https://sis.iblai.me").replace(/\/+$/, ""),
   supportEmail: () => getEnv("NEXT_PUBLIC_SUPPORT_EMAIL", "support@ibl.ai"),
   helpCenterUrl: () => getEnv("NEXT_PUBLIC_HELP_CENTER_URL", "https://ibl.ai/support"),
-  documentationUrl: () => getEnv("NEXT_PUBLIC_DOCUMENTATION_URL", "https://ibl.ai/docs"),
+  // The final address: `https://ibl.ai/docs` redirects here (D-108).
+  documentationUrl: () =>
+    getEnv("NEXT_PUBLIC_DOCUMENTATION_URL", "https://ibl.ai/docs/os/overview"),
   /** The Agentic OS — where agents, billing and platform admin live. */
   osUrl: () => getEnv("NEXT_PUBLIC_OS_URL", "https://os.ibl.ai"),
   /** The learner app — where a course opens for its students. */

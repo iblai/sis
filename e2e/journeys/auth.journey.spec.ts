@@ -177,7 +177,7 @@ test.describe("sign in and land in the right school", () => {
     ]) {
       await page.goto(`${appHost}${address}`);
       await page.waitForURL((u) => u.pathname === "/error/404", { timeout: 30_000 });
-      await expect(page.getByText("Error 404")).toBeVisible();
+      await expect(page.getByText("Error 404", { exact: true })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
       await expect(page.getByText("We could not find what you were looking for.")).toBeVisible();
     }
@@ -191,7 +191,7 @@ test.describe("sign in and land in the right school", () => {
       for (const query of ["", "?data=", "?data=not-json", "?data=null", "?data=%5B%5D"]) {
         await page.goto(`${appHost}/sso-login-complete${query}`);
         await page.waitForURL((u) => u.pathname === "/error/400", { timeout: 15_000 });
-        await expect(page.getByText("Error 400")).toBeVisible();
+        await expect(page.getByText("Error 400", { exact: true })).toBeVisible();
         await expect(page.getByRole("heading", { name: "Bad request" })).toBeVisible();
         await expect(page.getByText("Something in that link was not right.")).toBeVisible();
       }
@@ -382,7 +382,7 @@ test.describe("sign in and land in the right school", () => {
   }) => {
     await signedOut(browser, async (page) => {
       await open(page, "/error/403?tenant=acme-school", "No access to this platform");
-      await expect(page.getByText("Error 403")).toBeVisible();
+      await expect(page.getByText("Error 403", { exact: true })).toBeVisible();
       await expect(page.getByText(/acme-school/)).toBeVisible();
       await expect(page.getByRole("link", { name: "Go Home" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Sign In Again" })).toBeVisible();
@@ -427,6 +427,28 @@ test.describe("sign in and land in the right school", () => {
       timeout: 60_000,
     });
     expect(away()).toBe(1);
+    if (!STUDENT) return;
+    // With unsaved changes a bar says first that they will be lost and waits, the page
+    // read-only so what was typed can be copied (D-85).
+    await open(page, `/students/${encodeURIComponent(STUDENT)}?tab=record`);
+    const record = page.url();
+    const homeroom = page.getByRole("textbox", { name: "Homeroom", exact: true });
+    await homeroom.fill(`${await homeroom.inputValue()} E2E unsaved`);
+    const trips = tripsAway(page);
+    await expireSession(page, PLATFORM_CALL, 3);
+    // The connection coming back refetches the page's reads, which meet the expiry.
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const bar = page
+      .getByRole("alert")
+      .filter({ hasText: "Your session ended. Unsaved changes on this page will be lost." });
+    await expect(bar).toBeVisible({ timeout: 30_000 });
+    await expect(homeroom).toHaveJSProperty("readOnly", true);
+    expect(trips()).toBe(0);
+    await bar.getByRole("button", { name: "Sign In Again" }).click();
+    // One trip through sign-in, then back to the same page.
+    await expect.poll(trips, { timeout: 90_000 }).toBe(1);
+    await page.waitForURL((u) => u.href === record, { timeout: 90_000 });
+    expect(trips()).toBe(1);
   });
 
   test("AUTH-18 · a tab left on one platform after a switch in another tab leaves before sending anything", async ({
@@ -448,6 +470,30 @@ test.describe("sign in and land in the right school", () => {
       timeout: 30_000,
     });
     expect(sent).toEqual([]);
+    if (!STUDENT) return;
+    // With unsaved changes the same bar says so first and waits with "Go to {platform}" (D-85).
+    await page.evaluate((key) => {
+      localStorage.setItem("tenant", key);
+      localStorage.setItem("current_tenant", JSON.stringify({ key }));
+    }, a);
+    await open(page, `/students/${encodeURIComponent(STUDENT)}?tab=record`);
+    const homeroom = page.getByRole("textbox", { name: "Homeroom", exact: true });
+    await homeroom.fill(`${await homeroom.inputValue()} E2E unsaved`);
+    const other = `zz-other-${stamp}`;
+    await page.evaluate((key) => {
+      localStorage.setItem("tenant", key);
+      localStorage.setItem("current_tenant", JSON.stringify({ key }));
+    }, other);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const bar = page.getByRole("alert").filter({
+      hasText: `You switched to ${other} in another tab. Unsaved changes on this page will be lost.`,
+    });
+    await expect(bar).toBeVisible({ timeout: 30_000 });
+    await expect(homeroom).toHaveJSProperty("readOnly", true);
+    await bar.getByRole("button", { name: `Go to ${other}` }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith(`/platform/${encodeURIComponent(a)}`), {
+      timeout: 30_000,
+    });
   });
 
   test("AUTH-19 · every error page opens signed out as the card with its code, title, one line, Go Home and Sign In Again", async ({
@@ -460,12 +506,13 @@ test.describe("sign in and land in the right school", () => {
       });
       for (const [code, title, line] of [
         ["400", "Bad request", "Something in that link was not right."],
+        ["401", "Still not signed in", "The platform didn’t accept the sign-in."],
         ["404", "Not found", "We could not find what you were looking for."],
         ["418", "Something went wrong", "Please try again."],
         ["500", "Something went wrong", "Please try again."],
       ] as const) {
         await open(page, `/error/${code}`, title);
-        await expect(page.getByText(`Error ${code}`)).toBeVisible();
+        await expect(page.getByText(`Error ${code}`, { exact: true })).toBeVisible();
         await expect(page.getByText(line)).toBeVisible();
         await expect(page.getByRole("img", { name: "ibl.ai" })).toBeVisible();
         await expect(page.getByRole("link", { name: "Go Home" })).toBeVisible();
@@ -683,5 +730,57 @@ test.describe("failures say what happened and offer a way on", () => {
       await expect(card.getByText("Couldn’t load this")).toBeVisible({ timeout: 30_000 });
       await expect(card.getByText("—", { exact: true })).toBeVisible();
     }
+  });
+
+  test("ERR-07 · a refusal worded for programmers reads in the SIS's own words, a field by its label, never the raw text, and the control stays available", async ({
+    page,
+  }) => {
+    test.skip(!STUDENT, "needs the student account");
+    // Each shape the platform refuses in, simulated on Deactivate's write (FR-053).
+    const shapes: [unknown, string][] = [
+      [
+        { name: ["Ensure this field has no more than 255 characters."] },
+        "Name: up to 255 characters.",
+      ],
+      [{ non_field_errors: ["The membership is locked."] }, "The membership is locked."],
+      [{ detail: "UserPlatformLinkView: Invalid user. {'user_id': 7}" }, "Something went wrong"],
+      [{ detail: { code: "invalid", user: 7 } }, "Something went wrong"],
+    ];
+    await open(page, `/students/${encodeURIComponent(STUDENT)}`);
+    for (const [body, words] of shapes) {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await page.route(/\/api\/core\/users\/platforms\/$/, (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ status: 400, json: body })
+          : route.fallback(),
+      );
+      await page.getByRole("button", { name: "Deactivate", exact: true }).click();
+      const confirm = page.getByRole("alertdialog", { name: "Deactivate this membership?" });
+      await confirm.getByRole("button", { name: "Deactivate" }).click();
+      await expect(confirm).toHaveCount(0);
+      await toast(page, words);
+      await expect(
+        page
+          .locator("[data-sonner-toast]")
+          .filter({ hasText: /non_field_errors|UserPlatformLinkView|[{}]|\bname:/ }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Deactivate", exact: true })).toBeEnabled();
+    }
+  });
+
+  test("ERR-08 · a read the platform hasn't answered after 30 seconds fails where its content would be, saying so with Try Again", async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    // A read that never answers (FR-053); the next one goes through.
+    await holdBack(page, /\/api\/core\/user-groups\/\?/);
+    await page.goto(`${appHost}/platform/${encodeURIComponent(adminPlatform())}/groups`);
+    await expect(page.getByText("The platform didn’t answer in time.")).toBeVisible({
+      timeout: 60_000,
+    });
+    await page.getByRole("button", { name: "Try Again" }).click();
+    await expect(page.getByText("The platform didn’t answer in time.")).toHaveCount(0, {
+      timeout: 60_000,
+    });
   });
 });

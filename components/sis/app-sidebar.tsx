@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,7 +34,7 @@ import { useCommandPalette } from "@/components/sis/command-palette";
 import { NavRow } from "@/components/sis/nav-row";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
-import { tenantDisplayName } from "@/lib/iblai/tenant";
+import { isUnnamedTenant, shortTenantKey, tenantDisplayName } from "@/lib/iblai/tenant";
 import { isTrialUser } from "@/lib/iblai/house-journeys";
 
 /**
@@ -44,8 +45,14 @@ import { isTrialUser } from "@/lib/iblai/house-journeys";
  */
 export function AppSidebar() {
   const t = useTranslations("nav");
+  const ts = useTranslations("shell");
   const router = useRouter();
   const { tenantKey, isAdmin, currentTenant, href, username, tenants } = useSession();
+  // A logo that can't load gives way to the platform's name (D-01), as the trail names it.
+  const [logoFailedFor, setLogoFailedFor] = useState<string | null>(null);
+  const platformName = isUnnamedTenant(currentTenant)
+    ? ts("platform")
+    : tenantDisplayName(currentTenant) || shortTenantKey(tenantKey);
   const dispatch = useDispatch();
   // On the community platform the admin cluster is shown and every click upgrades.
   const trial = isTrialUser(tenantKey, tenants);
@@ -153,15 +160,22 @@ export function AppSidebar() {
     <PlatformSidebar
       logo={
         <Link href={href()} aria-label={t("home")} onClick={() => isMobile && setOpenMobile(false)}>
-          {/* The platform's logo; the DM serves ibl.ai's when the platform has none. */}
-          <Image
-            src={`${config.dmUrl()}/api/core/orgs/${encodeURIComponent(tenantKey)}/logo/`}
-            alt={tenantDisplayName(currentTenant)}
-            width={120}
-            height={40}
-            unoptimized
-            className="h-8 w-auto max-w-full object-contain"
-          />
+          {logoFailedFor === tenantKey ? (
+            <span className="block max-w-full truncate text-sm font-semibold text-gray-900">
+              {platformName}
+            </span>
+          ) : (
+            // The platform's logo; the DM serves ibl.ai's when the platform has none.
+            <Image
+              src={`${config.dmUrl()}/api/core/orgs/${encodeURIComponent(tenantKey)}/logo/`}
+              alt={platformName}
+              width={120}
+              height={40}
+              unoptimized
+              onError={() => setLogoFailedFor(tenantKey)}
+              className="h-8 w-auto max-w-full object-contain"
+            />
+          )}
         </Link>
       }
       primaryAction={{

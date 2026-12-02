@@ -20,6 +20,17 @@ export function customFieldsBySlug(raw: unknown): Record<string, unknown> {
  * only stored rows reach the student's own read. A required field stays out
  * until it holds a value.
  */
+/** This admin's changes since the form opened, laid over the record as it stands now (D-119). */
+export function ownChanges<T extends Record<string, unknown>>(
+  current: T,
+  opened: Record<string, unknown>,
+  edited: Record<string, unknown>,
+): T {
+  const merged: Record<string, unknown> = { ...current };
+  for (const [key, value] of Object.entries(edited)) if (value !== opened[key]) merged[key] = value;
+  return merged as T;
+}
+
 export function withEveryField(
   custom: Record<string, unknown>,
   definitions: readonly { slug: string; required?: boolean }[],

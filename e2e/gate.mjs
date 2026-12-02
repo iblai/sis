@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // pnpm e2e:gate — the journey gate (research R3): every journey in the spec has exactly one test,
-// no test or native check names something else, every page and route is visited by a journey, and
+// no test or native check names something else, every page and route is visited by a journey, every
+// QA finding beside the spec is answered and tagged (/speckit-qa), and
 // the journeys reach THRESHOLD % of the app's lines. Reach is approximate: an app file counts when
 // a journey visits a page (or API route) that imports it. No browser, no instrumentation. The SIS's
 // pages live under /platform/[tenantKey], which the journeys open without the platform (TenantRedirect
@@ -20,8 +21,15 @@ const ALWAYS_ON = ["middleware.ts", "proxy.ts", "instrumentation.ts", "i18n/requ
 // Rendered around a page by Next.
 const WRAPPERS = ["layout.tsx", "template.tsx", "loading.tsx", "error.tsx", "not-found.tsx"];
 const EXTS = [".ts", ".tsx", ".js", ".mjs", ".jsx"];
-// A journey in the spec: `12. **AUTH-12** — …`.
-const JOURNEY = /^\d+\. \*\*([A-Z][A-Z0-9]*-\d+)\*\* —/gm;
+// A journey in the spec, its whole line: `12. **AUTH-12** — … _[was A4; Q1/SIS-8]_`.
+const JOURNEY = /^\d+\. \*\*([A-Z][A-Z0-9]*-\d+)\*\* —.*$/gm;
+// A QA pass beside the spec: `qa/Q1-2026-11-25.md`.
+const QA_FILE = /^(Q\d+)-.+\.md$/;
+// Where the spec answers a QA finding: `Q1/SIS-4`.
+const QA_TAG = /\bQ\d+\/[A-Z][A-Z0-9]*-\d+\b/g;
+// A finding's answer: journeys (`→ SET-21, SET-25`), or Waiting, Follow-up, Intended or Gone.
+const ANSWER =
+  /^→\s*(?:(?:Waiting|Follow-up|Intended|Gone):|([A-Z][A-Z0-9]*-\d+(?:,\s*[A-Z][A-Z0-9]*-\d+)*)(?![\w-]))/;
 // A test's title, as test(), test.fixme(), test.skip() or test.only() write it.
 const TEST = /\btest(?:\.fixme|\.skip|\.only)?\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
 // A title starts with the journey it proves: "<ID> · …".
@@ -79,17 +87,68 @@ export function importsOf(root, file) {
   return out;
 }
 
+const tagsIn = (text) => new Set(text.match(QA_TAG));
+
+/** The QA passes beside the spec: every finding answered once, and tagged `Q<n>/<ID>` where the spec answers it. */
+function qaCheck(root, text, lineOf) {
+  const dir = `${dirname(SPEC)}/qa`;
+  const errors = [];
+  const findings = new Set();
+  // Answered by a list entry or a decision, so tagged somewhere in the spec.
+  const loose = new Set();
+  let passes = 0;
+  for (const file of existsSync(join(root, dir)) ? readdirSync(join(root, dir)).sort() : []) {
+    const pass = QA_FILE.exec(file)?.[1];
+    if (!pass) {
+      errors.push(`${dir}/${file} is not a QA pass (Q<n>-<date>.md)`);
+      continue;
+    }
+    passes++;
+    for (const row of readFileSync(join(root, dir, file), "utf8").split("\n")) {
+      const cells = row.trim().startsWith("|")
+        ? row
+            .split("|")
+            .slice(1, -1)
+            .map((c) => c.trim())
+        : [];
+      if (!/^[A-Z][A-Z0-9]*-\d+$/.test(cells[0] ?? "")) continue;
+      const tag = `${pass}/${cells[0]}`;
+      if (findings.has(tag)) errors.push(`${tag} is listed twice`);
+      findings.add(tag);
+      const answer = ANSWER.exec(cells.at(-1));
+      if (!answer)
+        errors.push(`${tag} has no answer (→ journeys, Waiting:, Follow-up:, Intended: or Gone:)`);
+      else if (!answer[1]) loose.add(tag);
+      else
+        for (const id of answer[1].split(/,\s*/)) {
+          if (!lineOf.has(id))
+            errors.push(`${tag} answers ${id}, which is not a journey in ${SPEC}`);
+          else if (!tagsIn(lineOf.get(id)).has(tag))
+            errors.push(`${id} answers ${tag} but doesn't carry the tag`);
+        }
+    }
+  }
+  const tagged = tagsIn(text);
+  for (const tag of loose)
+    if (!tagged.has(tag)) errors.push(`${tag} is answered, but ${SPEC} never tags it`);
+  for (const tag of tagged)
+    if (!findings.has(tag)) errors.push(`${tag} in ${SPEC} names no QA finding`);
+  return { errors, passes, findings: findings.size };
+}
+
 /** Everything pnpm e2e:gate prints, as data: the errors, the counts, the unreached files. */
 export function check(root) {
   const at = (f) => join(root, f);
   const rel = (f) => relative(root, f).split("\\").join("/");
   const errors = [];
 
-  const journeys = existsSync(at(SPEC))
-    ? [...readFileSync(at(SPEC), "utf8").matchAll(JOURNEY)].map((m) => m[1])
-    : [];
+  const text = existsSync(at(SPEC)) ? readFileSync(at(SPEC), "utf8") : "";
+  const found = [...text.matchAll(JOURNEY)];
+  const journeys = found.map((m) => m[1]);
   if (!journeys.length) errors.push(`${SPEC} names no journey`);
   const known = new Set(journeys);
+  const qa = qaCheck(root, text, new Map(found.map((m) => [m[1], m[0]])));
+  errors.push(...qa.errors);
 
   // Where each journey is tested: titled tests in the journey files, and the native checks the
   // shell scripts name (a check the .sh and the .ps1 both run is one test).
@@ -182,6 +241,8 @@ export function check(root) {
   return {
     errors,
     journeys: journeys.length,
+    qaPasses: qa.passes,
+    qaFindings: qa.findings,
     tested,
     pages: pages.length,
     pagesVisited: visited.size,
@@ -208,6 +269,7 @@ export function main(root = process.cwd()) {
   console.log(
     "  approximate: a file counts when a journey visits a page that imports it (components/ui/** not counted)",
   );
+  if (r.qaPasses) console.log(`  QA passes ${r.qaPasses} · findings ${r.qaFindings}`);
   for (const u of r.unreached) console.log(`  unreached: ${u.file} (${u.lines} lines) — ${u.why}`);
   return r.errors.length ? 1 : 0;
 }

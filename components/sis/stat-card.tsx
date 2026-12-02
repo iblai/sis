@@ -17,7 +17,7 @@ export function StatCard({
   className,
 }: {
   label: ReactNode;
-  /** Plain-text label, used to name the info tip for screen readers. */
+  /** Plain-text label naming the info tip, when `label` isn't a string. */
   labelText?: string;
   value: ReactNode;
   hint?: ReactNode;
@@ -31,6 +31,7 @@ export function StatCard({
 }) {
   const t = useTranslations("fields");
   const tc = useTranslations("common");
+  const name = labelText ?? (typeof label === "string" ? label : undefined);
   const tones = {
     default: "bg-gray-100 text-gray-600",
     brand: "bg-[#eef6fc] text-[#0058cc]",
@@ -49,9 +50,7 @@ export function StatCard({
         <p className="text-muted-foreground flex items-center gap-1 text-xs font-medium tracking-wide uppercase">
           <span className="truncate">{label}</span>
           {info ? (
-            <InfoTip
-              label={labelText == null ? t("aboutThisMetric") : t("about", { label: labelText })}
-            >
+            <InfoTip label={name == null ? t("aboutThisMetric") : t("about", { label: name })}>
               {info}
             </InfoTip>
           ) : null}

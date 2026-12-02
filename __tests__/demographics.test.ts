@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { customFieldsBySlug, withEveryField } from "@/lib/sis/demographics";
+import { customFieldsBySlug, ownChanges, withEveryField } from "@/lib/sis/demographics";
+
+describe("ownChanges", () => {
+  it("keeps another admin's change to a field this one left alone (D-119)", () => {
+    const opened = { homeroom: "A1", phone: "1" };
+    const current = { homeroom: "B2", phone: "1" };
+    const edited = { homeroom: "A1", phone: "2" };
+    expect(ownChanges(current, opened, edited)).toEqual({ homeroom: "B2", phone: "2" });
+  });
+  it("writes a value this admin cleared or added", () => {
+    expect(ownChanges({ a: "x" }, { a: "x" }, { a: "", b: "new" })).toEqual({ a: "", b: "new" });
+  });
+});
 
 describe("customFieldsBySlug", () => {
   it("turns the DM's list into values by slug, every type kept", () => {

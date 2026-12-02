@@ -71,7 +71,7 @@ describe("hosted iblai.app defaults", () => {
     expect(config.appName()).toBe("ibl.ai/sis");
     expect(config.appUrl()).toBe("https://sis.iblai.me");
     expect(config.supportEmail()).toBe("support@ibl.ai");
-    expect(config.documentationUrl()).toBe("https://ibl.ai/docs");
+    expect(config.documentationUrl()).toBe("https://ibl.ai/docs/os/overview");
     expect(config.helpCenterUrl()).toBe("https://ibl.ai/support");
     expect(config.osUrl()).toBe("https://os.ibl.ai");
     expect(config.lmsAppUrl()).toBe("https://lms.ibl.ai");

@@ -76,12 +76,42 @@ export function formatDuration(seconds?: number | null) {
   return `${s}s`;
 }
 
+/** A string's whole characters, so an emoji or an accented letter is never split (D-90). */
+function characters(s: string): string[] {
+  return Array.from(
+    new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s),
+    (g) => g.segment,
+  );
+}
+
 export function initials(name?: string | null) {
   if (!name) return "?";
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  if (parts.length === 1) return characters(parts[0]).slice(0, 2).join("").toUpperCase();
+  return (characters(parts[0])[0] + characters(parts[parts.length - 1])[0]).toUpperCase();
+}
+
+/** The learning platform's enrollment modes the SIS names in words (FR-066); any other reads "Other". */
+const ENROLLMENT_MODES = [
+  "audit",
+  "verified",
+  "honor",
+  "professional",
+  "no-id-professional",
+  "credit",
+  "masters",
+  "executive-education",
+  "paid-executive-education",
+  "unpaid-executive-education",
+] as const;
+
+export type EnrollmentModeKey = (typeof ENROLLMENT_MODES)[number] | "other";
+
+/** The message key under `codes.mode` for an enrollment mode (D-100). */
+export function enrollmentModeKey(mode?: string | null): EnrollmentModeKey {
+  const m = (mode ?? "").toLowerCase();
+  return (ENROLLMENT_MODES as readonly string[]).includes(m) ? (m as EnrollmentModeKey) : "other";
 }
 
 /** Each holds white initials at 4.5:1 or more (WCAG 2.1 AA). */
@@ -132,4 +162,16 @@ export function nameOf(value: unknown): string | null {
 
 export function roleOf(u: { is_admin?: boolean; is_staff?: boolean }): MemberRole {
   return u.is_admin ? "admin" : u.is_staff ? "teacher" : "student";
+}
+
+export type CredentialStatus = "valid" | "revoked" | "expired";
+
+/** An issued credential's state: revoked stays revoked; otherwise expired once `expires` has passed (D-13). */
+export function credentialStatus(
+  a: { revoked?: boolean | null; expires?: string | null },
+  now: Date = new Date(),
+): CredentialStatus {
+  if (a.revoked) return "revoked";
+  const expires = toDate(a.expires);
+  return expires && expires.getTime() <= now.getTime() ? "expired" : "valid";
 }

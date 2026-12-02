@@ -1,8 +1,18 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { WhereTip, type WhereKey } from "@/components/sis/where-tip";
 import { cn } from "@/lib/utils";
+
+/** The browser tab reads "{page} · ibl.ai/sis", {page} being the heading as shown (A11Y-05, D-89). */
+export function usePageTitle(page: string | null) {
+  const t = useTranslations("common");
+  const title = page ? t("pageTitle", { page }) : null;
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
+}
 
 /**
  * The page header every page shares: an icon + title on the left, the
@@ -29,6 +39,7 @@ export function PageHeader({
   where?: WhereKey;
   className?: string;
 }) {
+  usePageTitle(typeof title === "string" ? title : null);
   return (
     <div
       className={cn("shrink-0 border-b border-[var(--border-color,#e5e7eb)] bg-white", className)}
@@ -41,15 +52,18 @@ export function PageHeader({
             </span>
           ) : null}
           <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-base font-semibold text-gray-900">
-              <span className="truncate">{title}</span>
-              {typeof count === "number" ? (
-                <span className="rounded-full bg-gray-100 px-2 py-px text-xs font-medium text-gray-600">
-                  {count}
-                </span>
-              ) : null}
+            {/* The where-tip sits beside the heading, so the heading's name is the page's alone. */}
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-gray-900">
+                <span className="truncate">{title}</span>
+                {typeof count === "number" ? (
+                  <span className="rounded-full bg-gray-100 px-2 py-px text-xs font-medium text-gray-600">
+                    {count}
+                  </span>
+                ) : null}
+              </h1>
               {where ? <WhereTip k={where} side="bottom" /> : null}
-            </h1>
+            </div>
             {description ? (
               <p className="text-muted-foreground truncate text-xs">{description}</p>
             ) : null}

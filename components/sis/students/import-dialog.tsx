@@ -16,9 +16,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { SectionPicker } from "@/components/sis/section-picker";
+import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { useSections } from "@/hooks/use-sections";
 import { useToastError } from "@/hooks/use-toast-error";
-import { buildImportCsv, parseImportRows } from "@/lib/sis/csv";
+import { buildImportCsv, parseImportRows, refusedRows } from "@/lib/sis/csv";
+import { importRefusal, peopleWords } from "@/lib/sis/errors";
 import { useRegisterAndEnrollMutation, type ImportResult } from "@/lib/sis/lms-api";
 
 /**
@@ -47,6 +49,8 @@ export function ImportDialog({
   const [run, { isLoading }] = useRegisterAndEnrollMutation();
   const parsed = useMemo(() => parseImportRows(text), [text]);
   const target = fixedCourseId || courseId;
+  // Rows typed in the open dialog are unsaved: leaving the page asks first (SHELL-38).
+  useUnsavedChanges(open && !!text.trim());
 
   const readFile = (file: File | undefined) => {
     if (!file) return;
@@ -61,10 +65,18 @@ export function ImportDialog({
     try {
       const res = await run({ courseId: target, csv: buildImportCsv(parsed.rows) }).unwrap();
       setResult(res);
-      const refused = res.row_errors?.length ?? 0;
+      // A general error refuses the whole file: only rows actually imported count (D-57).
+      const refused = res.general_errors?.length
+        ? parsed.rows.length
+        : (res.row_errors?.length ?? 0);
       toast.success(t("done", { count: parsed.rows.length - refused, refused }));
+      // Only the refused rows stay, so Import resends just those (D-96); a refused file stays whole.
+      if (!res.general_errors?.length) setText(buildImportCsv(refusedRows(parsed.rows, res)));
     } catch (err) {
-      toastError(err);
+      const why = importRefusal(err);
+      if (why === "nonMember") toast.error(t("refusedNonMember"));
+      else if (why === "importOff") toast.error(t("refusedImportOff"));
+      else toastError(err);
     }
   };
 
@@ -94,8 +106,11 @@ export function ImportDialog({
                 onChange={setCourseId}
                 rows={sections.rows}
                 placeholder={t("pickSection")}
-                disabled={sections.isLoading}
+                disabled={sections.isLoading || !!sections.error}
               />
+              {sections.error ? (
+                <p className="text-destructive text-xs">{t("coursesFailed")}</p>
+              ) : null}
             </div>
           ) : null}
           <div className="space-y-1.5">
@@ -111,7 +126,11 @@ export function ImportDialog({
             <input
               type="file"
               accept=".csv,text/csv"
-              onChange={(e) => readFile(e.target.files?.[0])}
+              onChange={(e) => {
+                readFile(e.target.files?.[0]);
+                // Cleared, so the same file can be picked again (D-96).
+                e.target.value = "";
+              }}
               className="text-muted-foreground block w-full text-xs file:mr-3 file:rounded-md file:border file:border-gray-200 file:bg-white file:px-2 file:py-1 file:text-xs"
               aria-label={t("file")}
             />
@@ -120,8 +139,16 @@ export function ImportDialog({
             <p className="text-muted-foreground text-xs">
               {t("preview", { count: parsed.rows.length, errors: parsed.errors.length })}
               {parsed.errors.length ? (
-                <span className="mt-1 block truncate text-xs text-red-500">
-                  {parsed.errors.slice(0, 5).join(" · ")}
+                <span className="text-destructive mt-1 block text-xs">
+                  {/* Each bad line with its reason (D-111). */}
+                  {parsed.errors
+                    .slice(0, 5)
+                    .map((e) =>
+                      e.value
+                        ? t("lineInvalid", { line: e.line, value: e.value })
+                        : t("lineMissing", { line: e.line }),
+                    )
+                    .join(" · ")}
                 </span>
               ) : null}
             </p>
@@ -130,19 +157,20 @@ export function ImportDialog({
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs">
               <p className="font-medium text-gray-900">{t("result")}</p>
               <ul className="mt-1 space-y-0.5">
+                {/* The learning platform's words only when meant for people (FR-028). */}
                 {result.general_errors?.map((e, i) => (
                   <li key={`g${i}`} className="text-rose-700">
-                    {e.response}
+                    {peopleWords(e.response) || tc("errorGeneric")}
                   </li>
                 ))}
                 {result.row_errors?.map((e, i) => (
                   <li key={`r${i}`} className="text-rose-700">
-                    {e.email ?? e.username}: {e.response}
+                    {e.email ?? e.username}: {peopleWords(e.response) || tc("errorGeneric")}
                   </li>
                 ))}
                 {result.warnings?.map((e, i) => (
                   <li key={`w${i}`} className="text-amber-700">
-                    {e.response}
+                    {peopleWords(e.response) || tc("errorGeneric")}
                   </li>
                 ))}
                 {!result.general_errors?.length &&
@@ -160,7 +188,9 @@ export function ImportDialog({
           </Button>
           <Button
             className="ibl-button-primary"
-            disabled={!target || !parsed.rows.length || isLoading}
+            disabled={
+              !target || !parsed.rows.length || isLoading || (!fixedCourseId && !!sections.error)
+            }
             onClick={() => void submit()}
           >
             {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}

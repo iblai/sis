@@ -26,12 +26,15 @@ export function EnrollDialog({
   onOpenChange,
   username,
   exclude = [],
+  onEnrolled,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   username: string;
   /** Course ids the user is already enrolled in. */
   exclude?: string[];
+  /** Reads the enrollments again, so the new course shows without a reload (D-37). */
+  onEnrolled?: () => void;
 }) {
   const t = useTranslations("enrollment.enrollDialog");
   const tc = useTranslations("common");
@@ -48,6 +51,7 @@ export function EnrollDialog({
       await create({ platformKey: tenantKey, body: { course_id: courseId, username } }).unwrap();
       toast.success(t("done"));
       setCourseId("");
+      onEnrolled?.();
       onOpenChange(false);
     } catch (err) {
       toastError(err);

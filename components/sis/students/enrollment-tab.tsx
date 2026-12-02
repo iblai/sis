@@ -27,22 +27,26 @@ import { useSession } from "@/hooks/use-session";
 import { useCourseInvitationsQuery } from "@/lib/sis/api";
 import { useUserEnrollmentsQuery } from "@/lib/sis/lms-api";
 import config from "@/lib/iblai/config";
-import { formatDate } from "@/lib/sis/format";
+import { enrollmentModeKey, formatDate } from "@/lib/sis/format";
 
 /** A student's sections from the LMS; enroll = course invitation, drop = the instructor dashboard. */
 export function EnrollmentTab({
   username,
   studentId,
+  idMissing,
 }: {
   username: string;
   studentId?: number | null;
+  /** The platform gave no id for this student, so their courses can't be read (STU-54). */
+  idMissing?: boolean;
 }) {
   const t = useTranslations("enrollment");
+  const tc = useTranslations("codes");
   const locale = useLocale();
-  const { tenantKey, href } = useSession();
+  const { tenantKey, org, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
   const [enrollOpen, setEnrollOpen] = useState(false);
-  const enrollments = useUserEnrollmentsQuery(username, { skip: !username });
+  const enrollments = useUserEnrollmentsQuery({ username, org }, { skip: !username || idMissing });
   const sections = useSections();
   const pending = useCourseInvitationsQuery(
     { platformKey: tenantKey, username, active: true, page_size: 50 },
@@ -64,7 +68,9 @@ export function EnrollmentTab({
           </Button>
         ) : null}
       </div>
-      {pendingRows.length ? (
+      {pending.error ? (
+        <p className="text-destructive text-xs">{t("pendingFailed")}</p>
+      ) : pendingRows.length ? (
         <p className="rounded-lg border border-amber-100 bg-amber-50/60 px-3 py-2 text-xs text-amber-900">
           {t("pendingInvitations", { count: pendingRows.length })}{" "}
           {pendingRows
@@ -73,7 +79,9 @@ export function EnrollmentTab({
         </p>
       ) : null}
       <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
-        {enrollments.error ? (
+        {idMissing ? (
+          <p className="text-muted-foreground px-4 py-6 text-sm">{t("noStudentId")}</p>
+        ) : enrollments.error ? (
           <LoadError error={enrollments.error} />
         ) : rows.length === 0 ? (
           <EmptyState
@@ -107,7 +115,9 @@ export function EnrollmentTab({
                       >
                         {e.course_details.course_name}
                       </Link>
-                      <span className="text-muted-foreground block text-xs">{e.mode}</span>
+                      <span className="text-muted-foreground block text-xs">
+                        {tc(`mode.${enrollmentModeKey(e.mode)}`)}
+                      </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {row?.term?.name ?? "—"}
@@ -124,22 +134,25 @@ export function EnrollmentTab({
                     <ProgressCells courseId={courseId} studentId={studentId} />
                     {isLiveAdmin ? (
                       <TableCell className="text-right">
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <a
-                                href={`${config.legacyLmsUrl()}/courses/${courseId}/instructor#view-membership`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={t("drop")}
-                                className="text-muted-foreground inline-flex items-center gap-1 text-xs hover:text-gray-900"
-                              />
-                            }
-                          >
-                            {t("drop")} <ExternalLink className="size-3" />
-                          </TooltipTrigger>
-                          <TooltipContent side="left">{t("dropHint")}</TooltipContent>
-                        </Tooltip>
+                        {/* Drop only where there is an enrollment to drop (D-58). */}
+                        {e.is_active ? (
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <a
+                                  href={`${config.legacyLmsUrl()}/courses/${courseId}/instructor#view-membership`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={t("drop")}
+                                  className="text-muted-foreground inline-flex items-center gap-1 text-xs hover:text-gray-900"
+                                />
+                              }
+                            >
+                              {t("drop")} <ExternalLink className="size-3" />
+                            </TooltipTrigger>
+                            <TooltipContent side="left">{t("dropHint")}</TooltipContent>
+                          </Tooltip>
+                        ) : null}
                       </TableCell>
                     ) : null}
                   </TableRow>
@@ -154,6 +167,7 @@ export function EnrollmentTab({
         onOpenChange={setEnrollOpen}
         username={username}
         exclude={rows.filter((e) => e.is_active).map((e) => e.course_details.course_id)}
+        onEnrolled={() => void enrollments.refetch()}
       />
     </div>
   );

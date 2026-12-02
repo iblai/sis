@@ -85,7 +85,7 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 - **Decision**: The list is the DM course search, read to its last page, joined with every course
   the school has placed in a term (`sections` in the school data). A placed course the search
   doesn't return takes its name, number and run from the learning platform's course metadata —
-  one read per such course, only for the rows shown — and its dates from Studio when a page
+  one read per such course, all before the first view, since no course list is paged; the edX proxy's limit of 600 reads a minute bounds them — and its dates from Studio when a page
   shows them. The Course card always reads the stored placement by course id (D-43).
 - **Rationale**: no new endpoint; past terms and courses with closed enrollment stay reachable;
   the uncommitted work's fix for Studio's timeout stays.
@@ -120,6 +120,9 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
   - D-38 reproduces: Setup's School address and the Record's Student ID revert on a tab switch.
   - D-39 does not reproduce: with the course list held 10 s, a real course page sampled 31 times
     over 16 s never showed "Course Not Found" (the page gate waits for both sources). Removed.
+  - D-03 does not reproduce (2026-12-02, US2): on the imported build, a Pixel 7 tap, and a click,
+    on the menu button right after a sheet row navigated opens the sheet. Removed; SHELL-08 keeps
+    its text.
   - D-46 reproduces (simulated): a member's home lists an active enrollment on another org
     (`components/sis/students/my-sections.tsx` filters on `is_active` only).
   - D-48 reproduces: a password sign-in from a deep link lands on home. The sign-in app returns
@@ -143,8 +146,10 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
     "non_field_errors: User with ID <id> does not exist or does not belong to platform <key>.",
     shown raw; removing the departed member works. The spec's Edge Cases line says so now.
   - Course report downloads open without sign-in: a file on the learning platform's media path
-    answered a request with no cookie or token, 200 `text/csv`. Also found: the first SIS links them
-    relatively (`reports/page.tsx` `href={d.url}`), so RPT-07's link opens the SIS's own 404.
+    answered a request with no cookie or token, 200 `text/csv`. RPT-07's links are absolute
+    (`instructorReports` in `lib/sis/lms-api.ts` prefixes the learning platform's host to a
+    host-relative URL): rechecked live 2026-12-02, after T005 had read `reports/page.tsx` alone and
+    reported them relative.
   - Left on the platform: the test student's enrollment in one extra course and its invitation,
     which the proxy can't undo (the Drop gap; FR-052).
 
@@ -200,12 +205,22 @@ Read at the releases the SIS pins: web-utils 3.0.2, web-containers 2.1.0, data-l
   `redirect-to` (`web-utils/src/utils/auth.ts:403, 552`), so with both defaults the saved page is
   never found. Decision: every sign-in redirect passes `redirectPathStorageKey: "redirect-to"`, and
   `SsoLogin` gets the SIS's resolver (R9).
+- **User mode's Account and the onboarding link (D-04, D-07) — the SIS alone.**
+  `UserProfileDropdown` takes `showAccountTab` and `onboardingBasePath`
+  (`web-containers/src/components/user-profile-dropdown`); without the base path its account
+  window copies `<origin>/onboarding/<agent>`. Decision: `showAccountTab` follows Admin mode, and
+  the dropdown gets the base path the footer's `PlatformAccountSheet` already passes.
+- **Asking before the avatar menu's exits (D-85) — the SIS alone.** `UserProfileDropdown`'s Log Out
+  only calls `onLogout`, and Organizations calls `onOrganizationsClick` instead of opening the
+  platform chooser when one is passed (web-containers 2.1.0). Decision: with unsaved changes both ask
+  "Leave without saving?" first, then sign out or open the chooser as SHELL-33 says; Leave turns off
+  the page's browser prompt first.
 - **Chinese in the Profile dialog — needs an SDK change, outside this port.** The dialog's Language
   list is fixed to English, Spanish and French (`web-containers/src/components/profile/index.tsx:937-941`),
   though the SDK's own strings already ship in Chinese. While the SIS is English only it doesn't
   matter; the spec's Out of Scope keeps it for the languages' return.
 
-One paired SDK change follows from this research: `checkoutUrl` on `CreditBalance` (D-21).
+Paired SDK changes follow from this research and the review of 2026-12-02: `checkoutUrl` on `CreditBalance` (D-21), and the shared-component fixes Follow-ups Outside This Feature marks "this feature" (D-90's avatar initials, D-120 to D-123).
 
 ## R11. Scheduled emails (D-23)
 
@@ -224,8 +239,9 @@ One paired SDK change follows from this research: `checkoutUrl` on `CreditBalanc
 
 ## R13. Unsaved changes across tabs (D-38)
 
-- **Decision**: Keep tab panels mounted on course Settings, the student Record and Setup, and key
-  each Setup list on its own data, so saving one list doesn't reset its sibling.
+- **Decision**: Keep tab panels mounted on course Settings, a student's Record tab and Setup, and
+  key each Setup list on its own data, so saving one list doesn't reset its sibling; a student's
+  other tabs still remount, so Grades returns to the current term (STU-46).
 - **Rationale**: the tab component unmounts inactive panels by default, which drops edits.
 
 ## R14. English only (FR-022, D-80)

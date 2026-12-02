@@ -14,6 +14,7 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
 import { makeBaseQuery } from "./base-query";
 import { qs } from "./qs";
 import { customFieldsBySlug } from "./demographics";
+import { dataPage, readAll, resultsPage } from "./paging";
 import { allCatalogCourses } from "./sections";
 import type {
   Assertion,
@@ -259,6 +260,31 @@ export const sisApi = createApi({
         { type: "UserGroup", id: LIST },
       ],
     }),
+    /** A group's active member links, a link's `id` being the link's own (D-109). */
+    groupLinks: b.query<
+      { results: { id: number; user_id: number }[] },
+      { groupId: number; platformKey: string; query?: string }
+    >({
+      query: ({ groupId, platformKey, query }) =>
+        `/api/core/user_groups/link/${qs({ group_id: groupId, platform_key: platformKey, query })}`,
+    }),
+    /** Adds one member to a group, leaving its other members as they are (D-109). */
+    addGroupLink: b.mutation<void, { groupId: number; platformKey: string; userId: number }>({
+      query: ({ groupId, platformKey, userId }) => ({
+        url: "/api/core/user_groups/link/",
+        method: "POST",
+        body: { id: groupId, platform_key: platformKey, user_id: userId },
+      }),
+      invalidatesTags: (_r, _e, { groupId }) => [{ type: "UserGroup", id: groupId }],
+    }),
+    /** Removes one member's link by the link's `id`, not the user's (D-109). */
+    removeGroupLink: b.mutation<void, { linkId: number; groupId: number; platformKey: string }>({
+      query: ({ linkId, platformKey }) => ({
+        url: `/api/core/user_groups/link/${qs({ id: linkId, platform_key: platformKey })}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_r, _e, { groupId }) => [{ type: "UserGroup", id: groupId }],
+    }),
     deleteUserGroup: b.mutation<void, number>({
       query: (id) => ({ url: `/api/core/user-groups/${id}/`, method: "DELETE" }),
       invalidatesTags: [{ type: "UserGroup", id: LIST }],
@@ -391,6 +417,30 @@ export const sisApi = createApi({
       query: (platformKey) =>
         `/api/core/watched-groups/watcher-event-choices/${qs({ platform_key: platformKey })}`,
     }),
+    /** Every watched group of the platform, so a student's guardian group is found past the first page (D-60). */
+    allWatchedGroups: b.query<WatchedGroupRow[], string>({
+      queryFn: (platformKey, _api, _extra, baseQuery) =>
+        readAll(
+          (i) =>
+            baseQuery(
+              `/api/core/watched-groups/${qs({ platform_key: platformKey, limit: 100, offset: i * 100 })}`,
+            ),
+          (body) => resultsPage<WatchedGroupRow>(body),
+        ),
+      providesTags: (res) => listTags("WatchedGroup", res),
+    }),
+    /** A watcher's events, replaced whole (a guardian who receives nothing is subscribed). */
+    updateWatcher: b.mutation<
+      WatchedUser,
+      { platformKey: string; groupId: number; id: number; events: string[] }
+    >({
+      query: ({ platformKey, groupId, id, events }) => ({
+        url: `/api/core/watched-groups/${groupId}/watchers/${id}/${qs({ platform_key: platformKey })}`,
+        method: "PATCH",
+        body: { events },
+      }),
+      invalidatesTags: (_r, _e, a) => [{ type: "WatchedGroup", id: a.groupId }],
+    }),
 
     // --------------------------------------------------------------- reports
     reports: b.query<ReportInfo[], string>({
@@ -444,6 +494,30 @@ export const sisApi = createApi({
       transformResponse: (r: PaginatedData<Credential> | { result: PaginatedData<Credential> }) =>
         "result" in r ? r.result : r,
       providesTags: [{ type: "Credential", id: LIST }],
+    }),
+    /** Every credential of the platform, page by page (D-25). */
+    allCredentials: b.query<Credential[], { platformKey: string; username: string }>({
+      queryFn: ({ platformKey, username }, _api, _extra, baseQuery) =>
+        readAll(
+          (i) =>
+            baseQuery(
+              `/api/credentials/orgs/${enc(platformKey)}/users/${enc(username)}/${qs({ page: i + 1, page_size: 100 })}`,
+            ),
+          (body) => dataPage<Credential>(body),
+        ),
+      providesTags: [{ type: "Credential", id: LIST }],
+    }),
+    /** Every credential issued to a member, revoked and expired ones too, page by page (D-25). */
+    allUserAssertions: b.query<Assertion[], { platformKey: string; username: string }>({
+      queryFn: ({ platformKey, username }, _api, _extra, baseQuery) =>
+        readAll(
+          (i) =>
+            baseQuery(
+              `/api/credentials/orgs/${enc(platformKey)}/users/${enc(username)}/assertions/${qs({ include_revoked: true, include_expired: true, page: i + 1, page_size: 100 })}`,
+            ),
+          (body) => dataPage<Assertion>(body),
+        ),
+      providesTags: (_r, _e, a) => [{ type: "Assertion", id: a.username }],
     }),
     userAssertions: b.query<
       PaginatedData<Assertion>,
@@ -605,6 +679,8 @@ export const {
   useUserGroupQuery,
   useCreateUserGroupMutation,
   useUpdateUserGroupMutation,
+  useAddGroupLinkMutation,
+  useRemoveGroupLinkMutation,
   useDeleteUserGroupMutation,
   usePlatformInvitationsQuery,
   useCourseInvitationsQuery,
@@ -612,6 +688,8 @@ export const {
   useBulkCourseInvitationsMutation,
   useMyEnrollmentsQuery,
   useWatchedGroupsQuery,
+  useAllWatchedGroupsQuery,
+  useUpdateWatcherMutation,
   useWatchedGroupQuery,
   useCreateWatchedGroupMutation,
   useDeleteWatchedGroupMutation,
@@ -624,6 +702,8 @@ export const {
   useCreateReportMutation,
   useDownloadReportMutation,
   useCredentialsQuery,
+  useAllCredentialsQuery,
+  useAllUserAssertionsQuery,
   useUserAssertionsQuery,
   useIssueAssertionMutation,
   useRevokeAssertionMutation,

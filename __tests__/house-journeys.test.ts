@@ -2,76 +2,16 @@ import { describe, expect, it } from "vitest";
 import config from "../lib/iblai/config";
 import {
   createOrganizationUrl,
-  decideEntry,
   firstRunTarget,
   isSampleOrg,
   isTrialUser,
   loginReturnUrl,
   onboardingFlow,
-  ownOrg,
 } from "../lib/iblai/house-journeys";
 
 const main = "main";
 const mainOnly = [{ key: "main", is_admin: false }];
 const withOwn = [{ key: "main" }, { key: "acme", is_admin: true }];
-
-describe("ownOrg", () => {
-  it("keeps a stored organization the user belongs to", () => {
-    expect(ownOrg("acme", withOwn, main)).toBe("acme");
-  });
-  it("skips a stored community organization and a stored stranger", () => {
-    expect(ownOrg("main", withOwn, main)).toBe("acme");
-    expect(ownOrg("gone", withOwn, main)).toBe("acme");
-  });
-  it("lands a user with nothing else on the community organization", () => {
-    expect(ownOrg("", mainOnly, main)).toBe("main");
-  });
-});
-
-describe("decideEntry", () => {
-  it("enters a route organization of theirs", () => {
-    expect(decideEntry({ routeOrg: "acme", stored: "", tenants: withOwn, main })).toEqual({
-      kind: "enter",
-      org: "acme",
-    });
-  });
-  it("previews a route organization they do not belong to, on their own underneath", () => {
-    expect(decideEntry({ routeOrg: "other", stored: "acme", tenants: withOwn, main })).toEqual({
-      kind: "preview",
-      org: "acme",
-      preview: "other",
-    });
-  });
-  it("a user whose only organization is the community one previews on it", () => {
-    expect(decideEntry({ routeOrg: "other", stored: "", tenants: mainOnly, main })).toEqual({
-      kind: "preview",
-      org: "main",
-      preview: "other",
-    });
-  });
-  it("with no route, their own organization; the community one when it is all they have", () => {
-    expect(decideEntry({ routeOrg: "", stored: "main", tenants: withOwn, main })).toEqual({
-      kind: "enter",
-      org: "acme",
-    });
-    expect(decideEntry({ routeOrg: "", stored: "", tenants: mainOnly, main })).toEqual({
-      kind: "main",
-      org: "main",
-    });
-  });
-  it("the community organization by route is `main`, never a preview", () => {
-    expect(decideEntry({ routeOrg: "main", stored: "", tenants: withOwn, main })).toEqual({
-      kind: "main",
-      org: "main",
-    });
-  });
-  it("trusts the route while no organizations are stored", () => {
-    expect(decideEntry({ routeOrg: "acme", stored: "", tenants: [], main })).toEqual({
-      kind: "enter",
-      org: "acme",
-    });
-  });
-});
 
 describe("isTrialUser", () => {
   it("is the OS rule: on the community organization, not its admin, nowhere else", () => {

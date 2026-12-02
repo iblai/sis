@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAdminMode } from "@/components/sis/admin-mode";
+import { useLeaveGuard } from "@/components/sis/unsaved-changes";
 import { useSession } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export function AdminModeSwitch({ className }: { className?: string }) {
   const t = useTranslations("shell");
   const tc = useTranslations("common");
   const { isAdmin, adminMode, setAdminMode } = useAdminMode();
+  const guard = useLeaveGuard();
   const { href } = useSession();
   const router = useRouter();
   const pathname = usePathname() ?? "/";
@@ -25,10 +27,13 @@ export function AdminModeSwitch({ className }: { className?: string }) {
           render={
             <Switch
               checked={adminMode}
-              onCheckedChange={(on: boolean) => {
-                setAdminMode(on);
-                if (!on && /\/(setup|messages)(\/|$)/.test(pathname)) router.push(href());
-              }}
+              // Stay keeps the changes and Admin mode with them (SHELL-38).
+              onCheckedChange={(on: boolean) =>
+                guard(() => {
+                  setAdminMode(on);
+                  if (!on && /\/(setup|messages)(\/|$)/.test(pathname)) router.push(href());
+                })
+              }
               aria-label={t("adminMode")}
               className="data-[checked]:bg-[#0058cc]"
             />

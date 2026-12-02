@@ -15,34 +15,60 @@ export function letterGrade(percent: number, cutoffs: Record<string, number>): s
 }
 
 export interface GpaEntry {
+  /** The course's name, to say what was left out. */
+  name?: string;
   letter: string | null | undefined;
+  /** The course grade as a 0–1 ratio; none or 0 reads as no grade yet. */
+  percent?: number | null;
   credits?: number;
 }
+
+export type LeftOutReason = "noCredits" | "noGrade" | "noLetter" | "noScaleLetter";
 
 export interface GpaResult {
   /** Null when nothing counted. */
   gpa: number | null;
   credits: number;
-  /** Sections skipped: no letter, no credits, or a letter outside the scale. */
+  /** Each course left out, and why (D-102). */
+  leftOut: { name: string; reason: LeftOutReason; letter?: string }[];
+  /** How many were left out. */
   excluded: number;
+}
+
+/** Why a course doesn't count, or null when it does. */
+function leftOutReason(e: GpaEntry, scale: Record<string, number>): LeftOutReason | null {
+  if (!e.credits || e.credits <= 0) return "noCredits";
+  // ponytail: a learner who scored 0 everywhere reads as no grade yet; the progress API has no "graded" flag.
+  if (!e.letter) return e.percent ? "noLetter" : "noGrade";
+  return letterPoints(e.letter, scale) === undefined ? "noScaleLetter" : null;
+}
+
+/** A letter's points on the scale, its case ignored (STU-44). */
+function letterPoints(letter: string, scale: Record<string, number>): number | undefined {
+  const key = Object.keys(scale).find((k) => k.toUpperCase() === letter.trim().toUpperCase());
+  return key === undefined ? undefined : scale[key];
 }
 
 /** Σ(points × credits) / Σ credits over the sections with a letter on the scale and credits. */
 export function gpa(entries: readonly GpaEntry[], scale: Record<string, number>): GpaResult {
   let points = 0;
   let credits = 0;
-  let excluded = 0;
+  const leftOut: GpaResult["leftOut"] = [];
   for (const e of entries) {
-    const letter = e.letter?.toUpperCase();
-    const value = letter ? scale[letter] : undefined;
-    if (value === undefined || !e.credits || e.credits <= 0) {
-      excluded++;
+    const reason = leftOutReason(e, scale);
+    if (reason) {
+      leftOut.push({ name: e.name ?? "", reason, ...(e.letter ? { letter: e.letter } : {}) });
       continue;
     }
-    points += value * e.credits;
-    credits += e.credits;
+    points += letterPoints(e.letter as string, scale)! * e.credits!;
+    credits += e.credits!;
   }
-  return { gpa: credits ? Math.round((points / credits) * 100) / 100 : null, credits, excluded };
+  return {
+    gpa: credits ? Math.round((points / credits) * 100) / 100 : null,
+    credits,
+    leftOut,
+    excluded: leftOut.length,
+  };
 }
 
 /** The GPA of one term from the student's letters per course. */

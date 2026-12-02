@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Mail, Search, Upload, UserPlus, Users } from "lucide-react";
 import { InviteUserDialog, InvitedUsersDialog } from "@iblai/iblai-js/web-containers";
@@ -25,7 +25,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { ImportDialog } from "@/components/sis/students/import-dialog";
-import { PageGate } from "@/components/sis/page-gate";
+import { OnceShown, PageGate } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { usePlatformInvitationsQuery, usePlatformUsersQuery } from "@/lib/sis/api";
@@ -47,7 +47,6 @@ function StudentsView() {
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { tenantKey, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
@@ -71,11 +70,20 @@ function StudentsView() {
   );
   const pendingRows = (pending.data?.results ?? []).filter((i) => !i.started);
 
-  const inviteOpen = searchParams.get("invite") === "1";
-  const importOpen = searchParams.get("import") === "1";
-  const closeDialogs = () => router.replace(href("/students"));
-  // On a single page the rows kept are the whole list; across pages the server counts every member.
-  const count = data && !data.next_page && !data.previous_page ? rows.length : (data?.count ?? 0);
+  // The flags open nothing in User mode and wait in the address for Admin mode (D-14).
+  const inviteOpen = isLiveAdmin && searchParams.get("invite") === "1";
+  const importOpen = isLiveAdmin && searchParams.get("import") === "1";
+  // The flags change the address in place: a navigation would mount the page, and its gate, again.
+  const setFlag = (search: string) =>
+    window.history.replaceState(null, "", href(`/students${search}`));
+  const closeDialogs = () => {
+    setFlag("");
+    // A new invitation counts at once (D-56).
+    if (isLiveAdmin) void pending.refetch();
+  };
+  // On a single page the rows kept are the whole list; across pages the server counts every member (D-20).
+  const onePage = !!data && !data.next_page && !data.previous_page;
+  const count = onePage ? rows.length : (data?.count ?? 0);
   const paginated = {
     count,
     next_page: data?.next_page ?? null,
@@ -93,18 +101,10 @@ function StudentsView() {
         actions={
           isLiveAdmin ? (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.replace(href("/students?import=1"))}
-              >
+              <Button variant="outline" size="sm" onClick={() => setFlag("?import=1")}>
                 <Upload data-icon="inline-start" /> {t("import")}
               </Button>
-              <Button
-                size="sm"
-                className="ibl-button-primary"
-                onClick={() => router.replace(href("/students?invite=1"))}
-              >
+              <Button size="sm" className="ibl-button-primary" onClick={() => setFlag("?invite=1")}>
                 <UserPlus data-icon="inline-start" /> {t("invite")}
               </Button>
             </>
@@ -127,14 +127,22 @@ function StudentsView() {
         }
       />
       <div className="flex-1 overflow-auto">
-        {isLiveAdmin && pendingRows.length ? (
+        {isLiveAdmin && pending.error ? (
+          <p className="text-destructive flex items-center gap-2 border-b border-gray-100 px-4 py-2 text-xs md:px-6">
+            <Mail className="size-3.5" />
+            {t("pendingFailed")}
+          </p>
+        ) : isLiveAdmin && pendingRows.length ? (
           <button
             type="button"
             onClick={() => setShowPending(true)}
             className="flex w-full items-center gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2 text-left text-xs text-amber-900 hover:bg-amber-50 md:px-6"
           >
             <Mail className="size-3.5" />
-            {t("pending", { count: pendingRows.length })}
+            {/* The read stops at 50: past that, say so instead of a capped number (D-56). */}
+            {pending.data?.next_page
+              ? t("pendingMany")
+              : t("pending", { count: pendingRows.length })}
             <span className="text-muted-foreground truncate">
               {pendingRows
                 .slice(0, 3)
@@ -148,8 +156,9 @@ function StudentsView() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<Users strokeWidth={1.75} />}
-            title={q ? t("empty.noMatch") : t("empty.title")}
-            description={q ? undefined : t("empty.body")}
+            // "Yet" only when every member fit on one page; otherwise later pages may hold students (D-104).
+            title={q ? t("empty.noMatch") : onePage ? t("empty.title") : t("empty.onPage")}
+            description={q || !onePage ? undefined : t("empty.body")}
             className="m-4 md:m-6"
           />
         ) : (
@@ -190,13 +199,16 @@ function StudentsView() {
         page={page}
         pageSize={PAGE_SIZE}
         onPageChange={setPage}
-        label={t("countLabel")}
+        label={onePage ? t("countLabel") : t("directory.countLabel")}
+        failed={!!error}
       />
-      <InviteUserDialog isOpen={inviteOpen} onClose={closeDialogs} tenant={tenantKey} />
+      <OnceShown>
+        <InviteUserDialog isOpen={inviteOpen} onClose={closeDialogs} tenant={tenantKey} />
+        <ImportDialog open={importOpen} onOpenChange={(o) => (o ? null : closeDialogs())} />
+      </OnceShown>
       {showPending ? (
         <InvitedUsersDialog onClose={() => setShowPending(false)} tenant={tenantKey} />
       ) : null}
-      <ImportDialog open={importOpen} onOpenChange={(o) => (o ? null : closeDialogs())} />
     </PageGate>
   );
 }

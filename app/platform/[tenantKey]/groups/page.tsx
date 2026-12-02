@@ -24,7 +24,7 @@ import { LoadingScreen } from "@/components/loading-screen";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { GroupDialog } from "@/components/sis/groups/group-dialog";
-import { PageGate } from "@/components/sis/page-gate";
+import { OnceShown, PageGate } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { useUserGroupsQuery } from "@/lib/sis/api";
@@ -137,6 +137,7 @@ function GroupsView() {
         )}
       </div>
       <PaginationBar
+        failed={!!error}
         data={{
           count,
           next_page: data?.next ? page + 1 : null,
@@ -148,10 +149,12 @@ function GroupsView() {
         onPageChange={setPage}
         label={t("countLabel")}
       />
-      <GroupDialog
-        open={newOpen}
-        onOpenChange={(o) => (o ? null : router.replace(href("/groups")))}
-      />
+      <OnceShown>
+        <GroupDialog
+          open={newOpen}
+          onOpenChange={(o) => (o ? null : router.replace(href("/groups")))}
+        />
+      </OnceShown>
     </PageGate>
   );
 }

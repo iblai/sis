@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, GraduationCap } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -18,7 +17,7 @@ import { LoadError } from "@/components/sis/load-error";
 import { SimpleSelect } from "@/components/sis/simple-select";
 import { StatCard } from "@/components/sis/stat-card";
 import { WhereTip } from "@/components/sis/where-tip";
-import { useGateLoading } from "@/components/sis/page-gate";
+import { PageGate, useGateLoading } from "@/components/sis/page-gate";
 import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { useProgressQuery, useUserEnrollmentsQuery } from "@/lib/sis/lms-api";
@@ -32,23 +31,33 @@ import type { Progress } from "@/lib/sis/types";
 export function GradesTab({
   username,
   studentId,
+  idMissing,
 }: {
   username: string;
   studentId?: number | null;
+  /** The platform gave no id for this student, so their grades can't be read (STU-54). */
+  idMissing?: boolean;
 }) {
   const t = useTranslations("grades");
+  const te = useTranslations("enrollment");
   const locale = useLocale();
-  const { href } = useSession();
-  const enrollments = useUserEnrollmentsQuery(username, { skip: !username });
+  const { href, org } = useSession();
+  const enrollments = useUserEnrollmentsQuery({ username, org }, { skip: !username || idMissing });
   const sections = useSections();
   useGateLoading(enrollments.isLoading || sections.isLoading);
   const terms = sections.meta?.terms ?? [];
   const [termId, setTermId] = useState<string | null>(null);
   const selected = termId ?? currentTerm(terms, isoDay())?.id ?? "";
-  const [letters, setLetters] = useState<Record<string, string | null>>({});
+  const [grades, setGrades] = useState<Record<string, { letter: string | null; percent: number }>>(
+    {},
+  );
   const onGrade = useCallback(
-    (courseId: string, letter: string | null) =>
-      setLetters((prev) => (prev[courseId] === letter ? prev : { ...prev, [courseId]: letter })),
+    (courseId: string, letter: string | null, percent: number) =>
+      setGrades((prev) =>
+        prev[courseId]?.letter === letter && prev[courseId]?.percent === percent
+          ? prev
+          : { ...prev, [courseId]: { letter, percent } },
+      ),
     [],
   );
 
@@ -59,13 +68,18 @@ export function GradesTab({
       .filter(({ row }) => !selected || row?.section?.termId === selected);
   }, [enrollments.data, sections.byCourseId, selected]);
 
+  if (idMissing) return <p className="text-muted-foreground text-sm">{te("noStudentId")}</p>;
+
   const result = gpa(
     rows.map(({ enrollment, row }) => ({
-      letter: letters[enrollment.course_details.course_id],
+      name: enrollment.course_details.course_name,
+      letter: grades[enrollment.course_details.course_id]?.letter,
+      percent: grades[enrollment.course_details.course_id]?.percent,
       credits: row?.section?.credits,
     })),
     sections.meta?.gpaScale ?? {},
   );
+  const list = new Intl.ListFormat(locale, { type: "conjunction" });
 
   return (
     <div className="space-y-4">
@@ -86,54 +100,74 @@ export function GradesTab({
           />
         ) : null}
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label={t("gpa.label")}
-          value={result.gpa === null ? "—" : result.gpa.toFixed(2)}
-          hint={t("gpa.hint", { credits: result.credits, excluded: result.excluded })}
-          info={t("gpa.info")}
-          icon={<GraduationCap />}
-          tone="brand"
-        />
-      </div>
-      <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
-        {enrollments.error ? (
-          <LoadError error={enrollments.error} />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            icon={<GraduationCap strokeWidth={1.75} />}
-            title={t("none")}
-            className="border-0"
+      {/* One gate per term: the loading indicator until every row's progress answers, never a placeholder (D-81). */}
+      <PageGate inline key={selected}>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard
+            label={t("gpa.label")}
+            value={result.gpa === null ? "—" : result.gpa.toFixed(2)}
+            hint={
+              <>
+                {t("gpa.hint", { credits: result.credits })}
+                {result.leftOut.length ? (
+                  <span className="block">
+                    {t("gpa.leftOutNote", {
+                      courses: list.format(
+                        result.leftOut.map((c) =>
+                          t(`gpa.reason.${c.reason}`, { name: c.name, letter: c.letter ?? "" }),
+                        ),
+                      ),
+                    })}
+                  </span>
+                ) : null}
+              </>
+            }
+            info={t("gpa.info")}
+            icon={<GraduationCap />}
+            tone="brand"
           />
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("columns.section")}</TableHead>
-                <TableHead>{t("columns.credits")}</TableHead>
-                <TableHead>{t("columns.percent")}</TableHead>
-                <TableHead>{t("columns.letter")}</TableHead>
-                <TableHead>{t("columns.status")}</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map(({ enrollment, row }) => (
-                <GradeRow
-                  key={enrollment.course_details.course_id}
-                  courseId={enrollment.course_details.course_id}
-                  name={enrollment.course_details.course_name}
-                  href={href(`/courses/${encodeURIComponent(enrollment.course_details.course_id)}`)}
-                  credits={row?.section?.credits}
-                  studentId={studentId}
-                  locale={locale}
-                  onGrade={onGrade}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+        </div>
+        <div className="mt-4 overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
+          {enrollments.error ? (
+            <LoadError error={enrollments.error} />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              icon={<GraduationCap strokeWidth={1.75} />}
+              title={t("none")}
+              className="border-0"
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("columns.section")}</TableHead>
+                  <TableHead>{t("columns.credits")}</TableHead>
+                  <TableHead>{t("columns.percent")}</TableHead>
+                  <TableHead>{t("columns.letter")}</TableHead>
+                  <TableHead>{t("columns.status")}</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map(({ enrollment, row }) => (
+                  <GradeRow
+                    key={enrollment.course_details.course_id}
+                    courseId={enrollment.course_details.course_id}
+                    name={enrollment.course_details.course_name}
+                    href={href(
+                      `/courses/${encodeURIComponent(enrollment.course_details.course_id)}`,
+                    )}
+                    credits={row?.section?.credits}
+                    studentId={studentId}
+                    locale={locale}
+                    onGrade={onGrade}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      </PageGate>
     </div>
   );
 }
@@ -153,7 +187,7 @@ function GradeRow({
   credits?: number;
   studentId?: number | null;
   locale: string;
-  onGrade: (courseId: string, letter: string | null) => void;
+  onGrade: (courseId: string, letter: string | null, percent: number) => void;
 }) {
   const t = useTranslations("grades");
   const [open, setOpen] = useState(false);
@@ -169,9 +203,10 @@ function GradeRow({
   const isLoading = isFetching && !data;
   useGateLoading(isLoading);
   const letter = data?.course_grade.letter_grade ?? null;
+  const percent = data?.course_grade.percent ?? 0;
   useEffect(() => {
-    if (data) onGrade(courseId, letter);
-  }, [data, courseId, letter, onGrade]);
+    if (data) onGrade(courseId, letter, percent);
+  }, [data, courseId, letter, percent, onGrade]);
   return (
     <>
       <TableRow>
@@ -182,9 +217,7 @@ function GradeRow({
         </TableCell>
         <TableCell className="text-muted-foreground tabular-nums">{credits ?? "—"}</TableCell>
         {isLoading ? (
-          <TableCell colSpan={3}>
-            <Skeleton className="h-4 w-32" />
-          </TableCell>
+          <TableCell colSpan={3} />
         ) : error || !data ? (
           <TableCell colSpan={3} className="text-muted-foreground">
             {studentId === null ? "—" : t("unavailable")}

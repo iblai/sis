@@ -20,6 +20,7 @@ export default defineConfig({
         "lib/sis/iso.ts",
         "lib/sis/metadata.ts",
         "lib/sis/over-time.ts",
+        "lib/sis/paging.ts",
         "lib/sis/permissions.ts",
         "lib/sis/qs.ts",
         "lib/sis/roles.ts",

@@ -12,50 +12,71 @@
 
 - [x] CHK001 Is the community sample school an explicit exception in the constitution? FR-030, AUTH-03, AUTH-12 and HOUSE-01 to HOUSE-09 land community-only people on `/platform/main` and answer their reads from Northbridge Academy, while Principle II says nothing lands on `main` and III allows no stand-in; the rebuilt CRM's constitution states this exception, the SIS's 2.0.1 does not. [Conflict, Constitution II–III, Spec §FR-030, §AUTH-12, §HOUSE-01]
 - [ ] CHK002 Does the spec say whether constitution I's "admin-only setup … outside the app shell, not a tab" covers the first-run flow and Setup? ONB-01 opens the setup flow at `/platform/<key>/onboarding?flow=admin`, SHELL-14 gives that page breadcrumbs (inside the shell, as in the first SIS), and Setup is a tabbed page in the shell (SET-01, SET-02). [Conflict, Constitution I, Spec §ONB-01, §SHELL-14, §SET-02]
+  - Obsolete: constitution 7.0.0 puts the first run inside the app shell (I) and Setup is a page of its own (IV); the quoted rule is gone.
 - [ ] CHK003 Is "admin surface" defined so that the Route Inventory's "admin, either mode" rows (Students, Staff, Grades, Groups, Credentials, Reports) agree with constitution IV's "admin AND Admin mode", and is User mode defined one way? SHELL-16 and D-04 call it what a member sees; SHELL-17 keeps admin pages open read-only, which no member can open. [Ambiguity, Constitution IV, Spec §Route Inventory, §SHELL-16, §SHELL-17, §D-04]
+  - Answered by constitution IV ("admin AND Admin mode" for writes and admin-only tools; the other admin pages read-only in User mode) and SHELL-17.
 
 ## Consistency with the Plan and Research
 
 - [ ] CHK004 Is there one decision of record for the email journeys (AUTH-22, AUTH-23)? The third clarification and FR-056 check the steps after the email by hand until the DM's AgentMail API exists; research R6 still reads "ended unanswered" and picks a test mailbox the suite reads, and quickstart's prerequisites ask for that mailbox. [Conflict, Spec §Clarifications, §FR-056; research R6; quickstart §Prerequisites]
+  - Answered by research R6: AUTH-22 and AUTH-23 run automatically up to the email, the rest in `e2e/hand-checks.md`; no mailbox.
 - [ ] CHK005 Do plan.md and research.md reflect the 2026-12-01 clarifications? R19 is still "Open" and the Constitution Check reads "Pass, with R19 open" though FR-050 now holds the native carve-out; plan.md's Scale/Scope ("377 journeys, plus 2 if the email journeys are added") and `checklists/requirements.md` count 377 where the spec holds 379. [Consistency, Spec §FR-050; plan §Scale/Scope, §Constitution Check; research R19]
+  - Answered: R19 is settled, plan.md's Constitution Check passes VI, and its counts match the spec.
   - Note (2026-12-01): since the four languages left the spec, it holds 371 journeys.
 - [ ] CHK006 Is D-21 inside this port or deferred? FR-002 and the first clarification ship all 79 rows with the port, but research R10 has HOUSE-06's credit-badge step wait for an SDK release the SIS takes "as a change of its own" (constitution VI); what HOUSE-06's test reports meanwhile is unstated, since FR-054's skip covers only a precondition the throwaway platform lacks. [Conflict, Spec §FR-002, §HOUSE-06, §FR-054; research R10]
+  - Settled 2026-12-02: Follow-ups lists the credit badge's missing checkout link (T114); HOUSE-06 fails at the badge until that release.
 - [x] CHK007 Is it settled when the 17 "(inferred)" rows are confirmed, and what a dropped row does to its journeys? The Assumptions and the table's preamble say during planning; research R8 moves it to before implementing, so those rows reach `/speckit-tasks` unconfirmed; whether a dropped row's journey (SHELL-25 for D-05, say) stays untagged, is rewritten or goes is not defined. [Conflict, Spec §Assumptions, §Deliberate Differences; research R8]
 - [ ] CHK008 Does the spec require what the plan assumes about the changeover? plan.md keeps the school data at version 1 exactly "because the first SIS writes it too during the changeover", but no requirement or assumption says both apps share a platform, nor that meanwhile the first SIS still saves School last-writer-wins (D-63) and overwrites an unlisted course's placement (D-43). [Gap, Traceability, Spec §Assumptions, §Out of Scope; plan §Technical Context; data-model §School data]
+  - Settled 2026-12-02: Assumptions › Changeover says both apps write version-1 school data until the first SIS retires.
 
 ## Conflicts Inside the Spec
 
 - [ ] CHK009 Do FR-021, FR-022 and FR-030 say whether they bind the shared SDK components? Follow-ups lists a breach of each (a failed bell read shows "No new notifications.", sector names stay English, the invitation dialogs reach the real platform from the sample school), so what NOTIF-01 and ONB-02 assert until those fixes ship is undefined. [Conflict, Spec §FR-021, §FR-022, §FR-030, §Follow-ups Outside This Feature]
+  - Answered by constitution I and the Follow-ups preamble: shared components meet the same rules, their gaps listed until the SDK release.
   - Note (2026-12-01): FR-022's facet is gone — the spec is English only and the sector-name gap moved to Out of Scope; FR-021 and FR-030 remain.
 - [ ] CHK010 Does ERR-04's "reads refresh by themselves when the connection returns" (D-53) agree with FR-020 and SC-008, under which a page changes after its first complete view only through the person's action or a status they started? [Conflict, Spec §ERR-04, §FR-020, §SC-008]
+  - Answered by FR-020 and SC-008: a refresh once the connection returns (ERR-04) is allowed.
 - [ ] CHK011 Are the spec's other two "confirmed during planning" points settled? Planning records neither: the Edge Cases line on a group holding someone who left the platform is still an either/or with no journey, and the course-report downloads gap (links RPT-07 and NAT-11 open) is still "inferred from the links". [Ambiguity, Spec §Edge Cases, §Waiting on the Platform, §RPT-07]
+  - Answered: both points were confirmed live on 2026-12-01 (Edge Cases and GRP-26; Waiting › Course report downloads, research R8).
 
 ## Test Environment, Accounts and Data
 
 - [x] CHK012 Is FR-051 consistent with the HOUSE journeys? It rules out the community platform and wants every account made by script, as the constitution does, yet HOUSE-01 to HOUSE-09 run on `/platform/main` with the SDK's calls reaching it (contracts/platform-endpoints.md), with a community-only account research R5 creates once through sign-up; which journeys may visit `main`, and that nothing they do writes to it, is not stated. [Conflict, Spec §FR-051, §HOUSE-01; Constitution §Platform & Stack Constraints; research R5]
 - [ ] CHK013 Is it defined how far the checkout journeys go? Completing HOUSE-09's $0 checkout makes a new platform on every run, which FR-052's list of what can't be undone omits, and SHELL-13's checkout returns through sign-in; whether their tests stop at the checkout, use a test payment mode or simulate the return (FR-053) is not stated. [Gap, Spec §HOUSE-06, §HOUSE-09, §SHELL-13, §FR-052, §FR-053]
+  - Settled 2026-12-02: FR-053 simulates a checkout's return, and no journey completes a checkout.
 - [ ] CHK014 Are the accounts AUTH-22 and AUTH-23 act on defined? AUTH-22 signs up a new account on every run, which FR-052's "an imported account" doesn't cover; AUTH-23 resets a password without saying whose, or how the stored test credentials (FR-051) survive it. [Gap, Spec §AUTH-22, §AUTH-23, §FR-051, §FR-052]
+  - Settled 2026-12-02: FR-056 says what AUTH-22 and AUTH-23 do each run and by hand, never with a stored test account.
 - [ ] CHK015 Are recovery requirements defined for a test that fails before its undo? A test student left deactivated (STU-26) can't sign in for any later journey; the accounts' starting states are not defined either (is the "second admin" an admin when STF-09's Make Admin needs a non-admin?), and no restore step before a run is required. [Gap, Recovery, Spec §FR-051, §FR-052, §STU-26, §STF-09]
+  - Settled 2026-12-02: FR-051 and FR-052: the seed restores the second admin and the student before each run.
 - [ ] CHK016 Is it defined how count-dependent journeys assert on a throwaway platform that keeps what FR-052 can't undo, and when that platform is replaced? Once more than 50 invitations are pending, STU-12's "50+" hides a new invitation's count; CRS-35's "No overrides yet." and STU-47's "No credentials issued yet." can't recur for the seeded learner. [Gap, Spec §FR-052, §STU-12, §STU-47, §CRS-35]
+  - Settled 2026-12-02: FR-053 simulates the lists FR-052 leaves on the platform, shown empty or either side of a cap.
 - [ ] CHK017 Does the spec say where journeys needing a current or a past term get one? GRD-02, GRD-05, STU-44 and STU-45 need them; the seed's only term is in 2099 (contracts/journey-tests.md), and FR-053's simulated states include no terms. [Coverage, Spec §GRD-02, §GRD-05, §STU-44, §STU-45, §FR-053]
+  - Settled 2026-12-02: FR-053 simulates a current and a past term (the seed's only one is in 2099).
 
 ## Journey Gate and Coverage
 
 - [ ] CHK018 Does "a route … visited by no journey" (FR-050) include the query parameters the Route Inventory makes part of the routes (`?tab=`, `?invite=1`, `?import=1`, `?new=1`, `?course=`, `?group=`, `?flow=`) and SC-003's visits at both widths? Research R3 takes routes from `app/**/page.tsx` and `route.ts` alone, so the gate would check neither. [Ambiguity, Spec §Route Inventory, §FR-050, §SC-003; research R3]
+  - Settled 2026-12-02: FR-050 checks query parameters by the journeys that name them; SC-003 names X-01 for phone widths.
 - [ ] CHK019 Is FR-050's carve-out (NAT-01, NAT-02, NAT-04, NAT-08) every step that needs a person, and does each NAT ID have a stated home (journey test, `shell:smoke`, `shell:touch` or printed step)? NAT-16 installs the web app from iPhone Safari and is no shell check; NAT-11 and NAT-12 cover iOS and Android, where a download goes to the system's save or share sheet (contracts/native-shell.md). [Completeness, Spec §FR-050, §NAT-11, §NAT-12, §NAT-16]
+  - Settled 2026-12-02: FR-050's by-hand list names the signed-in native steps and the phone-only ones, as the 2026-12-01 clarification chose; SC-002 follows.
 - [ ] CHK020 Is the gate's 95 % line-reach condition (contracts/journey-tests.md, research R3) a requirement of the spec, and where does its number come from? FR-050 doesn't name it, `pnpm test` runs the gate on every change, and the journeys run only on a developer's machine (FR-057). [Gap, Spec §FR-050, §FR-057; research R3]
+  - Answered by constitution VI and contracts/journey-tests.md: the gate's 95 % line reach is static, so it holds without CI.
 - [x] CHK021 Are the phone widths tested the widths promised? Edge Cases promise 320 to 767 px and SHELL-15 switches at 640 px, while FR-023, FR-055, X-01 and SC-006 test 412 px alone. [Consistency, Spec §Edge Cases, §SHELL-15, §FR-055, §SC-006]
 
 ## Acceptance Criteria Measurability
 
 - [ ] CHK022 Are SC-004, SC-011 and SC-012 measurable? "Ends the same way" is undefined for the 220 journeys without a `D-nn` tag that SC-004 walks side by side, with no word on whether the walk is automated or where its result is kept; SC-011 needs each kept workaround tied to a journey ("Membership links" has none); SC-012's "nothing outside it differs" has no measure beyond that walk. [Measurability, Spec §SC-004, §SC-011, §SC-012; quickstart §7]
+  - Settled 2026-12-02: SC-004 defines the side-by-side run, SC-011 ties each kept workaround to a passing journey, SC-012 points at that run.
   - Correction (2026-12-01): 232 journeys had no `D-nn` tag, not 220 — the count had matched IDs such as GRD-11 and CRD-01; 229 since the four languages left.
 - [ ] CHK023 Is SC-009 a criterion of done? Research R16 calls it "a reported measure, not a merge gate", "complete first view" is defined only there, and ERR-03 holds a page loading for "about 30 seconds", SC-009's ceiling. [Conflict, Clarity, Spec §SC-009, §ERR-03, §FR-057; research R16]
+  - Settled 2026-12-02: SC-009 says what it measures, and that it is reported, not a condition of done (R16, FR-057).
 - [ ] CHK024 Can a change be done with skips? SC-002 accepts "passes, or reports a skip", FR-054 says a skip never counts as a pass, and FR-057 wants the suite to have passed; nor is FR-054's list of skippable preconditions closed, or the seed required to create the ones it can (a completed report). [Ambiguity, Spec §SC-002, §FR-054, §FR-057]
+  - Settled 2026-12-02: FR-054 allows a skip only for what the platform's operator sets (a credential, the gradebook); the seed makes the rest, and FR-057 counts any other skip as not done.
 
 ## Notes
 
 - Scope, chosen 2026-12-01: consistency (the spec against the constitution, plan and research) and test strategy, at lean depth. Failure and data safety, and phone, language and accessibility, are not covered; a later `/speckit-checklist` run can add them.
+- Settled 2026-12-02 at the reviewer's request: each open item carries its settlement beneath it; ticking stays with the reviewer.
 - Mark items `[x]` only after review confirms the requirement-quality criterion is satisfied
 - Leave items unchecked when they still require clarification, correction, or reviewer evaluation
 - `/speckit-implement` reads checklist checkbox state as a gate and must not modify markers

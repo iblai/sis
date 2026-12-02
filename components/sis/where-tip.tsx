@@ -7,7 +7,7 @@ import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 /** A hint of the `where` catalog: one per place data is added. */
 export type WhereKey = Exclude<keyof (typeof import("@/messages/en.json"))["where"], "label">;
 
-/** The question mark that says where this data is added: here, Studio, the learning platform or Skills AI. Admins only. */
+/** The question mark that says where this data is added: here, Studio, the learning platform or the platform. Admins only. */
 export function WhereTip({
   k,
   side = "top",

@@ -19,15 +19,19 @@ import {
 /**
  * The caller's course runs joined with the school's section data (FR-027): for an admin, every
  * course the DM course search lists plus every course the school placed in a term (named by the
- * learning platform when the search leaves it out); for a student, their own enrollments on this
- * platform.
+ * learning platform when the search leaves it out); for a student, or with `own`, their own
+ * enrollments on this platform.
  */
-export function useSections(options?: { skip?: boolean }) {
+export function useSections(options?: { skip?: boolean; own?: boolean }) {
   const { tenantKey, org, username } = useSession();
-  const { isAdmin } = useAdminMode();
+  const { isAdmin: admin } = useAdminMode();
+  const isAdmin = admin && !options?.own;
   const skip = options?.skip;
   const courses = useCatalogCoursesQuery(tenantKey, { skip: skip || !tenantKey || !isAdmin });
-  const enrollments = useUserEnrollmentsQuery(username, { skip: skip || isAdmin || !username });
+  const enrollments = useUserEnrollmentsQuery(
+    { username, org },
+    { skip: skip || isAdmin || !username },
+  );
   const metadata = useSisMetadata();
   const listed = useMemo(() => (courses.data ?? []).map(fromSearchCourse), [courses.data]);
   const unlisted = useMemo(
@@ -39,11 +43,8 @@ export function useSections(options?: { skip?: boolean }) {
     () =>
       isAdmin
         ? [...listed, ...unlisted.map((id) => fromCourseMetadata(id, placed.data?.[id]))]
-        : (enrollments.data ?? [])
-            .filter((e) => e.is_active)
-            .map(fromEnrollment)
-            .filter((c) => c.org === org),
-    [isAdmin, listed, unlisted, placed.data, enrollments.data, org],
+        : (enrollments.data ?? []).filter((e) => e.is_active).map(fromEnrollment),
+    [isAdmin, listed, unlisted, placed.data, enrollments.data],
   );
   const rows = useMemo<SectionRow[]>(
     () => sortSections(joinSections(runs, metadata.meta)),

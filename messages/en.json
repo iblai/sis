@@ -18,6 +18,7 @@
     "errorGeneric": "Something went wrong",
     "errorLoadTitle": "Couldn’t load this",
     "errorNetwork": "No connection to the server.",
+    "errorTimeout": "The platform didn’t answer in time.",
     "loading": "Loading…",
     "name": "Name",
     "next": "Next",
@@ -34,11 +35,20 @@
     "user": "User",
     "yes": "Yes",
     "notFoundBody": "Nothing on this platform matches this link. It may have been removed.",
+    "pageTitle": "{page} · ibl.ai/sis",
     "backTo": "Back to {page}"
   },
   "shell": {
     "adminMode": "Admin Mode",
     "adminModeHint": "Admin Mode shows Setup, Management and every write; User Mode is what a member sees",
+    "leave": {
+      "goTo": "Go to {platform}",
+      "leave": "Leave",
+      "sessionEnded": "Your session ended. Unsaved changes on this page will be lost.",
+      "stay": "Stay",
+      "switched": "You switched to {platform} in another tab. Unsaved changes on this page will be lost.",
+      "title": "Leave without saving?"
+    },
     "platform": "Platform",
     "toggleSidebar": "Toggle Sidebar",
     "toggleSidebarHint": "Collapse or expand the sidebar (⌘B)"
@@ -81,6 +91,10 @@
       "body": "We could not find what you were looking for.",
       "title": "Not found"
     },
+    "notSignedIn": {
+      "body": "The platform didn’t accept the sign-in.",
+      "title": "Still not signed in"
+    },
     "organizations": "Organizations",
     "signInAgain": "Sign In Again"
   },
@@ -90,6 +104,7 @@
   },
   "palette": {
     "description": "Search students, staff and courses, or jump to a page.",
+    "descriptionMember": "Search your courses, or jump to a page.",
     "goTo": "Go To",
     "importStudents": "Import Students",
     "inviteStaff": "Invite Staff",
@@ -98,6 +113,7 @@
     "newGroup": "New Group",
     "noResults": "No results.",
     "placeholder": "Search students, staff and courses…",
+    "placeholderMember": "Search your courses and pages…",
     "toClose": "to close",
     "toNavigate": "to navigate",
     "toOpen": "to open"
@@ -136,7 +152,7 @@
       "setUp": "Set Up the School",
       "steps": {
         "sections": {
-          "body": "A course here is one run for a term — rerun an existing course from Courses.",
+          "body": "Courses are created in Studio; place each one in a term from its Settings.",
           "title": "Create Courses"
         },
         "setup": {
@@ -172,18 +188,21 @@
         "info": "Learners the analytics saw most recently. Learners appear once they use a course on the learning platform.",
         "title": "Learners"
       },
+      "noLearners": "No learners yet.",
       "mostActive": {
         "info": "Course runs with the most time spent in the chosen period. From time spent in courses on the learning platform.",
         "title": "Most Active Courses"
       }
     },
-    "period": "Last {days} Days",
+    "period": "{days, plural, one {Last Day} other {Last # Days}}",
     "periodLabel": "Period",
+    "schoolDataFailed": "Couldn’t load the school data",
     "stats": {
       "active": {
-        "hint": "{count, plural, one {# registered} other {# registered}}",
+        "hint": "{count} joined this period",
         "info": "Learners with activity in the period, from the platform analytics. Fills as learners use their courses on the learning platform.",
-        "label": "Active Learners"
+        "label": "Active Learners",
+        "registeredFailed": "Couldn’t load who joined"
       },
       "courses": {
         "hint": "{count, plural, one {# term} other {# terms}}",
@@ -202,7 +221,7 @@
       },
       "members": {
         "label": "Members",
-        "info": "Everyone on the platform the directory lists — students and staff. Invite them here or in Skills AI, or import a CSV into a course."
+        "info": "Everyone on the platform the directory lists — students and staff. Invite them here or on the platform, or import a CSV into a course."
       }
     },
     "welcome": "Here is how your school is doing.",
@@ -215,9 +234,13 @@
     },
     "countLabel": "students",
     "description": "Every member of the platform the directory lists as a student",
+    "directory": {
+      "countLabel": "members"
+    },
     "empty": {
-      "body": "Invite a student or import a CSV into a course to get started.",
+      "body": "Invite a student, or import existing members into a course.",
       "noMatch": "No student matches",
+      "onPage": "No students on this page",
       "title": "No students yet"
     },
     "enrollmentStatus": {
@@ -247,12 +270,17 @@
     "import": "Import CSV",
     "importDialog": {
       "allGood": "Every row was accepted.",
+      "coursesFailed": "Couldn’t load the courses.",
       "csv": "CSV Rows",
       "description": "One line per student: email, username, name, country. Everyone in the file needs an account on the platform already: invite new students first.",
       "done": "{count, plural, one {# student imported} other {# students imported}}, {refused} refused",
       "file": "Or Pick a CSV File",
+      "lineInvalid": "{line}: {value} — not an email address",
+      "lineMissing": "{line}: no email address",
       "pickSection": "Pick a course",
       "preview": "{count, plural, one {# row ready} other {# rows ready}}, {errors} with errors",
+      "refusedImportOff": "The learning platform refused the import: automated sign-ups or course-staff rights are off for this course.",
+      "refusedNonMember": "The whole file was refused: someone in it isn’t a member of the platform yet. Invite them first.",
       "result": "What the Learning Platform Said",
       "section": "Into Course",
       "submit": "Import {count, plural, one {# Student} other {# Students}}",
@@ -260,22 +288,32 @@
     },
     "invite": "Invite Student",
     "pending": "{count, plural, one {# pending invitation} other {# pending invitations}}",
+    "pendingFailed": "Couldn’t load the pending invitations.",
+    "pendingMany": "50+ pending invitations",
     "record": {
       "active": "Active",
       "baseFields": "Personal",
+      "coursesFailed": "Couldn’t load the courses",
       "customFields": "School Record",
       "deactivate": "Deactivate",
       "deactivated": "Membership deactivated",
       "female": "Female",
       "guardians": "Guardians",
+      "guardiansFailed": "Couldn’t load the guardians",
       "inactive": "Inactive",
       "joined": "Joined",
       "lastAccess": "Last Access",
+      "lastAccessFailed": "Couldn’t load the last access",
       "lastAccessHint": "From the platform analytics; refreshes within an hour",
       "male": "Male",
-      "noFields": "No school record fields yet — add them under Setup → Student Fields.",
+      "moveFailed": "Saved, but the student couldn’t be moved between cohort groups. Save again to retry.",
+      "noFields": "No school record fields yet — add them under <setup>Setup → Student Fields</setup>.",
       "reactivate": "Reactivate",
       "reactivated": "Membership reactivated",
+      "recordFailed": "Couldn’t load the record",
+      "recordLabel": "Record",
+      "refused": "{field}: {reason}",
+      "required": "{field} is required.",
       "saved": "Record saved",
       "sections": "Courses",
       "sectionsAndGuardians": "Courses and Contacts",
@@ -302,6 +340,21 @@
       "label": "Status"
     }
   },
+  "codes": {
+    "mode": {
+      "audit": "Audit",
+      "credit": "Credit",
+      "executive-education": "Executive Education",
+      "honor": "Honor",
+      "masters": "Master’s",
+      "no-id-professional": "Professional",
+      "other": "Other",
+      "paid-executive-education": "Executive Education",
+      "professional": "Professional",
+      "unpaid-executive-education": "Executive Education",
+      "verified": "Verified"
+    }
+  },
   "enrollment": {
     "active": "Enrolled",
     "columns": {
@@ -325,8 +378,10 @@
       "title": "Enroll in a Course"
     },
     "hint": "Enrollments come from the learning platform; the grade and progress are what it reports.",
+    "noStudentId": "This student’s courses can’t be read: the platform doesn’t give their id.",
     "none": "No courses yet.",
     "passing": "Passing",
+    "pendingFailed": "Couldn’t load the pending course invitations.",
     "pendingInvitations": "{count, plural, one {# invitation pending:} other {# invitations pending:}}"
   },
   "grades": {
@@ -343,9 +398,16 @@
     "details": "Details",
     "ends": "Ends",
     "gpa": {
-      "hint": "{credits} credits counted, {excluded} courses left out",
+      "hint": "{credits, plural, one {# credit counted} other {# credits counted}}",
       "info": "Points × credits over the term’s courses with a letter and credits, on the school’s GPA scale",
-      "label": "Term GPA"
+      "label": "Term GPA",
+      "leftOutNote": "Left out: {courses}",
+      "reason": {
+        "noCredits": "{name} (no credits)",
+        "noGrade": "{name} (no grade yet)",
+        "noLetter": "{name} (no letter for its grade)",
+        "noScaleLetter": "{name} (“{letter}” isn’t on the GPA scale)"
+      }
     },
     "gradedWork": "Graded Work",
     "hint": "Grades and letters come from the learning platform; the GPA uses the credits and scale set up here.",
@@ -405,11 +467,13 @@
     },
     "issue": "Issue Credential",
     "issueDialog": {
+      "alreadyHeld": "The student already holds this credential: nothing was sent.",
       "course": "Course",
       "credential": "Credential",
       "description": "Issue one of the platform’s credentials to this student for a course.",
       "done": "Credential issued",
       "narrative": "Note",
+      "noneDefined": "No credentials are defined on this platform yet.",
       "pickCourse": "Pick a course",
       "pickCredential": "Pick a credential",
       "submit": "Issue",
@@ -437,6 +501,7 @@
     "revokeTitle": "Revoke “{name}”?",
     "revoked": "Credential Revoked",
     "status": {
+      "expired": "Expired",
       "revoked": "Revoked",
       "valid": "Valid"
     },
@@ -445,11 +510,16 @@
   "guardians": {
     "add": "Add Guardian",
     "added": "Guardian added",
+    "already": "{name} is already a guardian.",
+    "eventsFailed": "Couldn’t load what guardians receive, so none can be added.",
     "groupName": "Guardians of {username}",
     "hint": "A guardian is a platform user who receives copies of the student’s notifications. Invite them to the platform first.",
     "none": "No guardians yet.",
     "pickUser": "Pick the guardian’s account",
+    "noEvents": "Receives nothing",
     "remove": "Remove Guardian",
+    "removeBody": "They stop receiving copies of the student’s notifications.",
+    "removeTitle": "Remove {name} as a guardian?",
     "removed": "Guardian removed"
   },
   "courses": {
@@ -478,7 +548,7 @@
     "newSection": "New Course",
     "openInLms": "Open in the Learning Platform",
     "searchPlaceholder": "Search courses…",
-    "seats": "{count} seats",
+    "seats": "{count, plural, one {# seat} other {# seats}}",
     "sectionDialog": {
       "datesNotSet": "The course was created; set its dates under Settings.",
       "description": "A new course is a rerun of an existing one into a term: same content, its own roster and gradebook.",
@@ -591,7 +661,7 @@
       "learner": "Learner",
       "total": "Total"
     },
-    "count": "{count} of {total} learners",
+    "count": "{count} of {total, plural, one {# learner} other {# learners}}",
     "editor": {
       "comment": "Reason",
       "commentPlaceholder": "Why this grade changes",
@@ -625,6 +695,7 @@
     "empty": {
       "body": "Invite a staff member to the platform; teachers are platform admins in this version.",
       "noMatch": "No staff member matches",
+      "onPage": "No staff on this page",
       "title": "No staff yet"
     },
     "invite": "Invite Staff",
@@ -667,6 +738,7 @@
       "add": "Add",
       "addMember": "Add a Member",
       "added": "{name} added",
+      "memberLeft": "{name} is no longer on this platform. Remove them from the group, then try again.",
       "announce": "Announce",
       "bulkAdd": "Add All",
       "bulkAdded": "{count, plural, one {# member added} other {# members added}}",
@@ -872,7 +944,7 @@
     "courseDates": "Dates live on the course run in Studio; edit them here.",
     "courseGrading": "The grading policy lives on the course run in Studio; edit it here.",
     "courses": "Course runs are created in Studio for this platform’s org, then rerun here as courses for a term. Term, subject, room and period are set here.",
-    "credentials": "Credentials are defined in Skills AI and issued here; certificates are generated by the learning platform.",
+    "credentials": "Credentials are defined on the platform and issued here; certificates are generated by the learning platform.",
     "enrollment": "Enroll here by course invitation or with the CSV import; drop on the learning platform.",
     "gradeAverages": "Averages from the platform analytics, from graded work on the learning platform.",
     "gradebook": "Scores come from learners’ work on the learning platform; override them here. Assignments are authored in Studio.",
@@ -880,11 +952,11 @@
     "group": "Members are added here, from the platform directory.",
     "groups": "Groups are created and filled here, from the platform’s members.",
     "guardians": "Added here. A guardian must be a member of the platform first: Invite them.",
-    "home": "Members are invited here or in Skills AI, courses are created in Studio, and the activity numbers fill as learners use their courses on the learning platform.",
+    "home": "Members are invited here or on the platform, courses are created in Studio, and the activity numbers fill as learners use their courses on the learning platform.",
     "label": "Where does this come from?",
     "messages": "Announcements are written here; course email is sent by the learning platform.",
     "overviewSections": "Courses come from the learning platform’s enrollments; guardians are added here.",
-    "overviewStatus": "Status is the platform membership: Deactivate here, or in Skills AI.",
+    "overviewStatus": "Status is the platform membership: Deactivate here, or on the platform.",
     "record": "Typed here. Custom fields are defined in Setup › Student Fields.",
     "reports": "Platform reports run here; course reports are generated by the instructor dashboard on the learning platform.",
     "roster": "Enroll here by invitation or CSV import; the roster is the course’s enrollment on the learning platform.",
@@ -892,12 +964,12 @@
     "sectionEmail": "Sent by the learning platform to the course’s learners; needs a course.",
     "sectionReports": "Generated by the instructor dashboard on the learning platform.",
     "setup": "Everything here is typed in: years and terms, grade levels, periods, rooms, subjects and the record fields. Nothing comes from another app.",
-    "staff": "Staff are members of the platform with the admin flag. Invite them here, or set the flag in Skills AI.",
-    "staffMember": "The admin and teacher flags are set here or in Skills AI; courses taught are course roles on the learning platform.",
-    "student": "The record and guardians are typed here; enrollments and grades come from the learning platform; credentials are defined in Skills AI and issued here.",
-    "studentCredentials": "Credentials are defined in Skills AI and issued here.",
+    "staff": "Staff are members of the platform with the admin flag. Invite them here, then make them an admin from their staff page.",
+    "staffMember": "The admin flag is set here or on the platform; the teacher role can’t be changed here. Courses taught are course roles on the learning platform.",
+    "student": "The record and guardians are typed here; enrollments and grades come from the learning platform; credentials are defined on the platform and issued here.",
+    "studentCredentials": "Credentials are defined on the platform and issued here.",
     "studentGrades": "Grades come from graded work on the learning platform, or from overrides in the course’s Gradebook.",
-    "students": "Students are members of the platform. Add them with Invite (by email), with the CSV import into a course, or in Skills AI.",
+    "students": "Students are members of the platform. Add them with Invite (by email), with the CSV import into a course, or on the platform.",
     "taught": "Course roles on the learning platform, set per course in Course › Settings › Teachers.",
     "teachers": "Teachers are course roles on the learning platform; set them here.",
     "termReport": "Needs a grade level with a cohort group (Setup › Grade Levels) and progress from the learning platform."

@@ -175,6 +175,7 @@ export default function CredentialsPage() {
         )}
       </div>
       <PaginationBar
+        failed={!!credentials.error}
         data={{
           count,
           next_page: credentials.data?.next ? page + 1 : null,

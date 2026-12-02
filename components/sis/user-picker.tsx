@@ -25,6 +25,7 @@ export function UserPicker({
   value,
   onChange,
   roles,
+  exclude,
   placeholder,
   disabled,
   size = "default",
@@ -34,6 +35,8 @@ export function UserPicker({
   onChange: (user: PlatformUser | null) => void;
   /** Keep only these roles (the directory also carries staff). */
   roles?: MemberRole[];
+  /** Usernames never offered (a student as their own guardian, D-60). */
+  exclude?: string[];
   placeholder?: string;
   disabled?: boolean;
   size?: "sm" | "default";
@@ -53,7 +56,9 @@ export function UserPicker({
     { platformKey: tenantKey, query: q, page_size: 10 },
     { skip: q.length === 0 },
   );
-  const results = (data?.results ?? []).filter((u) => !roles || roles.includes(roleOf(u)));
+  const results = (data?.results ?? []).filter(
+    (u) => (!roles || roles.includes(roleOf(u))) && !exclude?.includes(u.username),
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

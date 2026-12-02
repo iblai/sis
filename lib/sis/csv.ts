@@ -60,10 +60,16 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * row (`email,username,name,country`, any order) or without one (positional).
  * Blank usernames are derived from the email; a missing country stays empty.
  */
-export function parseImportRows(text: string): { rows: ImportRow[]; errors: string[] } {
+/** A line that can't be imported: its number and email cell, empty when it holds none (D-111). */
+export interface ImportLineError {
+  line: number;
+  value: string;
+}
+
+export function parseImportRows(text: string): { rows: ImportRow[]; errors: ImportLineError[] } {
   const parsed = parseCsv(text);
   const rows: ImportRow[] = [];
-  const errors: string[] = [];
+  const errors: ImportLineError[] = [];
   if (parsed.length === 0) return { rows, errors };
   const head = parsed[0].map((h) => h.trim().toLowerCase());
   const hasHeader = head.includes("email");
@@ -78,13 +84,28 @@ export function parseImportRows(text: string): { rows: ImportRow[]; errors: stri
     const email = (cells[iEmail] ?? "").trim();
     const name = (cells[iName] ?? "").trim();
     if (!EMAIL.test(email)) {
-      errors.push(`${line}: ${email || "(empty)"}`);
+      errors.push({ line, value: email });
       return;
     }
     const username = (cells[iUser] ?? "").trim() || email.split("@")[0].replace(/[^\w.-]/g, "_");
     rows.push({ email, username, name: name || username, country: (cells[iCountry] ?? "").trim() });
   });
   return { rows, errors };
+}
+
+/** The rows the platform refused, so a retry resends only those; all of them when it refused the file (D-96). */
+export function refusedRows(
+  rows: readonly ImportRow[],
+  result: {
+    general_errors?: readonly unknown[];
+    row_errors?: readonly { email?: string; username?: string }[];
+  },
+): ImportRow[] {
+  if (result.general_errors?.length) return [...rows];
+  const errors = result.row_errors ?? [];
+  const emails = new Set(errors.map((e) => e.email?.toLowerCase()));
+  const usernames = new Set(errors.map((e) => e.username));
+  return rows.filter((r) => emails.has(r.email.toLowerCase()) || usernames.has(r.username));
 }
 
 /** The exact file the LMS import wants: no header, `email,username,name,country`. */

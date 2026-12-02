@@ -73,13 +73,17 @@ function StudentView() {
   // Progress without an id is the caller's own: only on your own page; `null` asks nothing.
   const studentId =
     username === ownUsername ? undefined : (link?.user_id ?? member?.user_id ?? null);
+  // Both reads answered and neither gives the id: the student's courses can't be read (STU-54).
+  const idMissing =
+    studentId === null && links.isSuccess && !(isAdmin && (directory.isLoading || directory.error));
   const demographics = useDemographicsQuery({ platformKey: tenantKey, username });
   const [setLink, linkState] = useSetUserLinkMutation();
   const tabs = isLiveAdmin ? ADMIN_TABS : SELF_TABS;
   const base = href(`/students/${encodeURIComponent(username)}`);
   const name = isAdmin ? displayName(member ?? link ?? { username }) : ownName || username;
+  // Another student's record sits under Students in either mode (D-62); one's own is Details.
   useBreadcrumbs(
-    isLiveAdmin
+    isAdmin && username !== ownUsername
       ? [
           { label: tn("students"), href: href("/students") },
           { label: name, href: base },
@@ -128,7 +132,8 @@ function StudentView() {
     guardians: UsersRound,
   } as const;
 
-  if (isNotFound(links.error) || (links.data && !link)) {
+  // A refetch that fails keeps the page it already shows (AUTH-16, AUTH-18).
+  if ((!links.data && isNotFound(links.error)) || (links.data && !link)) {
     return (
       <NotFoundState
         icon={<User />}
@@ -137,7 +142,7 @@ function StudentView() {
       />
     );
   }
-  if (links.error) {
+  if (!links.data && links.error) {
     return (
       <>
         <PageHeader icon={<User />} title={username} />
@@ -178,53 +183,62 @@ function StudentView() {
         onConfirm={() => void toggleActive()}
       />
       <div className="flex-1 overflow-auto p-4 md:p-6">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-4">
-          <TabsList
-            variant="line"
-            className="flex-wrap border-b border-gray-200 pb-1 group-data-horizontal/tabs:h-auto"
-          >
-            {tabs.map((key) => {
-              const Icon = icons[key];
-              return (
-                <TabsTrigger key={key} value={key}>
-                  <Icon strokeWidth={1.75} /> {t(`tabs.${key}`)}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-          <TabsContent value="overview">
-            <PageGate inline>
-              <OverviewTab username={username} link={link} demographics={demographics.data} />
-            </PageGate>
-          </TabsContent>
-          <TabsContent value="record">
-            <PageGate inline>
-              <RecordForm username={username} link={link} readOnly={!isLiveAdmin} />
-            </PageGate>
-          </TabsContent>
-          <TabsContent value="enrollment">
-            <PageGate inline>
-              <EnrollmentTab username={username} studentId={studentId} />
-            </PageGate>
-          </TabsContent>
-          <TabsContent value="grades">
-            <PageGate inline>
-              <GradesTab username={username} studentId={studentId} />
-            </PageGate>
-          </TabsContent>
-          <TabsContent value="credentials">
-            <PageGate inline>
-              <CredentialsTab username={username} />
-            </PageGate>
-          </TabsContent>
-          {isLiveAdmin ? (
-            <TabsContent value="guardians">
+        {/* The tabs ask about the student only once the platform has found them (STU-22). */}
+        {link ? (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-4">
+            <TabsList
+              variant="line"
+              className="flex-wrap border-b border-gray-200 pb-1 group-data-horizontal/tabs:h-auto"
+            >
+              {tabs.map((key) => {
+                const Icon = icons[key];
+                return (
+                  <TabsTrigger key={key} value={key}>
+                    <Icon strokeWidth={1.75} /> {t(`tabs.${key}`)}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+            <TabsContent value="overview">
               <PageGate inline>
-                <GuardiansTab username={username} userId={link?.user_id} />
+                <OverviewTab
+                  username={username}
+                  link={link}
+                  demographics={demographics.data}
+                  recordError={demographics.error}
+                />
               </PageGate>
             </TabsContent>
-          ) : null}
-        </Tabs>
+            {/* Kept mounted so unsaved Record changes survive a tab switch; the other tabs remount (D-38, STU-46). */}
+            <TabsContent value="record" keepMounted>
+              <PageGate inline>
+                <RecordForm username={username} link={link} readOnly={!isLiveAdmin} />
+              </PageGate>
+            </TabsContent>
+            <TabsContent value="enrollment">
+              <PageGate inline>
+                <EnrollmentTab username={username} studentId={studentId} idMissing={idMissing} />
+              </PageGate>
+            </TabsContent>
+            <TabsContent value="grades">
+              <PageGate inline>
+                <GradesTab username={username} studentId={studentId} idMissing={idMissing} />
+              </PageGate>
+            </TabsContent>
+            <TabsContent value="credentials">
+              <PageGate inline>
+                <CredentialsTab username={username} />
+              </PageGate>
+            </TabsContent>
+            {isLiveAdmin ? (
+              <TabsContent value="guardians">
+                <PageGate inline>
+                  <GuardiansTab username={username} userId={link?.user_id} />
+                </PageGate>
+              </TabsContent>
+            ) : null}
+          </Tabs>
+        ) : null}
       </div>
     </PageGate>
   );

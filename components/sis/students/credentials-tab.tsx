@@ -37,13 +37,15 @@ import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import {
-  useCredentialsQuery,
+  useAllCredentialsQuery,
+  useAllUserAssertionsQuery,
   useIssueAssertionMutation,
   useRevokeAssertionMutation,
-  useUserAssertionsQuery,
 } from "@/lib/sis/api";
-import { formatDate, nameOf } from "@/lib/sis/format";
+import { credentialStatus, formatDate, nameOf } from "@/lib/sis/format";
 import type { Assertion } from "@/lib/sis/types";
+
+const STATUS_TONE = { valid: "ok", revoked: "bad", expired: "muted" } as const;
 
 /** The credentials issued to a student (DM assertions); admins issue and revoke. */
 export function CredentialsTab({ username }: { username: string }) {
@@ -53,19 +55,20 @@ export function CredentialsTab({ username }: { username: string }) {
   const { tenantKey, username: me } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
-  const assertions = useUserAssertionsQuery({
-    platformKey: tenantKey,
-    username,
-    include_revoked: true,
-    include_expired: true,
-    page_size: 100,
-  });
+  // Every credential the student holds, read to the last page (D-25).
+  const assertions = useAllUserAssertionsQuery({ platformKey: tenantKey, username });
   useGateLoading(assertions.isLoading);
+  // Each opening of Issue starts clean (D-30).
+  const [issueKey, setIssueKey] = useState(0);
   const [issueOpen, setIssueOpen] = useState(false);
   const [revoking, setRevoking] = useState<Assertion | null>(null);
   const [reason, setReason] = useState("");
   const [revoke, revokeState] = useRevokeAssertionMutation();
-  const rows = assertions.data?.data ?? [];
+  const rows = assertions.data ?? [];
+  const held = rows
+    .filter((a) => credentialStatus(a) === "valid")
+    .map((a) => a.credentialDetails?.entityId)
+    .filter((id): id is string => !!id);
 
   const confirmRevoke = async () => {
     if (!revoking) return;
@@ -92,7 +95,14 @@ export function CredentialsTab({ username }: { username: string }) {
           {t("studentHint")} <WhereTip k="studentCredentials" />
         </p>
         {isLiveAdmin ? (
-          <Button size="sm" className="ibl-button-primary" onClick={() => setIssueOpen(true)}>
+          <Button
+            size="sm"
+            className="ibl-button-primary"
+            onClick={() => {
+              setIssueKey((k) => k + 1);
+              setIssueOpen(true);
+            }}
+          >
             <Plus data-icon="inline-start" /> {t("issue")}
           </Button>
         ) : null}
@@ -115,48 +125,60 @@ export function CredentialsTab({ username }: { username: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((a) => (
-                <TableRow key={a.entityId}>
-                  <TableCell className="font-medium text-gray-900">
-                    {a.credentialDetails?.name ?? a.entityId}
-                    <span className="text-muted-foreground block font-mono text-[11px]">
-                      {a.entityId}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {nameOf(a.course) ?? nameOf(a.program) ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {formatDate(a.issuedOn, locale)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden md:table-cell">
-                    {formatDate(a.expires, locale)}
-                  </TableCell>
-                  <TableCell>
-                    <StatusPill
-                      label={a.revoked ? t("status.revoked") : t("status.valid")}
-                      tone={a.revoked ? "bad" : "ok"}
-                    />
-                  </TableCell>
-                  {isLiveAdmin ? (
-                    <TableCell className="text-right">
-                      {!a.revoked ? (
-                        <Button variant="ghost" size="sm" onClick={() => setRevoking(a)}>
-                          {t("revoke")}
-                        </Button>
-                      ) : null}
+              {rows.map((a) => {
+                const status = credentialStatus(a);
+                return (
+                  <TableRow key={a.entityId}>
+                    <TableCell className="font-medium text-gray-900">
+                      {a.credentialDetails?.name ?? a.entityId}
+                      <span className="text-muted-foreground block font-mono text-[11px]">
+                        {a.entityId}
+                      </span>
                     </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
+                    <TableCell className="text-muted-foreground">
+                      {nameOf(a.course) ?? nameOf(a.program) ?? "—"}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {formatDate(a.issuedOn, locale)}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground hidden md:table-cell">
+                      {formatDate(a.expires, locale)}
+                    </TableCell>
+                    <TableCell>
+                      {/* Expired by its date, not Valid (D-13). */}
+                      <StatusPill label={t(`status.${status}`)} tone={STATUS_TONE[status]} />
+                    </TableCell>
+                    {isLiveAdmin ? (
+                      <TableCell className="text-right">
+                        {status === "valid" ? (
+                          <Button variant="ghost" size="sm" onClick={() => setRevoking(a)}>
+                            {t("revoke")}
+                          </Button>
+                        ) : null}
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
       </div>
-      <IssueDialog open={issueOpen} onOpenChange={setIssueOpen} username={username} />
+      <IssueDialog
+        key={issueKey}
+        open={issueOpen}
+        onOpenChange={setIssueOpen}
+        username={username}
+        held={held}
+      />
       <ConfirmDialog
         open={!!revoking}
-        onOpenChange={(o) => (o ? null : setRevoking(null))}
+        onOpenChange={(o) => {
+          if (o) return;
+          // A cancelled reason doesn't come back next time (D-30).
+          setRevoking(null);
+          setReason("");
+        }}
         title={t("revokeTitle", { name: revoking?.credentialDetails?.name ?? "" })}
         description={
           <span className="block space-y-2">
@@ -184,17 +206,21 @@ export function IssueDialog({
   open,
   onOpenChange,
   username,
+  held = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   username: string;
+  /** Credentials the student holds valid: issuing one again is reported, never sent (STU-48). */
+  held?: string[];
 }) {
   const t = useTranslations("credentials.issueDialog");
   const tc = useTranslations("common");
   const { tenantKey, username: me } = useSession();
   const toastError = useToastError();
-  const credentials = useCredentialsQuery(
-    { platformKey: tenantKey, username: me, page_size: 100 },
+  // Every credential of the platform, read to the last page (D-25).
+  const credentials = useAllCredentialsQuery(
+    { platformKey: tenantKey, username: me },
     { skip: !open },
   );
   const sections = useSections({ skip: !open });
@@ -205,6 +231,10 @@ export function IssueDialog({
 
   const submit = async () => {
     if (!entityId || !courseId) return;
+    if (held.includes(entityId)) {
+      toast.error(t("alreadyHeld"));
+      return;
+    }
     try {
       await issue({
         platformKey: tenantKey,
@@ -235,12 +265,14 @@ export function IssueDialog({
             <Label htmlFor="issue-credential">{t("credential")}</Label>
             {credentials.error ? (
               <LoadError error={credentials.error} />
+            ) : credentials.data && !credentials.data.length ? (
+              <p className="text-muted-foreground text-xs">{t("noneDefined")}</p>
             ) : (
               <SimpleSelect
                 id="issue-credential"
                 value={entityId}
                 onChange={setEntityId}
-                options={(credentials.data?.data ?? []).map((c) => ({
+                options={(credentials.data ?? []).map((c) => ({
                   value: c.entityId,
                   label: c.name,
                 }))}

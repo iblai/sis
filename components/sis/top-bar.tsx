@@ -47,6 +47,7 @@ export function TopBar() {
                 className="cursor-pointer text-[#646464]"
                 onClick={toggleSidebar}
                 aria-label={t("toggleSidebar")}
+                data-sidebar-toggle
               />
             }
           >

@@ -19,8 +19,8 @@ export function MySections({
   studentId?: number | null;
 }) {
   const t = useTranslations("enrollment");
-  const { href } = useSession();
-  const enrollments = useUserEnrollmentsQuery(username, { skip: !username });
+  const { href, org } = useSession();
+  const enrollments = useUserEnrollmentsQuery({ username, org }, { skip: !username });
   const sections = useSections();
   useGateLoading(enrollments.isLoading || sections.isLoading);
   if (enrollments.error) return <LoadError error={enrollments.error} className="m-4" />;

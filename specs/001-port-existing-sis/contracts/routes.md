@@ -2,7 +2,7 @@
 
 The URLs the SIS answers, as the spec's Route Inventory lists them, with the parameters each takes
 and the journeys that cover it. URL shapes match the first SIS so links and bookmarks keep working
-(FR-001). `<key>` is the platform key.
+(FR-001). `<key>` is the platform key; `<courseId>`, `<username>` and `?course=` are percent-encoded, so a `+` never reads as a space.
 
 | Route                                    | Parameters                                                         | Opens for                                               | Otherwise                                                              | Journeys                           |
 | ---------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------- |

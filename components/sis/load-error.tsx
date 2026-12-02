@@ -10,20 +10,24 @@ import { failureText } from "@/lib/sis/errors";
 export function LoadError({
   error,
   retry,
+  title,
   className,
 }: {
   error: unknown;
   /** Reads again; without it, Try Again reloads the page. */
   retry?: () => void;
+  /** Names what couldn't be read; "Couldn’t load this" without it. */
+  title?: string;
   className?: string;
 }) {
   const tc = useTranslations("common");
   return (
     <EmptyState
       icon={<AlertTriangle strokeWidth={1.75} />}
-      title={tc("errorLoadTitle")}
+      title={title ?? tc("errorLoadTitle")}
       description={failureText(error, {
         network: tc("errorNetwork"),
+        timeout: tc("errorTimeout"),
         forbidden: tc("errorForbidden"),
         generic: tc("errorGeneric"),
       })}

@@ -6,11 +6,14 @@ import { Suspense } from "react";
 import { useTranslations } from "next-intl";
 import { openTenantSwitcher } from "@iblai/iblai-js/web-utils";
 import { NOTICE_PRIMARY, NOTICE_SECONDARY, NoticeCard } from "@/components/notice-card";
+import { usePageTitle } from "@/components/sis/page-header";
 import config from "@/lib/iblai/config";
 import { handleLogout } from "@/lib/iblai/auth-utils";
 
-const MESSAGES: Record<string, "badRequest" | "forbidden" | "notFound"> = {
+const MESSAGES: Record<string, "badRequest" | "notSignedIn" | "forbidden" | "notFound"> = {
   "400": "badRequest",
+  // A second "not signed in" straight after the sign-in trip (AUTH-16).
+  "401": "notSignedIn",
   "403": "forbidden",
   "404": "notFound",
 };
@@ -39,12 +42,10 @@ function ErrorNotice() {
             : t(`${key}.body`),
       }
     : { title: tc("errorGeneric"), body: t("fallbackBody") };
+  const eyebrow = t("code", { code: /^\d{3}$/.test(code) ? code : "—" });
+  usePageTitle(eyebrow);
   return (
-    <NoticeCard
-      eyebrow={t("code", { code: /^\d{3}$/.test(code) ? code : "—" })}
-      title={message.title}
-      body={message.body}
-    >
+    <NoticeCard eyebrow={eyebrow} title={message.title} body={message.body}>
       {key === "forbidden" ? (
         <button
           type="button"

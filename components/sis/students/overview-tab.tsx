@@ -21,18 +21,21 @@ export function OverviewTab({
   username,
   link,
   demographics,
+  recordError,
 }: {
   username: string;
   link?: UserPlatformLink;
   demographics?: Demographics;
+  /** The record's read failed: its values are named as unreadable, never "—" (D-22). */
+  recordError?: unknown;
 }) {
   const t = useTranslations("students.record");
   const tf = useTranslations("students.fields");
   const ts = useTranslations("students.enrollmentStatus");
   const locale = useLocale();
-  const { tenantKey } = useSession();
+  const { tenantKey, org } = useSession();
   const { isAdmin } = useAdminMode();
-  const enrollments = useUserEnrollmentsQuery(username, { skip: !username });
+  const enrollments = useUserEnrollmentsQuery({ username, org }, { skip: !username });
   const guardians = useGuardians(username, isAdmin);
   const lastAccess = useLearnerLastAccessQuery(
     { platformKey: tenantKey, username },
@@ -42,6 +45,9 @@ export function OverviewTab({
   const custom = demographics?.custom_fields ?? {};
   const watchers = guardians.watchers;
   const status = custom.enrollment_status;
+  const failed = (
+    key: "recordFailed" | "coursesFailed" | "guardiansFailed" | "lastAccessFailed",
+  ) => <span className="text-destructive">{t(key)}</span>;
   const access = lastAccess.data?.data as Record<string, unknown> | string | undefined;
   const lastSeen =
     typeof access === "string"
@@ -64,19 +70,31 @@ export function OverviewTab({
               tone={link?.active === false ? "muted" : "ok"}
             />
           </FieldRow>
-          <FieldRow label={tf("student_id")}>{str(custom.student_id)}</FieldRow>
-          <FieldRow label={tf("grade_level")}>{str(custom.grade_level)}</FieldRow>
-          <FieldRow label={tf("enrollment_status")}>
-            {typeof status === "string" && isEnrollmentStatus(status) ? ts(status) : str(status)}
-          </FieldRow>
-          <FieldRow label={tf("homeroom")}>{str(custom.homeroom)}</FieldRow>
-          <FieldRow label={tf("date_of_birth")}>
-            {formatDate(demographics?.date_of_birth, locale)}
-          </FieldRow>
+          {recordError ? (
+            <FieldRow label={t("recordLabel")}>{failed("recordFailed")}</FieldRow>
+          ) : (
+            <>
+              <FieldRow label={tf("student_id")}>{str(custom.student_id)}</FieldRow>
+              <FieldRow label={tf("grade_level")}>{str(custom.grade_level)}</FieldRow>
+              <FieldRow label={tf("enrollment_status")}>
+                {typeof status === "string" && isEnrollmentStatus(status)
+                  ? ts(status)
+                  : str(status)}
+              </FieldRow>
+              <FieldRow label={tf("homeroom")}>{str(custom.homeroom)}</FieldRow>
+              <FieldRow label={tf("date_of_birth")}>
+                {formatDate(demographics?.date_of_birth, locale)}
+              </FieldRow>
+            </>
+          )}
           <FieldRow label={t("joined")}>{formatDate(link?.added_on, locale)}</FieldRow>
           {isAdmin ? (
             <FieldRow label={t("lastAccess")} hint={t("lastAccessHint")}>
-              {lastSeen ? formatDateTime(lastSeen, locale) : "—"}
+              {lastAccess.error
+                ? failed("lastAccessFailed")
+                : lastSeen
+                  ? formatDateTime(lastSeen, locale)
+                  : "—"}
             </FieldRow>
           ) : null}
         </dl>
@@ -88,21 +106,31 @@ export function OverviewTab({
         </h2>
         <dl className="mt-2">
           <FieldRow label={t("sections")}>
-            {String((enrollments.data ?? []).filter((e) => e.is_active).length)}
+            {enrollments.error
+              ? failed("coursesFailed")
+              : String((enrollments.data ?? []).filter((e) => e.is_active).length)}
           </FieldRow>
           {isAdmin ? (
             <FieldRow label={t("guardians")}>
-              {watchers.length ? watchers.map((w) => w.email || w.username).join(", ") : "—"}
+              {guardians.error
+                ? failed("guardiansFailed")
+                : watchers.length
+                  ? watchers.map((w) => w.email || w.username).join(", ")
+                  : "—"}
             </FieldRow>
           ) : null}
-          <FieldRow label={tf("guardian_name")}>{str(custom.guardian_name)}</FieldRow>
-          <FieldRow label={tf("guardian_phone")}>{str(custom.guardian_phone)}</FieldRow>
-          <FieldRow label={tf("emergency_contact_name")}>
-            {str(custom.emergency_contact_name)}
-          </FieldRow>
-          <FieldRow label={tf("emergency_contact_phone")}>
-            {str(custom.emergency_contact_phone)}
-          </FieldRow>
+          {recordError ? null : (
+            <>
+              <FieldRow label={tf("guardian_name")}>{str(custom.guardian_name)}</FieldRow>
+              <FieldRow label={tf("guardian_phone")}>{str(custom.guardian_phone)}</FieldRow>
+              <FieldRow label={tf("emergency_contact_name")}>
+                {str(custom.emergency_contact_name)}
+              </FieldRow>
+              <FieldRow label={tf("emergency_contact_phone")}>
+                {str(custom.emergency_contact_phone)}
+              </FieldRow>
+            </>
+          )}
         </dl>
       </section>
     </div>

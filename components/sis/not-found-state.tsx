@@ -25,11 +25,11 @@ export function NotFoundState({
   const t = useTranslations("common");
   return (
     <>
-      <PageHeader icon={icon} title={list.label} />
+      {/* The not-found title is the page's heading (ERR-05, A11Y-05). */}
+      <PageHeader icon={icon} title={title} />
       <div className="flex-1 overflow-auto p-4 md:p-6">
         <EmptyState
           icon={<SearchX strokeWidth={1.75} />}
-          title={title}
           description={t("notFoundBody")}
           action={
             // A link, not a button that navigates: it goes somewhere.

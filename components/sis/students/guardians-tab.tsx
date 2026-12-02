@@ -6,6 +6,7 @@ import { Plus, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { EmptyState } from "@/components/sis/empty-state";
 import { LoadError } from "@/components/sis/load-error";
 import { EntityAvatar } from "@/components/sis/entity-avatar";
@@ -20,14 +21,18 @@ import {
   useAddWatcherMutation,
   useCreateWatchedGroupMutation,
   useRemoveWatcherMutation,
+  useUpdateWatcherMutation,
+  useWatcherEventsQuery,
 } from "@/lib/sis/api";
 import { displayName } from "@/lib/sis/format";
-import type { PlatformUser } from "@/lib/sis/types";
+import { allEvents, eventNames } from "@/lib/sis/guardians";
+import type { PlatformUser, WatchedUser } from "@/lib/sis/types";
 
 /**
  * Guardians are watchers of a DM watched group that holds the student: they
- * receive copies of the learner's notifications. A guardian must already be
- * a platform user (invite them first).
+ * receive copies of the learner's notifications for the events they are
+ * subscribed to — every event the platform offers (D-60). A guardian must
+ * already be a platform user (invite them first).
  */
 export function GuardiansTab({ username, userId }: { username: string; userId?: number }) {
   const t = useTranslations("guardians");
@@ -35,23 +40,42 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
   const guardians = useGuardians(username);
-  useGateLoading(guardians.isLoading);
+  // The DM copies a notification only for a subscribed event: an empty list receives nothing.
+  const choices = useWatcherEventsQuery(tenantKey, { skip: !isLiveAdmin });
+  useGateLoading(guardians.isLoading || choices.isLoading);
+  const events = allEvents(choices.data);
   const [picked, setPicked] = useState<PlatformUser | null>(null);
+  const [removing, setRemoving] = useState<WatchedUser | null>(null);
   const [createGroup, createState] = useCreateWatchedGroupMutation();
   const [addWatcher, addState] = useAddWatcherMutation();
+  const [updateWatcher, updateState] = useUpdateWatcherMutation();
   const [removeWatcher, removeState] = useRemoveWatcherMutation();
   const group = guardians.group;
-  const watchers = group ? group.watchers.map((w) => ({ ...w, groupId: group.id })) : [];
-  const busy = createState.isLoading || addState.isLoading;
+  const watchers = group?.watchers ?? [];
+  const busy = createState.isLoading || addState.isLoading || updateState.isLoading;
 
   const add = async () => {
     if (!picked) return;
+    const existing = watchers.find((w) => w.id === picked.user_id);
+    if (existing?.events?.length) {
+      toast.error(t("already", { name: displayName(picked) }));
+      return;
+    }
     try {
-      if (group) {
+      if (group && existing) {
+        // A guardian who receives nothing is subscribed instead of added twice.
+        await updateWatcher({
+          platformKey: tenantKey,
+          groupId: group.id,
+          id: existing.id,
+          events,
+        }).unwrap();
+      } else if (group) {
         await addWatcher({
           platformKey: tenantKey,
           groupId: group.id,
           watcher_id: picked.user_id,
+          events,
         }).unwrap();
       } else {
         if (!userId) return;
@@ -59,7 +83,7 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
           platformKey: tenantKey,
           name: t("groupName", { username }),
           watched_users: [userId],
-          watchers: [{ watcher_id: picked.user_id }],
+          watchers: [{ watcher_id: picked.user_id, events }],
         }).unwrap();
       }
       toast.success(t("added"));
@@ -69,10 +93,12 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
     }
   };
 
-  const remove = async (groupId: number, id: number) => {
+  const remove = async () => {
+    if (!group || !removing) return;
     try {
-      await removeWatcher({ platformKey: tenantKey, groupId, id }).unwrap();
+      await removeWatcher({ platformKey: tenantKey, groupId: group.id, id: removing.id }).unwrap();
       toast.success(t("removed"));
+      setRemoving(null);
     } catch (err) {
       toastError(err);
     }
@@ -87,11 +113,16 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
       {isLiveAdmin && !guardians.error ? (
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
           <div className="min-w-64 flex-1">
-            <UserPicker value={picked} onChange={setPicked} placeholder={t("pickUser")} />
+            <UserPicker
+              value={picked}
+              onChange={setPicked}
+              placeholder={t("pickUser")}
+              exclude={[username]}
+            />
           </div>
           <Button
             className="ibl-button-primary"
-            disabled={!picked || busy || !userId}
+            disabled={!picked || busy || !userId || !events.length}
             onClick={() => void add()}
           >
             {busy ? (
@@ -101,6 +132,9 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
             )}
             {t("add")}
           </Button>
+          {choices.error ? (
+            <p className="text-destructive w-full text-xs">{t("eventsFailed")}</p>
+          ) : null}
         </div>
       ) : null}
       <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
@@ -115,26 +149,26 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
         ) : (
           <ul className="divide-y divide-gray-100">
             {watchers.map((w) => (
-              <li
-                key={`${w.groupId}-${w.id}`}
-                className="flex items-center gap-3 px-4 py-2.5 text-sm"
-              >
+              <li key={w.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                 <EntityAvatar name={displayName(w)} seed={w.username} size="sm" />
-                <span className="min-w-0 flex-1 truncate">
-                  <span className="font-medium text-gray-900">{displayName(w)}</span>
-                  <span className="text-muted-foreground ml-2 text-xs">{w.email}</span>
-                </span>
-                {w.events?.length ? (
-                  <span className="text-muted-foreground hidden text-xs sm:inline">
-                    {w.events.join(", ")}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">
+                    <span className="font-medium text-gray-900">{displayName(w)}</span>
+                    <span className="text-muted-foreground ml-2 text-xs">{w.email}</span>
                   </span>
-                ) : null}
+                  {/* What they receive, in the platform's words (D-60). */}
+                  <span className="text-muted-foreground block text-xs">
+                    {w.events?.length
+                      ? eventNames(w.events, choices.data).join(", ")
+                      : t("noEvents")}
+                  </span>
+                </span>
                 {isLiveAdmin ? (
                   <Button
                     variant="ghost"
                     size="icon-xs"
                     disabled={removeState.isLoading}
-                    onClick={() => void remove(w.groupId, w.id)}
+                    onClick={() => setRemoving(w)}
                     aria-label={t("remove")}
                   >
                     <X />
@@ -145,6 +179,17 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
           </ul>
         )}
       </div>
+      {/* Removing asks first (D-60). */}
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(o) => (o ? null : setRemoving(null))}
+        title={t("removeTitle", { name: removing ? displayName(removing) : "" })}
+        description={t("removeBody")}
+        confirmLabel={t("remove")}
+        destructive
+        loading={removeState.isLoading}
+        onConfirm={() => void remove()}
+      />
     </div>
   );
 }

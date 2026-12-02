@@ -9,7 +9,7 @@ FR-059).
   `"STU-12 · the pending invitations banner counts a new invitation"`.
 - One file per user story under `e2e/journeys/` (`auth`, `shell`, `home`, `students`, `courses`,
   `setup`, `member`, `devices`, `staff`, `grades`, `groups`, `messages`, `credentials`,
-  `reports`, `house`). Native journeys (NAT) live in the shell scripts (below).
+  `reports`, `house`). Native journeys (NAT) live in the shell scripts (below), except NAT-16, a browser journey.
 - Shared steps live in `e2e/helpers.ts`; a test opens pages with the helper that records which
   route it visited.
 

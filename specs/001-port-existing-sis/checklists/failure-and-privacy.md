@@ -11,43 +11,66 @@
 ## Exception and Recovery Flows
 
 - [ ] CHK001 Does the spec say what a person is told when a write never happens because an expiry sends them through sign-in (AUTH-16), or because another tab's platform switch moves them to that platform's home (AUTH-18)? The Edge Cases drop whatever was typed and not saved, and constitution III wants the failure shown where the person acted, an override or a record save among them. [Gap, Exception Flow, Spec §AUTH-16, §AUTH-18, §Edge Cases; Constitution III]
+  - Answered by AUTH-16, AUTH-18, Edge Cases and constitution VII: the SIS says the changes will be lost before it leaves (now a bar, by rei's decision).
 - [ ] CHK002 Does the spec define what the person sees when sign-in returns and the next request is again "not signed in"? AUTH-16 and FR-026 promise exactly one round trip; research R10's "shows an error instead of looping" is not in the spec. [Gap, Recovery, Spec §AUTH-16, §FR-026; research R10]
+  - Settled 2026-12-02: AUTH-16 opens the 401 page on a second "not signed in", never another trip; AUTH-19 lists 401.
 - [ ] CHK003 Are duplicate writes ruled out? Only GRP-19 and RPT-03 hold a second submit while a change is in flight, not Send (MSG-06, MSG-18), Issue (CRD-05, STU-48), Create (GRP-10, SET-19) or Generate Certificates (CRD-06); and when a write's answer is lost, ERR-04 offers Try Again without saying the write may already have gone through. [Gap, Exception Flow, Spec §GRP-19, §RPT-03, §MSG-18, §ERR-04]
+  - Settled 2026-12-02: FR-063 rules out a second submit in flight; ERR-04 and D-53 add that a send may have gone out.
 - [ ] CHK004 Is it required that a form keeps what was typed when its save or send fails? Setup (SET-27, D-63), Add (D-16), Add Many (D-17), the sample school (HOUSE-03) and the dialogs that "stay open" say so; the Record (STU-33), Term and Dates (CRS-39), Grading Policy (CRS-48), Course Email (MSG-06) and Announcement (MSG-18) don't. [Gap, Consistency, Spec §FR-021, §STU-33, §MSG-06, §MSG-18]
+  - Settled 2026-12-02: FR-062 keeps unsaved changes through a failed save or send.
 - [ ] CHK005 Are the partial outcomes of multi-step writes defined? STU-35 creates a field and then saves the record, STU-36 changes the field's choices first, and SET-19 deletes the new cohort group when its link fails, with nothing said if that delete fails too; STU-37 retries a failed cohort move on "the next Save", but nothing finds a student left in the old cohort group once the page is closed. [Gap, Exception Flow, Spec §STU-35, §STU-36, §STU-37, §SET-19]
+  - Settled 2026-12-02: SET-19 and STU-37 name what is left when a cohort step fails, and Save retries only the move.
 - [ ] CHK006 Does the spec say what a person sees when an override is sent but the learning platform never applies it? CRS-33 shows the change "once the learning platform applies it" and D-41 reports it as sent; neither a limit on the wait nor a failure state is defined. [Gap, Exception Flow, Spec §CRS-33, §D-41; Constitution III]
+  - Settled 2026-12-02: CRS-33 reloads what the learning platform holds and doesn't wait for the override (D-41).
 - [ ] CHK007 Is a time limit defined after which a read that hasn't answered fails with Try Again? FR-020 holds the page on the loading indicator until every first read answers; the DM's edX proxy times out at 20 s, but the spec bounds nothing else, D-31 and D-49 remove two specific endless spins, and SC-009's 30-second ceiling is a measure, not a behaviour. [Gap, Spec §FR-020, §D-31, §D-49, §SC-009, §Waiting on the Platform]
+  - Decided by rei 2026-12-02: a read gives up after 30 seconds (ERR-08, FR-021, D-118).
 
 ## Concurrent Edits and Data Integrity
 
 - [ ] CHK008 Are concurrent edits defined for the writes that replace a whole record? Only the school data refuses a stale save (SET-09, SET-25, CRS-41); the student record is read, merged and written whole, and group membership, cohort moves included, is written as one list, so a second admin's save can silently undo the first's. [Gap, Edge Case, Spec §Edge Cases, §STU-32, §GRP-18, §STU-37; data-model §People, §Groups and messages]
+  - Decided by rei 2026-12-02: record and group saves read again first and write only this admin's change (D-119); cohort moves change one membership (D-109).
 - [ ] CHK009 Is it stated what a Setup removal stores for the courses that used the removed term, period, room or subject, and how those courses read afterwards? SET-17 names the courses before the save but doesn't block it, and only grade levels say what happens next (SET-20: records keep the old value). [Gap, Edge Case, Spec §SET-17, §SET-20, §CRS-03, §D-64]
+  - Settled 2026-12-02: SET-17 keeps placed courses listed, reading "—" for a removed value; data-model says the same.
 
 ## Sign-In, Sessions and the Native Window
 
 - [ ] CHK010 Does the spec say whether this port ships with the sign-in weaknesses Follow-ups lists, as accepted risks with an owner, or waits for their fixes? The landing accepts any session it is handed (a crafted link signs a visitor in as someone else), identity sits in cookies shared across a parent domain, and sign-out removes the signal sibling apps watch; `/sso-login-complete` is the SIS's own route, and schools share devices. [Gap, Risk, Spec §Follow-ups Outside This Feature, §Route Inventory, §AUTH-06; Constitution IV]
+  - Settled 2026-12-02: the Follow-ups preamble says the port ships with them meanwhile.
 - [ ] CHK011 Is it required that the sign-in landing's address, which receives the session in its `data` parameter (contracts/routes.md, AUTH-06), stays out of the browser's history, server and error logs, analytics and the next page's referrer? FR-059 covers test evidence only. [Gap, Spec §Route Inventory, §FR-059; Constitution IV]
+  - Settled 2026-12-02: Follow-ups › Sign-out and sign-in lists the session in the landing's address and the history.
 - [ ] CHK012 Does the spec require that the page restored after sign-in (AUTH-02, AUTH-04, AUTH-13) be a plain same-origin path? Research R9 decides it, but no journey or requirement says it, so nothing in the spec stops the landing from sending a person to another site. [Gap, Spec §AUTH-02, §AUTH-04, §FR-026; research R9]
+  - Settled 2026-12-02: AUTH-02 ignores a saved page or return path that isn't a path on the SIS.
 - [ ] CHK013 Does NAT-10 bound which hosts open inside the native window of a release build? contracts/native-shell.md also admits `localhost` and every `*.iblai.app` and `*.iblai.org` host, and the spec doesn't say what such a page may reach of the shell (opening links, saving files). [Conflict, Security, Spec §NAT-10; contracts/native-shell.md §Navigation]
+  - Settled 2026-12-02: contracts/native-shell.md and D-76: localhost only in a dev run; only `*.iblai.app` pages reach the shell.
 
 ## Access to Student Records
 
 - [ ] CHK014 Is the privacy consequence of "a teacher is a platform admin in this version" stated and accepted? Under FR-013 every teacher then reads every student's record, Medical Notes, guardians and emergency contacts included (SET-34, STU-29). [Assumption, Spec §Assumptions, §FR-013, §SET-34, §STU-29]
+  - Settled 2026-12-02: Assumptions › Roles says every teacher, an admin, reads and changes every student's record.
 - [ ] CHK015 Is it intended that any member, another student included, can be made a student's guardian (STU-50: "any member but the student") and so receive copies of that student's notifications, and does the spec say what those copies carry, given FR-013 limits the record to admins and the student? [Ambiguity, Spec §STU-50, §FR-013, §D-60]
+  - Answered by STU-50, D-60 and data-model: any member but the student, receiving the student's notifications for the events the platform offers.
 - [ ] CHK016 Do STU-26 and STU-28 agree on who can read a deactivated member's record? The Deactivate dialog says the record "stays unreadable until reactivated", while STU-28 still opens it from a link for an admin. [Conflict, Spec §STU-26, §STU-28, §STF-15]
+  - Settled 2026-12-02: STU-28: the platform refuses an inactive member's record, shown as a failed read (FR-021).
 - [ ] CHK017 Is Key Entities' "admins write it, the student reads it" consistent with Waiting on the Platform, where the DM lets a student PUT their own demographics, school-record values included? If a student can change their Grade Level or Student ID outside the SIS, the spec doesn't say what the SIS treats as authoritative, or how such a change reaches the cohort group (STU-37) and the term report (GRD-07). [Conflict, Assumption, Spec §Key Entities, §Waiting on the Platform, §STU-37, §GRD-07]
+  - Settled 2026-12-02: Key Entities and Waiting › The student record say the student can write it and what that exposes.
 
 ## Data Exposure and Copies
 
 - [ ] CHK018 Does the spec carry constitution IV's rule against copying student records into browser storage, logs, analytics, error reports or third parties as a requirement? FR-004 covers records of the SIS's own and FR-059 covers test evidence only; where the SIS keeps typed palette text (SHELL-26) and dialog drafts (GRP-09), and whether the installable web app (NAT-16) caches anything on the device, are unstated. [Gap, Traceability, Spec §FR-004, §FR-059, §SHELL-26, §NAT-16; Constitution IV]
+  - Settled 2026-12-02: FR-004 carries constitution IV's list; typed text stays in the page's memory.
 - [ ] CHK019 Does the spec say that the school data is readable by anyone who knows the platform's key (its metadata GET is anonymous, Waiting on the Platform), and whether Setup tells admins so before they type the school's address, phone, rooms and terms? SET-05 and SET-08 are silent on it. [Gap, Spec §Waiting on the Platform, §SET-05, §SET-08; Constitution IV]
+  - Answered by Waiting › School data: the anonymous read waits on the platform, and the block holds no student record.
 - [ ] CHK020 If the course-report links turn out to be readable by anyone holding them (`consistency-and-tests.md` CHK011), does the spec say whether Reports keeps offering them (RPT-07) and the native apps keep opening them (NAT-11), given they hold rosters? [Gap, Spec §RPT-07, §NAT-11, §Waiting on the Platform]
+  - Settled 2026-12-02: Waiting › Course report downloads: the SIS keeps offering them to admins; the exposure is the learning platform's.
 - [ ] CHK021 Is "the platform's reason" bounded? ERR-01, CRS-34, MSG-07 and STU-17 show the platform's own words; the spec doesn't say which part of a refusal is shown, how long it may run, or that it is shown as plain text. [Clarity, Security, Spec §ERR-01, §CRS-34, §STU-17, §FR-021]
+  - Answered by FR-028, ERR-07 and D-88: a sentence meant for people, never a key, code, exception, id or object.
 - [ ] CHK022 Does the spec require the SIS's own CSV export (CRS-20's roster) to neutralise cells a spreadsheet would run as formulas, since names and emails come from the people themselves? [Gap, Security, Spec §CRS-20]
+  - Settled 2026-12-02: CRS-20 writes a formula-like roster cell as text (D-117).
 
 ## Notes
 
 - Scope, chosen 2026-12-01: failure and recovery (constitution III) and privacy and security (constitution IV), at lean depth. Consistency and test strategy are in `consistency-and-tests.md`; phone, language and accessibility, and per-journey clarity, are not covered.
+- Settled 2026-12-02 at the reviewer's request: each open item carries its settlement beneath it; ticking stays with the reviewer.
 - Mark items `[x]` only after review confirms the requirement-quality criterion is satisfied
 - Leave items unchecked when they still require clarification, correction, or reviewer evaluation
 - `/speckit-implement` reads checklist checkbox state as a gate and must not modify markers

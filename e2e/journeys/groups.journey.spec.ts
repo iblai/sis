@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { STUDENT, open, pickUser, seeded, toast } from "../helpers";
+import { ADMIN, STUDENT, open, pickUser, platformOf, seeded, skipUnless, toast } from "../helpers";
 
 /**
  * Groups journey — DM user groups on the throwaway platform: one group is
@@ -200,3 +200,53 @@ test.describe("groups journey — touch pass", () => {
     );
   });
 });
+
+test.describe("a group holding someone who has left the platform", () => {
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  test("GRP-26 · a group holding someone who has left the platform names them when the admin adds a member", async ({
+    page,
+  }) => {
+    const seed = seeded();
+    skipUnless(seed, "the seed (the setup project)");
+    const id = seed!.cohortGroupId;
+    // The DM refuses every change while a member has left: answered here, so nothing is written.
+    const writes: string[] = [];
+    await page.route(new RegExp(`/api/core/user-groups/${id}/(\\?|$)`), async (route) => {
+      if (route.request().method() === "GET") return route.fallback();
+      writes.push(route.request().method());
+      const left = (route.request().postDataJSON() as { users_to_set: number[] }).users_to_set[0];
+      await route.fulfill({
+        status: 400,
+        json: {
+          non_field_errors: [
+            `User with ID ${left} does not exist or does not belong to platform ${platformOf(page)}.`,
+          ],
+        },
+      });
+    });
+    const read = page.waitForResponse(
+      (r) =>
+        r.request().method() === "GET" &&
+        new RegExp(`/api/core/user-groups/${id}/\\?`).test(r.url()),
+    );
+    await open(page, `/groups/${id}`);
+    const users = ((await (await read).json()) as { users?: GroupMember[] }).users ?? [];
+    skipUnless(users.length, "a member in the seed's cohort group");
+    const first = users[0];
+    const name = [first.first_name, first.last_name].filter(Boolean).join(" ") || first.username;
+    const panel = page.locator("section").filter({ hasText: "Add a Member" });
+    await pickUser(page, panel.getByRole("button", { name: "Pick a member" }), ADMIN);
+    await panel.getByRole("button", { name: "Add", exact: true }).click();
+    await toast(
+      page,
+      `${name} is no longer on this platform. Remove them from the group, then try again.`,
+    );
+    expect(writes).toHaveLength(1);
+    await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+  });
+});
+
+type GroupMember = { id: number; username: string; first_name?: string; last_name?: string };

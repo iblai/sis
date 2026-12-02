@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
@@ -13,6 +14,7 @@ import { SimpleSelect, type SelectOption } from "@/components/sis/simple-select"
 import { WhereTip } from "@/components/sis/where-tip";
 import { useGateLoading } from "@/components/sis/page-gate";
 import { useAdminMode } from "@/components/sis/admin-mode";
+import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { useSession } from "@/hooks/use-session";
 import { useSisMetadata } from "@/hooks/use-sis-metadata";
 import { useToastError } from "@/hooks/use-toast-error";
@@ -22,11 +24,13 @@ import {
   useFieldDefinitionsQuery,
   usePutDemographicsMutation,
   useUpdateFieldMutation,
-  useUpdateUserGroupMutation,
+  useAddGroupLinkMutation,
+  useRemoveGroupLinkMutation,
   sisApi,
 } from "@/lib/sis/api";
+import { fieldErrors } from "@/lib/sis/errors";
 import { countryOptions, languageOptions } from "@/lib/sis/iso";
-import { withEveryField } from "@/lib/sis/demographics";
+import { ownChanges, withEveryField } from "@/lib/sis/demographics";
 import { RESIDENCE, RESIDENCE_FIELD, isEnrollmentStatus, isSeedSlug } from "@/lib/sis/seed";
 import { useDispatch } from "react-redux";
 import type { IblaiAppDispatch } from "@/store/iblai-store";
@@ -55,18 +59,23 @@ export function RecordForm({
   const record = useDemographicsQuery({ platformKey: tenantKey, username });
   // The field list is an admin read; a student sees the values their own record holds.
   const fields = useFieldDefinitionsQuery(tenantKey, { skip: !isAdmin });
+  // A cohort move that failed waits here for the next Save, across the reload a save brings (D-59).
+  const [unmovedFrom, setUnmovedFrom] = useState<string | null>(null);
   useGateLoading(record.isLoading || fields.isLoading);
-  if (record.error) return <LoadError error={record.error} />;
-  if (!record.data) return null;
+  // A refetch that fails keeps the form, so what was typed stays to copy (AUTH-16, AUTH-18).
+  if (!record.data) return record.error ? <LoadError error={record.error} /> : null;
   return (
     <RecordFormFields
-      key={record.data.updated_at}
+      // A save, or a switch of mode, starts over from the stored values (STU-20).
+      key={`${record.data.updated_at}:${readOnly}`}
       username={username}
       link={link}
       record={record.data}
       definitions={isAdmin ? fields.data : null}
-      fieldsError={fields.error}
+      fieldsError={fields.data ? undefined : fields.error}
       readOnly={readOnly}
+      unmovedFrom={unmovedFrom}
+      onUnmoved={setUnmovedFrom}
     />
   );
 }
@@ -78,6 +87,8 @@ function RecordFormFields({
   definitions: allDefinitions,
   fieldsError,
   readOnly,
+  unmovedFrom,
+  onUnmoved,
 }: {
   username: string;
   link?: UserPlatformLink;
@@ -86,21 +97,25 @@ function RecordFormFields({
   definitions?: FieldDefinition[] | null;
   fieldsError: unknown;
   readOnly: boolean;
+  /** The level a failed cohort move left the student in ("" for none), retried by the next Save. */
+  unmovedFrom: string | null;
+  onUnmoved: (from: string | null) => void;
 }) {
   const t = useTranslations("students.record");
   const tf = useTranslations("students.fields");
   const ts = useTranslations("students.enrollmentStatus");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const { tenantKey } = useSession();
+  const { tenantKey, href } = useSession();
   const toastError = useToastError();
   const dispatch = useDispatch<IblaiAppDispatch>();
   const { meta, isLoading: metaLoading } = useSisMetadata();
   useGateLoading(metaLoading);
-  const [save, saveState] = usePutDemographicsMutation();
-  const [createField, createState] = useCreateFieldMutation();
-  const [updateField, updateState] = useUpdateFieldMutation();
-  const [updateGroup] = useUpdateUserGroupMutation();
+  const [save] = usePutDemographicsMutation();
+  const [createField] = useCreateFieldMutation();
+  const [updateField] = useUpdateFieldMutation();
+  const [addLink] = useAddGroupLinkMutation();
+  const [removeLink] = useRemoveGroupLinkMutation();
   const [base, setBase] = useState<Record<BaseField, string>>({
     date_of_birth: previous.date_of_birth ?? "",
     gender: previous.gender ?? "",
@@ -108,10 +123,17 @@ function RecordFormFields({
     nationality: previous.nationality ?? "",
   });
   const [custom, setCustom] = useState<Record<string, unknown>>(previous.custom_fields ?? {});
+  // Leaving or reloading with changes asks first (SHELL-38).
+  useUnsavedChanges(
+    !readOnly &&
+      ((Object.keys(base) as BaseField[]).some((k) => base[k] !== (previous[k] ?? "")) ||
+        Object.entries(custom).some(([k, v]) => v !== previous.custom_fields?.[k])),
+  );
   const setBaseField = (key: BaseField) => (value: string) =>
     setBase((b) => ({ ...b, [key]: value }));
   const residence = custom[RESIDENCE];
-  const busy = saveState.isLoading || createState.isLoading || updateState.isLoading;
+  // The whole save — the fresh read and the cohort move too — so a second click sends nothing.
+  const [busy, setBusy] = useState(false);
 
   const lists = useMemo(
     () => ({
@@ -147,44 +169,79 @@ function RecordFormFields({
     }));
   };
 
+  // Only the student's own membership changes, so another admin's change to either group stays (D-109).
   const moveCohort = async (from: string | undefined, next: string | undefined) => {
     if (!meta || !link || from === next) return;
     const levelOf = (name?: string) => meta.gradeLevels.find((g) => g.name === name);
-    const steps = [
-      [levelOf(from)?.groupId, false],
-      [levelOf(next)?.groupId, true],
-    ] as const;
-    for (const [groupId, add] of steps) {
-      if (!groupId) continue;
-      const group = await dispatch(
-        sisApi.endpoints.userGroup.initiate(groupId, { forceRefetch: true }),
+    const oldGroup = levelOf(from)?.groupId;
+    const newGroup = levelOf(next)?.groupId;
+    if (oldGroup) {
+      const links = await dispatch(
+        sisApi.endpoints.groupLinks.initiate(
+          { groupId: oldGroup, platformKey: tenantKey, query: username },
+          { forceRefetch: true, subscribe: false },
+        ),
       ).unwrap();
-      const ids = new Set((group.users ?? []).map((u) => u.id));
-      if (add) ids.add(link.user_id);
-      else ids.delete(link.user_id);
-      await updateGroup({ id: groupId, body: { users_to_set: [...ids] } }).unwrap();
+      const own = links.results.find((l) => l.user_id === link.user_id);
+      if (own)
+        await removeLink({ linkId: own.id, groupId: oldGroup, platformKey: tenantKey }).unwrap();
+    }
+    if (newGroup) {
+      await addLink({ groupId: newGroup, platformKey: tenantKey, userId: link.user_id }).unwrap();
     }
   };
 
+  const labelOf = (slug: string) =>
+    isSeedSlug(slug) ? tf(slug) : (definitions.find((f) => f.slug === slug)?.name ?? slug);
+
   const submit = async () => {
+    // A required field left empty is named in the SIS's words, and nothing is sent (D-66).
+    const missing = definitions.find(
+      (f) =>
+        f.required &&
+        (custom[f.slug] === undefined || custom[f.slug] === null || custom[f.slug] === ""),
+    );
+    if (missing) {
+      toast.error(t("required", { field: labelOf(missing.slug) }));
+      return;
+    }
     // The DM refuses a slug it has no definition for; the first value picked creates the field.
     const noResidenceField = allDefinitions && !allDefinitions.some((f) => f.slug === RESIDENCE);
-    const customFields =
-      noResidenceField && !residence
-        ? Object.fromEntries(Object.entries(custom).filter(([slug]) => slug !== RESIDENCE))
-        : custom;
-    // The DM's text fields refuse null; only the date takes it.
-    const body: Partial<Demographics> = {
-      gender: base.gender,
-      ethnicity: previous.ethnicity ?? "",
-      date_of_birth: base.date_of_birth || null,
-      primary_language: base.primary_language,
-      country_of_birth: previous.country_of_birth ?? "",
-      nationality: base.nationality,
-      disability_status: previous.disability_status ?? "",
-      custom_fields: withEveryField(customFields, definitions),
-    };
     try {
+      // The record as it stands now, so another admin's change to a field left alone stays (D-119).
+      const current = await dispatch(
+        sisApi.endpoints.demographics.initiate(
+          { platformKey: tenantKey, username },
+          { forceRefetch: true, subscribe: false },
+        ),
+      ).unwrap();
+      const opened = (r: Demographics) => ({
+        date_of_birth: r.date_of_birth ?? "",
+        gender: r.gender ?? "",
+        primary_language: r.primary_language ?? "",
+        nationality: r.nationality ?? "",
+      });
+      const baseNow = ownChanges(opened(current), opened(previous), base);
+      const customNow = ownChanges(
+        current.custom_fields ?? {},
+        previous.custom_fields ?? {},
+        custom,
+      );
+      const customFields =
+        noResidenceField && !residence
+          ? Object.fromEntries(Object.entries(customNow).filter(([slug]) => slug !== RESIDENCE))
+          : customNow;
+      // The DM's text fields refuse null; only the date takes it.
+      const body: Partial<Demographics> = {
+        gender: baseNow.gender,
+        ethnicity: current.ethnicity ?? "",
+        date_of_birth: baseNow.date_of_birth || null,
+        primary_language: baseNow.primary_language,
+        country_of_birth: current.country_of_birth ?? "",
+        nationality: baseNow.nationality,
+        disability_status: current.disability_status ?? "",
+        custom_fields: withEveryField(customFields, definitions),
+      };
       if (noResidenceField && residence) {
         await createField({ platformKey: tenantKey, body: RESIDENCE_FIELD }).unwrap();
       }
@@ -201,22 +258,35 @@ function RecordFormFields({
         }
       }
       await save({ platformKey: tenantKey, username, body }).unwrap();
-      await moveCohort(
-        previous.custom_fields?.grade_level as string | undefined,
-        custom.grade_level as string | undefined,
-      );
-      toast.success(t("saved"));
     } catch (err) {
-      toastError(err);
+      // A value the platform refuses is named by its field (D-66).
+      const [named] = fieldErrors(err);
+      if (!named) toastError(err);
+      else if (/required/i.test(named[1])) toast.error(t("required", { field: labelOf(named[0]) }));
+      else toast.error(t("refused", { field: labelOf(named[0]), reason: named[1] }));
+      return;
+    }
+    const from = unmovedFrom ?? (previous.custom_fields?.grade_level as string | undefined) ?? "";
+    try {
+      await moveCohort(from, custom.grade_level as string | undefined);
+      onUnmoved(null);
+      toast.success(t("saved"));
+    } catch {
+      onUnmoved(from);
+      toast.error(t("moveFailed"));
     }
   };
 
   return (
     <form
+      // The SIS names a missing required field itself, never a browser bubble (D-66).
+      noValidate
       className="space-y-6 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4 md:p-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!readOnly) void submit();
+        if (readOnly || busy) return;
+        setBusy(true);
+        void submit().finally(() => setBusy(false));
       }}
     >
       {readOnly ? null : (
@@ -289,8 +359,18 @@ function RecordFormFields({
               />
             </Field>
           ))
+        ) : fieldsError ? (
+          <LoadError error={fieldsError} className="sm:col-span-2" />
         ) : definitions.length === 0 ? (
-          <p className="text-muted-foreground text-sm sm:col-span-2">{t("noFields")}</p>
+          <p className="text-muted-foreground text-sm sm:col-span-2">
+            {t.rich("noFields", {
+              setup: (chunks) => (
+                <Link href={href("/setup?tab=fields")} className="underline">
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
         ) : (
           definitions.map((f) => (
             <CustomField
@@ -304,10 +384,10 @@ function RecordFormFields({
           ))
         )}
       </fieldset>
-      {fieldsError ? <LoadError error={fieldsError} /> : null}
       {readOnly ? null : (
         <div className="flex justify-end">
-          <Button type="submit" className="ibl-button-primary" disabled={busy}>
+          {/* No Save over definitions that couldn't be read (D-59). */}
+          <Button type="submit" className="ibl-button-primary" disabled={busy || !!fieldsError}>
             {busy ? <Spinner size="sm" className="size-4 text-current" /> : null}
             {tc("save")}
           </Button>

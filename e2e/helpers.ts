@@ -108,10 +108,13 @@ export async function open(
     await page.waitForURL((url) => /\/platform\/[^/]+/.test(url.pathname), { timeout: 30_000 });
   const dialog = !(waitFor instanceof RegExp || typeof waitFor === "string");
   if (!dialog) await ready(page, waitFor);
-  else
+  else {
     await expect(page.getByRole("dialog", { name: waitFor.dialog })).toBeVisible({
       timeout: 60_000,
     });
+    const loading = page.locator('[data-page-gate="loading"]:not([data-inline])');
+    expect(await loading.count(), "the dialog showed before its page (FR-020)").toBe(0);
+  }
   const info = test.info();
   // "<path landed on> <ms> <path asked for>", read by e2e/run-report.ts.
   info.annotations.push({
@@ -129,6 +132,15 @@ export async function open(
 
 /** No WCAG 2.1 AA violation on the page as it stands, an open dialog included; nothing excluded. */
 export async function expectAccessible(page: Page) {
+  // A dialog still fading in is measured against its half-drawn overlay: let it finish first.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {})),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();

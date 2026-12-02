@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Search, UserCog, UserPlus } from "lucide-react";
 import { InviteUserDialog } from "@iblai/iblai-js/web-containers";
@@ -25,7 +25,7 @@ import { StatusPill } from "@/components/sis/status-pill";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
-import { PageGate } from "@/components/sis/page-gate";
+import { OnceShown, PageGate } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { usePlatformUsersQuery } from "@/lib/sis/api";
@@ -47,9 +47,11 @@ function StaffView() {
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const { tenantKey, href } = useSession();
+  // The invite flag changes the address in place: a navigation would mount the page, and its gate, again.
+  const setFlag = (search: string) =>
+    window.history.replaceState(null, "", href(`/staff${search}`));
   const isLiveAdmin = useIsLiveAdmin();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -65,7 +67,8 @@ function StaffView() {
   const rows = (data?.results ?? []).filter((u) => roleOf(u) !== "student");
   const inviteOpen = searchParams.get("invite") === "1";
   // On a single page the rows kept are the whole list; across pages the server counts every member.
-  const count = data && !data.next_page && !data.previous_page ? rows.length : (data?.count ?? 0);
+  const onePage = !!data && !data.next_page && !data.previous_page;
+  const count = onePage ? rows.length : (data?.count ?? 0);
 
   return (
     <PageGate loading={isLoading}>
@@ -76,11 +79,7 @@ function StaffView() {
         description={t("description")}
         actions={
           isLiveAdmin ? (
-            <Button
-              size="sm"
-              className="ibl-button-primary"
-              onClick={() => router.replace(href("/staff?invite=1"))}
-            >
+            <Button size="sm" className="ibl-button-primary" onClick={() => setFlag("?invite=1")}>
               <UserPlus data-icon="inline-start" /> {t("invite")}
             </Button>
           ) : null
@@ -107,8 +106,9 @@ function StaffView() {
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<UserCog strokeWidth={1.75} />}
-            title={q ? t("empty.noMatch") : t("empty.title")}
-            description={q ? undefined : t("empty.body")}
+            // "Yet" only when every member fit on one page (D-104).
+            title={q ? t("empty.noMatch") : onePage ? t("empty.title") : t("empty.onPage")}
+            description={q || !onePage ? undefined : t("empty.body")}
             className="m-4 md:m-6"
           />
         ) : (
@@ -152,6 +152,7 @@ function StaffView() {
         )}
       </div>
       <PaginationBar
+        failed={!!error}
         data={{
           count,
           next_page: data?.next_page ?? null,
@@ -163,11 +164,9 @@ function StaffView() {
         onPageChange={setPage}
         label={t("countLabel")}
       />
-      <InviteUserDialog
-        isOpen={inviteOpen}
-        onClose={() => router.replace(href("/staff"))}
-        tenant={tenantKey}
-      />
+      <OnceShown>
+        <InviteUserDialog isOpen={inviteOpen} onClose={() => setFlag("")} tenant={tenantKey} />
+      </OnceShown>
     </PageGate>
   );
 }

@@ -34,22 +34,34 @@ describe("gpa", () => {
     expect(r.gpa).toBe(Math.round(((4 + 1.5 + 4) / 3.5) * 100) / 100);
     expect(r.excluded).toBe(0);
   });
-  it("excludes sections without a letter, credits or a known letter", () => {
+  it("names each course it leaves out, and why (D-102)", () => {
     const r = gpa(
       [
-        { letter: null, credits: 1 },
-        { letter: "A" },
-        { letter: "A", credits: 0 },
-        { letter: "Z", credits: 1 },
-        { letter: "B", credits: 1 },
+        { name: "Art", letter: null, credits: 1 },
+        { name: "Bio", letter: null, percent: 0.42, credits: 1 },
+        { name: "Chem", letter: "A" },
+        { name: "Drama", letter: "A", credits: 0 },
+        { name: "Econ", letter: "Z", credits: 1 },
+        { name: "French", letter: "B", credits: 1 },
       ],
       scale,
     );
-    expect(r.excluded).toBe(4);
+    expect(r.leftOut).toEqual([
+      { name: "Art", reason: "noGrade" },
+      { name: "Bio", reason: "noLetter" },
+      { name: "Chem", reason: "noCredits", letter: "A" },
+      { name: "Drama", reason: "noCredits", letter: "A" },
+      { name: "Econ", reason: "noScaleLetter", letter: "Z" },
+    ]);
+    expect(r.excluded).toBe(5);
     expect(r.gpa).toBe(3);
   });
+  it("matches letters to the scale ignoring case either way", () => {
+    expect(gpa([{ letter: "a", credits: 1 }], { a: 4 }).gpa).toBe(4);
+    expect(gpa([{ letter: "A", credits: 1 }], { a: 4 }).gpa).toBe(4);
+  });
   it("is null when nothing counted", () => {
-    expect(gpa([], scale)).toEqual({ gpa: null, credits: 0, excluded: 0 });
+    expect(gpa([], scale)).toEqual({ gpa: null, credits: 0, leftOut: [], excluded: 0 });
   });
 });
 

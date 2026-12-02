@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  credentialStatus,
+  enrollmentModeKey,
   nameOf,
   avatarColor,
   displayName,
@@ -55,12 +57,29 @@ describe("numbers", () => {
   });
 });
 
+describe("codes in words", () => {
+  it("names a listed enrollment mode, ignoring case, and calls anything else Other (D-100)", () => {
+    expect(enrollmentModeKey("verified")).toBe("verified");
+    expect(enrollmentModeKey("AUDIT")).toBe("audit");
+    expect(enrollmentModeKey("no-id-professional")).toBe("no-id-professional");
+    expect(enrollmentModeKey("audit_passing")).toBe("other");
+    expect(enrollmentModeKey(undefined)).toBe("other");
+  });
+});
+
 describe("names", () => {
   it("builds initials", () => {
     expect(initials("Ada Lovelace")).toBe("AL");
     expect(initials("Ada")).toBe("AD");
     expect(initials("   ")).toBe("?");
     expect(initials(null)).toBe("?");
+  });
+  it("keeps whole characters in initials (D-90)", () => {
+    expect(initials("🎓 Club")).toBe("🎓C");
+    expect(initials("Club 🎓")).toBe("C🎓");
+    expect(initials("Ñandú")).toBe("ÑA");
+    expect(initials("Ñandu")).toBe("ÑA");
+    expect(initials("👨‍👩‍👧")).toBe("👨‍👩‍👧");
   });
   it("picks a display name from whatever is there", () => {
     expect(displayName({ full_name: "Ada L", username: "ada" })).toBe("Ada L");
@@ -96,5 +115,22 @@ describe("nameOf", () => {
     expect(nameOf({ course_id: "x" })).toBeNull();
     expect(nameOf("")).toBeNull();
     expect(nameOf(null)).toBeNull();
+  });
+});
+
+describe("credentialStatus", () => {
+  const now = new Date("2099-06-01T12:00:00Z");
+  it("is revoked whatever the date, expired once its expiry has passed, else valid (D-13)", () => {
+    expect(credentialStatus({ revoked: true, expires: "2000-01-01T00:00:00Z" }, now)).toBe(
+      "revoked",
+    );
+    expect(credentialStatus({ revoked: false, expires: "2099-06-01T11:59:59Z" }, now)).toBe(
+      "expired",
+    );
+    expect(credentialStatus({ expires: "2099-06-01T12:00:00Z" }, now)).toBe("expired");
+    expect(credentialStatus({ expires: "2099-06-02T00:00:00Z" }, now)).toBe("valid");
+    expect(credentialStatus({ expires: null }, now)).toBe("valid");
+    expect(credentialStatus({ expires: "not a date" }, now)).toBe("valid");
+    expect(credentialStatus({})).toBe("valid");
   });
 });

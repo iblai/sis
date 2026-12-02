@@ -21,7 +21,7 @@ export function Panel({
   bodyClassName,
 }: {
   title: ReactNode;
-  /** Plain-text title, used to name the info tip for screen readers. */
+  /** Plain-text title naming the info tip, when `title` isn't a string. */
   titleText?: string;
   /** One short sentence explaining what the panel shows. */
   info?: ReactNode;
@@ -35,6 +35,7 @@ export function Panel({
 }) {
   const t = useTranslations("dashboard");
   const tf = useTranslations("fields");
+  const name = titleText ?? (typeof title === "string" ? title : undefined);
   return (
     <section
       className={cn(
@@ -48,9 +49,7 @@ export function Panel({
             <span className="truncate">{title}</span>
             {info ? (
               <InfoTip
-                label={
-                  titleText == null ? t("panel.aboutThisPanel") : tf("about", { label: titleText })
-                }
+                label={name == null ? t("panel.aboutThisPanel") : tf("about", { label: name })}
               >
                 {info}
               </InfoTip>

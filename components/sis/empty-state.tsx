@@ -11,7 +11,8 @@ export function EmptyState({
   className,
 }: {
   icon?: ReactNode;
-  title: ReactNode;
+  /** None when the page's own heading already names the state. */
+  title?: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
@@ -28,9 +29,11 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+      {title ? <h2 className="text-base font-semibold text-gray-900">{title}</h2> : null}
       {description ? (
-        <p className="text-muted-foreground mt-1 max-w-sm text-sm">{description}</p>
+        <p className={cn("text-muted-foreground max-w-sm text-sm", title && "mt-1")}>
+          {description}
+        </p>
       ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>

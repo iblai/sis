@@ -1,3 +1,4 @@
+import { cloneElement, isValidElement, type ReactElement } from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
@@ -43,18 +44,19 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  render,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return (
-    <ButtonPrimitive
-      data-slot="button"
-      className={cn(buttonVariants({ variant, size, className }))}
-      // Rendered as a link (`render={<Link/>}` / `<a/>`) the element is not a
-      // native <button>; tell Base UI so it neither warns nor forces `type`.
-      nativeButton={props.render ? false : undefined}
-      {...props}
-    />
-  )
+  const classes = cn(buttonVariants({ variant, size, className }))
+  // Rendered as a link (`render={<Link/>}`) it navigates: a plain link, never
+  // role="button", so it reads as one and opens in a new tab (D-02).
+  if (isValidElement(render))
+    return cloneElement(render as ReactElement<Record<string, unknown>>, {
+      ...props,
+      className: classes,
+      "data-slot": "button",
+    })
+  return <ButtonPrimitive data-slot="button" className={classes} render={render} {...props} />
 }
 
 export { Button, buttonVariants }

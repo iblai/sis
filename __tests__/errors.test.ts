@@ -1,17 +1,93 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  blockingUserId,
   detailFromBody,
   errorMessage,
   errorStatus,
   failureText,
+  fieldErrors,
+  importRefusal,
+  peopleWords,
   throttleWaitMs,
 } from "../lib/sis/errors";
 
+describe("peopleWords", () => {
+  it("keeps a sentence meant for people (FR-028)", () => {
+    expect(peopleWords("Course email isn’t enabled for this course.")).toBe(
+      "Course email isn’t enabled for this course.",
+    );
+    expect(peopleWords("  ")).toBe("");
+    expect(peopleWords(undefined)).toBe("");
+  });
+  it("drops keys, classes, objects, ids and codes (ERR-07)", () => {
+    for (const raw of [
+      "UserPlatformLinkView: Invalid user. {'user_id': 7}",
+      "non_field_errors: The fields name, platform must make a unique set.",
+      "Invalid user [7]",
+      "Traceback (most recent call last)",
+      "User with ID 4242 was not found",
+      "Request failed with status code 500",
+      "<html>Bad Gateway</html>",
+    ])
+      expect(peopleWords(raw)).toBe("");
+  });
+});
+
+describe("fieldErrors", () => {
+  it("lists the fields a DM validation refusal names, and nothing for any other error (D-66)", () => {
+    const refusal = {
+      status: 400,
+      detail: "",
+      data: {
+        error: "Validation failed",
+        details: { enrollment_status: "Field ’enrollment_status’ is required.", tags: ["Bad", 3] },
+      },
+    };
+    expect(fieldErrors(refusal)).toEqual([
+      ["enrollment_status", "Field ’enrollment_status’ is required."],
+      ["tags", "Bad"],
+    ]);
+    expect(fieldErrors({ status: 400, detail: "", data: { details: ["not a map"] } })).toEqual([]);
+    expect(fieldErrors({ status: 500, detail: "", data: "<html>" })).toEqual([]);
+    expect(fieldErrors(undefined)).toEqual([]);
+  });
+});
+
+describe("importRefusal", () => {
+  it("tells a non-member in the file from an import that is off, and passes anything else (D-24)", () => {
+    expect(importRefusal({ status: 403, detail: "User not on this platform." })).toBe("nonMember");
+    expect(importRefusal({ status: 403, detail: "" })).toBe("importOff");
+    expect(importRefusal({ status: 403, detail: "You do not have permission." })).toBe("importOff");
+    expect(importRefusal({ status: 500, detail: "User not on this platform." })).toBeNull();
+    expect(importRefusal(undefined)).toBeNull();
+  });
+});
+
+describe("blockingUserId", () => {
+  it("reads the user a group change was refused for (D-82), and nothing else", () => {
+    const refusal = detailFromBody({
+      non_field_errors: ["User with ID 4321 does not exist or does not belong to platform acme."],
+    });
+    expect(blockingUserId({ status: 400, detail: refusal })).toBe(4321);
+    expect(blockingUserId({ status: 400, detail: "Group name taken." })).toBeNull();
+    expect(blockingUserId(undefined)).toBeNull();
+  });
+});
+
 describe("failureText", () => {
-  const words = { network: "No connection", forbidden: "No permission", generic: "Went wrong" };
+  const words = {
+    network: "No connection",
+    timeout: "No answer in time",
+    forbidden: "No permission",
+    generic: "Went wrong",
+  };
   it("says no connection, a refusal, the platform's reason or the fallback (D-53)", () => {
     expect(failureText({ status: "FETCH_ERROR", detail: "" }, words)).toBe("No connection");
+    expect(failureText({ status: "TIMEOUT_ERROR", detail: "" }, words)).toBe("No answer in time");
+    expect(
+      failureText({ status: 500, detail: "UserPlatformLinkView: Invalid user. {}" }, words),
+    ).toBe("Went wrong");
     expect(failureText({ status: 403, detail: "Nope." }, words)).toBe("No permission");
     expect(failureText({ status: 500, detail: "Database down." }, words)).toBe("Database down.");
     expect(failureText({ status: 500, detail: "" }, words)).toBe("Went wrong");
@@ -43,11 +119,16 @@ describe("detailFromBody", () => {
       "Validation failed",
     );
   });
-  it("names the field of a DRF field error", () => {
-    expect(detailFromBody({ name: ["This field is required."] })).toBe(
-      "name: This field is required.",
+  it("names a DRF field error by its label, in the SIS's words (ERR-07)", () => {
+    expect(detailFromBody({ name: ["This field is required."] })).toBe("Name: required.");
+    expect(detailFromBody({ name: ["Ensure this field has no more than 255 characters."] })).toBe(
+      "Name: up to 255 characters.",
     );
-    expect(detailFromBody({ count: 3, slug: "taken" })).toBe("slug: taken");
+    expect(detailFromBody({ first_name: ["This field may not be blank."] })).toBe(
+      "First name: required.",
+    );
+    expect(detailFromBody({ non_field_errors: ["The dates overlap."] })).toBe("The dates overlap.");
+    expect(detailFromBody({ count: 3, slug: "taken" })).toBe("Slug: taken");
   });
   it("says nothing for an HTML page, an empty body or only non-string fields", () => {
     expect(detailFromBody("<html>500</html>")).toBe("");

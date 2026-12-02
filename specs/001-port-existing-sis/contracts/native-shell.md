@@ -21,11 +21,13 @@ holds no app logic (constitution Platform & Stack Constraints).
 
 | Target                                                                | Desktop                              | iOS, Android                                      |
 | --------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------- |
-| the SIS host, `*.iblai.app`, `*.iblai.org`, `*.stripe.com`, localhost | in the window                        | in the web view                                   |
+| the SIS host (localhost only when a dev run points there), `*.iblai.app`, `*.iblai.org`, `*.stripe.com` | in the window                        | in the web view                                   |
 | any other site                                                        | the system browser (D-76)            | the system browser                                |
 | a URL without a host (`about:`, `data:`, `blob:`)                     | never in the window                  | never in the web view                             |
 | a new-window request (`target=_blank`, `window.open`)                 | the system browser (D-74)            | the system browser (D-74)                         |
 | a download                                                            | saved to the user's downloads (D-75) | handed to the system's save or share sheet (D-75) |
+
+Pages on `*.iblai.app` may ask the shell to open a link in the system browser or a window; the sign-in app's Google and Apple buttons use it on phones (NAT-08). No other site reaches the shell in a release build.
 
 ## Sign-in
 

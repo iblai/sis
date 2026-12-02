@@ -2,7 +2,13 @@ import { fetchBaseQuery, type BaseQueryFn, type FetchArgs } from "@reduxjs/toolk
 import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { signIn, signInWorked } from "@/lib/iblai/sign-in";
 import { isSampleOrg } from "@/lib/iblai/house-journeys";
-import { readCurrentTenantKey, tenantKeyFromPath, tenantMismatch } from "@/lib/iblai/tenant";
+import { forcedLeave } from "@/lib/iblai/forced-leave";
+import {
+  readCurrentTenantKey,
+  readTenants,
+  tenantKeyFromPath,
+  tenantMismatch,
+} from "@/lib/iblai/tenant";
 import { detailFromBody, throttleWaitMs, type SisApiError } from "./errors";
 import { sampleResponse } from "./sample/respond";
 
@@ -33,8 +39,13 @@ export function makeBaseQuery(
   return async (args, api, extra) => {
     if (typeof window !== "undefined") {
       const pathname = window.location.pathname;
-      if (tenantMismatch(pathname, readCurrentTenantKey())) {
-        window.location.href = "/";
+      const current = readCurrentTenantKey();
+      if (tenantMismatch(pathname, current)) {
+        // With unsaved changes the page first says they will be lost, and waits (AUTH-18).
+        const named = readTenants().find((t) => t.key === current);
+        forcedLeave({ kind: "platform", platform: named?.platform_name || current }, () => {
+          window.location.href = "/";
+        });
         // No detail: the caller's translated fallback shows while the navigation lands.
         return { error: { status: "CUSTOM_ERROR", detail: "" } };
       }
@@ -46,15 +57,20 @@ export function makeBaseQuery(
         return { error: { status: "SAMPLE", detail: "" } };
       }
     }
-    let result = await raw(args, api, extra);
-    // A throttled call is retried twice: the wait the backend names, then twice that.
+    // A read gives up after 30 seconds; a write is never cut short (ERR-08, D-118).
+    const request = typeof args === "string" ? { url: args } : args;
+    const sent =
+      (request.method ?? "GET").toUpperCase() === "GET" ? { ...request, timeout: 30_000 } : request;
+    let result = await raw(sent, api, extra);
+    // A throttled call is retried twice: the wait the backend names, then twice that; the waits
+    // don't count toward a read's 30 seconds.
     for (let attempt = 1; attempt <= 2 && result.error?.status === 429; attempt++) {
       const wait = throttleWaitMs(
         result.meta?.response?.headers.get("Retry-After"),
         detailFromBody(result.error.data),
       );
       await new Promise((resolve) => setTimeout(resolve, wait * attempt));
-      result = await raw(args, api, extra);
+      result = await raw(sent, api, extra);
     }
     if (result.error) {
       const { data } = result.error;

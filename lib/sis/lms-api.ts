@@ -15,10 +15,13 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
 import config from "@/lib/iblai/config";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
+import { isSampleOrg } from "@/lib/iblai/house-journeys";
 import { makeBaseQuery } from "./base-query";
 import { errorStatus } from "./errors";
 import { qs } from "./qs";
 import { roleMembers } from "./roles";
+import { SAMPLE_ORG } from "./sample/school";
+import { courseRunParts } from "./sections";
 import type {
   CourseHomeMetadata,
   CourseRole,
@@ -171,10 +174,14 @@ export const lmsApi = createApi({
       },
       invalidatesTags: (_r, _e, a) => [{ type: "Roster", id: a.courseId }],
     }),
-    /** A user's enrollments in the courses the caller staffs. */
-    userEnrollments: b.query<LmsEnrollment[], string>({
-      query: (username) => `/api/enrollment/v1/enrollment${qs({ user: username })}`,
-      providesTags: (_r, _e, username) => [{ type: "Enrollment", id: username }],
+    /** A user's enrollments in this platform's courses: the API answers for every platform (D-46). */
+    userEnrollments: b.query<LmsEnrollment[], { username: string; org: string }>({
+      query: ({ username }) => `/api/enrollment/v1/enrollment${qs({ user: username })}`,
+      transformResponse: (rows: LmsEnrollment[], _meta, { org }) => {
+        const want = isSampleOrg(org) ? SAMPLE_ORG : org;
+        return rows.filter((e) => courseRunParts(e.course_details.course_id)?.org === want);
+      },
+      providesTags: (_r, _e, { username }) => [{ type: "Enrollment", id: username }],
     }),
     /** Progress of one student (`studentId` numeric, needs course staff) or of the caller. */
     progress: b.query<Progress, { courseId: string; studentId?: number }>({

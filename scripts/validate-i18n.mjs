@@ -42,7 +42,13 @@ report(
 );
 
 // 2. Vocabulary: the words we never show, and ASCII apostrophes.
-const FORBIDDEN = [/\btenant/i, /\bpupils?\b/i, /\bsections?\b/i, /\bclass periods?\b/i];
+const FORBIDDEN = [
+  /\btenant/i,
+  /\bpupils?\b/i,
+  /\bsections?\b/i,
+  /\bclass periods?\b/i,
+  /\bskills ai\b/i,
+];
 report(
   "entries use forbidden wording or an ASCII apostrophe",
   Object.entries(en).filter(
@@ -56,7 +62,7 @@ const PROSE_KEY = [
   /^(where|auth)\./,
   /^errors\.(?!goHome$|signInAgain$|code$)/,
   /(^|\.)(description|body|bodyNamed|fallbackBody|info|hint|note|empty|noMatch|placeholder|cached|countLabel|previewCount|groupSize|searching|typeToSearch|clickToEdit|loading|showing|groupName|defaultComment|revokeDefaultReason|conflict|roleRefused|invalidVersion|errorGeneric|errorLoadTitle|mine|weightTotal|pendingInvitations)$/,
-  /(Hint|Body|Note|Placeholder|Started|Requested|Granted|Added|Removed|Missing|Created|Updated|Scheduled)$/,
+  /(Hint|Body|Note|Placeholder|Started|Requested|Granted|Added|Removed|Missing|Created|Updated|Scheduled|Failed)$/,
   /(^|\.)(pick|no)[A-Z]\w*$/,
   /\.empty\./,
   /^palette\.to[A-Z]/,
@@ -68,16 +74,19 @@ const PROSE_KEYS = new Set([
   "courses.selfPaced",
   "reports.expires",
   "students.importDialog.preview",
+  "students.importDialog.lineInvalid",
+  "common.pageTitle",
   "gradebook.flagOff.title",
   "students.pending",
+  "students.pendingMany",
   "roster.count",
   "gradebook.count",
 ]);
 // The words of a label once ICU syntax is a token: `{days}`, `{n, plural, one {# x} other {# y}}`.
 const labelWords = (v) =>
   v
-    .replace(/\{\w+(,\s*\w+)*,?\s*/g, " ¤ ")
     .replace(/\b(zero|one|two|few|many|other|=\d+)\s*\{/g, " ")
+    .replace(/\{\w+(,\s*\w+)*,?\s*/g, " ¤ ")
     .replace(/[{}#]/g, " ")
     .split(/[\s-]+/)
     .filter(Boolean);
@@ -94,6 +103,19 @@ const lowerWords = (v) => {
 report(
   "labels are not Title Case (labels Title Case, prose sentence case)",
   Object.entries(en).filter(([k, v]) => isLabel(k, v) && lowerWords(v).length),
+);
+
+// 4. A count before a plural noun needs its plural forms, so one reads "1 seat" (constitution V).
+const COUNTED_NOUN = /\{(\w+)\}\s+(?!(?:is|was|has|does|this|its|as|us)\b)[a-z]+s\b/gi;
+const NOT_A_COUNT = /^(label|name|field|platform|workspace|title|letter|key|reason)$/;
+report(
+  "counts without a plural form (use {n, plural, one {# …} other {# …}})",
+  Object.entries(en).filter(
+    ([, v]) =>
+      typeof v === "string" &&
+      !/,\s*plural\s*,/.test(v) &&
+      [...v.matchAll(COUNTED_NOUN)].some((m) => !NOT_A_COUNT.test(m[1])),
+  ),
 );
 
 console.log(failed ? "\nVALIDATION FAILED" : "\nVALIDATION PASSED");

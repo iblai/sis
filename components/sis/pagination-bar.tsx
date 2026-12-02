@@ -12,16 +12,19 @@ export function PaginationBar({
   pageSize,
   onPageChange,
   label,
+  failed = false,
 }: {
   data?: Paginated<unknown>;
   page: number;
   pageSize: number;
   onPageChange: (page: number) => void;
   label?: string;
+  /** The list's read failed: no count, so "none" is never claimed under the error (D-20). */
+  failed?: boolean;
 }) {
   const t = useTranslations("fields");
   const tc = useTranslations("common");
-  if (!data) return null;
+  if (!data || failed) return null;
   const start = data.count === 0 ? 0 : (page - 1) * pageSize + 1;
   const end = Math.min(page * pageSize, data.count);
   const noun = label ?? t("pagination.items");

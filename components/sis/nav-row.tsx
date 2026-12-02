@@ -1,6 +1,7 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   PLATFORM_SIDEBAR_NAV_MUTED,
   PlatformSidebarCollapsedLabelFlyout,
@@ -9,9 +10,10 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * A flat top-level row in the SDK sidebar: an icon button with a label flyout
+ * A flat top-level row in the SDK sidebar: an icon link with a label flyout
  * in the collapsed rail, a full-width row when expanded. The SDK ships
  * accordion sections only; this is the OS's row for a single destination.
+ * A link, so it can open in a new tab and reads as navigation (D-02).
  */
 export function NavRow({
   collapsed,
@@ -28,23 +30,18 @@ export function NavRow({
   exact?: boolean;
   onAfterNav: () => void;
 }) {
-  const router = useRouter();
   const pathname = usePathname() ?? "";
   const active = exact
     ? pathname === href || pathname === `${href}/`
     : pathname === href || pathname.startsWith(`${href}/`);
   const color = active ? "#1e40af" : PLATFORM_SIDEBAR_NAV_MUTED;
-  const go = () => {
-    router.push(href);
-    onAfterNav();
-  };
 
   if (collapsed) {
     return (
       <PlatformSidebarCollapsedLabelFlyout label={label}>
-        <button
-          type="button"
-          onClick={go}
+        <Link
+          href={href}
+          onClick={onAfterNav}
           aria-label={label}
           aria-current={active ? "page" : undefined}
           className={cn(
@@ -53,15 +50,15 @@ export function NavRow({
           )}
         >
           <Icon className="size-4 shrink-0" style={{ color }} strokeWidth={1.5} />
-        </button>
+        </Link>
       </PlatformSidebarCollapsedLabelFlyout>
     );
   }
 
   return (
-    <button
-      type="button"
-      onClick={go}
+    <Link
+      href={href}
+      onClick={onAfterNav}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[14px] font-normal transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[#cfe8fa] focus-visible:ring-offset-2 focus-visible:ring-offset-[#fafafa]",
@@ -70,6 +67,6 @@ export function NavRow({
     >
       <Icon className="size-4 shrink-0" style={{ color }} strokeWidth={1.5} />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-    </button>
+    </Link>
   );
 }

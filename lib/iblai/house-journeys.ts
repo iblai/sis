@@ -16,55 +16,6 @@ export { readTenants, readUserEmail, readUsername };
 /** The community platform every account belongs to. */
 export const mainOrg = (): string => config.mainTenantKey() || "main";
 
-/**
- * The platform a signed-in user works in when the URL names none: the stored
- * one unless it is the community one, else the first other one they belong
- * to, else the community one itself — the OS's experience for a user whose
- * only platform is `main`.
- */
-export function ownOrg(stored: string, tenants: ReadonlyArray<OrgEntry>, main = mainOrg()): string {
-  if (stored && stored !== main && tenants.some((t) => t.key === stored)) return stored;
-  return tenants.find((t) => t.key && t.key !== main)?.key ?? main;
-}
-
-export type Entry = {
-  /** `enter` one of theirs, `main` the community one, `preview` one they do not belong to. */
-  kind: "enter" | "main" | "preview";
-  /** The platform the app runs on. */
-  org: string;
-  /** The platform previewed, when `kind` is `preview`. */
-  preview?: string;
-};
-
-/**
- * Where a signed-in user works. A route platform they belong to is entered;
- * one they do not is previewed, with the app running on their own platform
- * underneath — so the SDK never attempts a join from a link. With no
- * platforms stored yet the route is trusted (the SDK decides).
- */
-export function decideEntry({
-  routeOrg,
-  stored,
-  tenants,
-  main = mainOrg(),
-}: {
-  routeOrg: string;
-  stored: string;
-  tenants: ReadonlyArray<OrgEntry>;
-  main?: string;
-}): Entry {
-  if (tenants.length === 0) {
-    const org = routeOrg || stored || main;
-    return { kind: org === main ? "main" : "enter", org };
-  }
-  const own = ownOrg(stored, tenants, main);
-  if (routeOrg && !tenants.some((t) => t.key === routeOrg)) {
-    return { kind: "preview", org: own, preview: routeOrg };
-  }
-  const org = routeOrg || own;
-  return { kind: org === main ? "main" : "enter", org };
-}
-
 /** The OS's free-trial rule: on the community platform, not its admin, and in no other. */
 export function isTrialUser(
   org: string,

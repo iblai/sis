@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildImportCsv, parseCsv, parseImportRows, toCsv } from "../lib/sis/csv";
+import { buildImportCsv, parseCsv, parseImportRows, refusedRows, toCsv } from "../lib/sis/csv";
 
 describe("parseCsv", () => {
   it("reads quotes, escaped quotes, embedded commas and newlines", () => {
@@ -48,10 +48,31 @@ describe("parseImportRows", () => {
       "ada@example.org,ada,Ada,GB\nnot-an-email,x,X,\n,x,X,\n,,,",
     );
     expect(rows).toHaveLength(1);
-    expect(errors).toEqual(["2: not-an-email", "3: (empty)"]);
+    expect(errors).toEqual([
+      { line: 2, value: "not-an-email" },
+      { line: 3, value: "" },
+    ]);
   });
   it("is empty for an empty file", () => {
     expect(parseImportRows("")).toEqual({ rows: [], errors: [] });
+  });
+});
+
+describe("refusedRows", () => {
+  const rows = [
+    { email: "ada@example.org", username: "ada", name: "Ada", country: "" },
+    { email: "bo@example.org", username: "bo", name: "Bo", country: "" },
+    { email: "cy@example.org", username: "cy", name: "Cy", country: "" },
+  ];
+  it("keeps the rows the platform refused, by email ignoring case or by username (D-96)", () => {
+    const left = refusedRows(rows, {
+      row_errors: [{ email: "ADA@example.org" }, { username: "cy" }],
+    });
+    expect(left.map((r) => r.username)).toEqual(["ada", "cy"]);
+  });
+  it("keeps every row when the whole file was refused, and none when all went in", () => {
+    expect(refusedRows(rows, { general_errors: [{}], row_errors: [] })).toHaveLength(3);
+    expect(refusedRows(rows, { general_errors: [], row_errors: [] })).toEqual([]);
   });
 });
 
