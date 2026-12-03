@@ -56,6 +56,24 @@ const section = (page: Page, heading: string) =>
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
 
+/** Moves a course's Studio start to a fixed past day when it lies in the future; other dates stay as stored. */
+async function startCourse(page: Page, courseId: string) {
+  const read = page.waitForResponse(
+    (r) =>
+      /\/api\/contentstore\/v1\/course_details\//.test(r.url()) && r.request().method() === "GET",
+    { timeout: 60_000 },
+  );
+  await open(page, `/courses/${encodeURIComponent(courseId)}?tab=settings`);
+  const res = await read;
+  const body = (await res.json()) as { start_date?: string | null };
+  if (body.start_date && Date.parse(body.start_date) <= Date.now()) return;
+  const put = await page.request.put(res.url(), {
+    headers: { authorization: (await res.request().allHeaders()).authorization },
+    data: { ...body, start_date: "2020-01-01T00:00:00Z" },
+  });
+  expect(put.ok(), `the seeded course's start moved to the past (${put.status()})`).toBe(true);
+}
+
 /** How many listed courses the seed opens looking for graded work. */
 const GRADED_SCAN = 15;
 
@@ -293,6 +311,9 @@ setup("seed the school", async ({ browser }) => {
       courseName = (await link.textContent())!.trim();
       courseId = decodeURIComponent((await link.getAttribute("href"))!.split("/courses/")[1]);
     }
+
+    // 5b. The seeded course has started: before its start the LMS refuses a learner's progress (MEM-01).
+    await startCourse(page, courseId);
 
     // 6. A course with graded work, the student enrolled in it, when the platform has one (FR-054).
     const gradedCourseId = await seedGradedCourse(page, courseId);

@@ -13,7 +13,7 @@ import config from "@/lib/iblai/config";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
 import { makeBaseQuery } from "./base-query";
 import { qs } from "./qs";
-import { customFieldsBySlug } from "./demographics";
+import { customFieldNames, customFieldsBySlug } from "./demographics";
 import { dataPage, readAll, resultsPage } from "./paging";
 import { allCatalogCourses } from "./sections";
 import type {
@@ -130,6 +130,7 @@ export const sisApi = createApi({
       transformResponse: (r: DemographicsResponse) => ({
         ...r,
         custom_fields: customFieldsBySlug(r.custom_fields),
+        field_names: customFieldNames(r.custom_fields),
       }),
       providesTags: (_r, _e, a) => [{ type: "Demographics", id: a.username }],
     }),

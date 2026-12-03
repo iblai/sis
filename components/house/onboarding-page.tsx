@@ -16,6 +16,7 @@ import {
 import { useTenantMetadata } from "@iblai/iblai-js/web-utils";
 import { SETUP_SENT } from "@/components/house/first-run-gate";
 import { LoadingScreen } from "@/components/loading-screen";
+import { useHeadingTitle } from "@/components/sis/page-header";
 import config from "@/lib/iblai/config";
 import { onboardingFlow, readTenants, readUsername } from "@/lib/iblai/house-journeys";
 
@@ -43,6 +44,8 @@ function Onboarding({ org, home }: { org: string; home: string }) {
   const [username] = useState(readUsername);
   const [isAdmin] = useState(() => !!readTenants().find((t) => t.key === org)?.is_admin);
   const { metadata, isLoading } = useTenantMetadata({ org });
+  const [page, setPage] = useState<HTMLDivElement | null>(null);
+  useHeadingTitle(page);
   if (isLoading) return <LoadingScreen className="min-h-0 flex-1" />;
 
   const form = readUserOnboardingForm(metadata);
@@ -61,7 +64,7 @@ function Onboarding({ org, home }: { org: string; home: string }) {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="onboarding-page">
+    <div ref={setPage} className="flex min-h-0 flex-1 flex-col" data-testid="onboarding-page">
       <OnboardingWizard
         // A switch of flow or agent link starts a fresh run.
         key={`${flow}:${agentId ?? ""}`}

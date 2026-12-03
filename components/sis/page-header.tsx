@@ -19,6 +19,22 @@ export function usePageTitle(page: string | null) {
  * actions (New, view toggles, filters) on the right; an optional second row
  * for the toolbar. Sits under the top bar, above the content.
  */
+/** The tab follows the first h1 or h2 inside `root`, for steps another library renders (onboarding). */
+export function useHeadingTitle(root: HTMLElement | null) {
+  const t = useTranslations("common");
+  useEffect(() => {
+    if (!root) return;
+    const sync = () => {
+      const page = root.querySelector("h1, h2")?.textContent?.trim();
+      if (page) document.title = t("pageTitle", { page });
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [root, t]);
+}
+
 export function PageHeader({
   icon,
   title,
@@ -27,6 +43,7 @@ export function PageHeader({
   actions,
   toolbar,
   where,
+  tabTitle,
   className,
 }: {
   icon?: ReactNode;
@@ -37,9 +54,11 @@ export function PageHeader({
   toolbar?: ReactNode;
   /** Where this page's data is added, as a question-mark tooltip. */
   where?: WhereKey;
+  /** The browser tab's {page} when it isn't the heading, such as the section while a name loads. */
+  tabTitle?: string;
   className?: string;
 }) {
-  usePageTitle(typeof title === "string" ? title : null);
+  usePageTitle(tabTitle ?? (typeof title === "string" ? title : null));
   return (
     <div
       className={cn("shrink-0 border-b border-[var(--border-color,#e5e7eb)] bg-white", className)}
@@ -54,7 +73,7 @@ export function PageHeader({
           <div className="min-w-0">
             {/* The where-tip sits beside the heading, so the heading's name is the page's alone. */}
             <div className="flex min-w-0 items-center gap-2">
-              <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-gray-900">
+              <h1 className="flex min-w-0 items-center gap-2 text-base font-semibold text-gray-900 outline-none">
                 <span className="truncate">{title}</span>
                 {typeof count === "number" ? (
                   <span className="rounded-full bg-gray-100 px-2 py-px text-xs font-medium text-gray-600">

@@ -15,6 +15,7 @@ import { FirstRunGate } from "@/components/house/first-run-gate";
 import { SampleNotice } from "@/components/house/sample-notice";
 import { UpgradeModal } from "@/components/house/upgrade-modal";
 import { UnsavedChangesProvider } from "@/components/sis/unsaved-changes";
+import { FocusKeeper } from "@/components/sis/focus-keeper";
 import { useSession } from "@/hooks/use-session";
 import config from "@/lib/iblai/config";
 import { isSampleOrg } from "@/lib/iblai/house-journeys";
@@ -49,6 +50,7 @@ export default function TenantLayout({ children }: { children: ReactNode }) {
       <UpgradeModal org={tenantKey} app={config.iblPlatform()} />
       <TooltipProvider>
         <UnsavedChangesProvider>
+          <FocusKeeper />
           <AccountSheetProvider>
             <CommandPaletteProvider>
               <BreadcrumbProvider>

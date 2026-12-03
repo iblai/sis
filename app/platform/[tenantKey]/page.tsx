@@ -52,7 +52,16 @@ export default function HomePage() {
         where="home"
         icon={<Home />}
         title={tn("home")}
-        description={displayName ? t("welcomeNamed", { name: displayName }) : t("welcome")}
+        description={
+          // A member's welcome names their own things, never "your school" (D-12).
+          isLiveAdmin
+            ? displayName
+              ? t("welcomeNamed", { name: displayName })
+              : t("welcome")
+            : displayName
+              ? t("welcomeMemberNamed", { name: displayName })
+              : t("welcomeMember")
+        }
       />
       {isLiveAdmin ? <AdminDashboard /> : <StudentHome />}
     </PageGate>

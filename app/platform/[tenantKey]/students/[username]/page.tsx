@@ -159,6 +159,13 @@ function StudentView() {
         where="student"
         icon={<User />}
         title={name}
+        tabTitle={
+          links.isLoading || directory.isLoading
+            ? isAdmin && username !== ownUsername
+              ? tn("students")
+              : tn("details")
+            : undefined
+        }
         description={link?.email ?? username}
         actions={
           isLiveAdmin && link ? (

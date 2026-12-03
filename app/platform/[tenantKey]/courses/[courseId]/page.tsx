@@ -5,12 +5,12 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, ExternalLink, GraduationCap, Settings, Users } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { PageHeader } from "@/components/sis/page-header";
 import { LoadingScreen } from "@/components/loading-screen";
 import { LoadError } from "@/components/sis/load-error";
+import { EmptyState } from "@/components/sis/empty-state";
 import { NotFoundState, isNotFound } from "@/components/sis/not-found-state";
 import { FieldRow } from "@/components/sis/inline-field";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
@@ -20,7 +20,11 @@ import { SettingsTab } from "@/components/sis/courses/settings-tab";
 import { PageGate, useGateLoading } from "@/components/sis/page-gate";
 import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
-import { useCourseMetadataQuery, useProgressQuery } from "@/lib/sis/lms-api";
+import {
+  useCourseMetadataQuery,
+  useProgressQuery,
+  useUserEnrollmentsQuery,
+} from "@/lib/sis/lms-api";
 import { courseRunParts } from "@/lib/sis/sections";
 import { authSpaLoginUrl } from "@/lib/iblai/auth-redirect";
 import config from "@/lib/iblai/config";
@@ -102,6 +106,7 @@ function CourseView() {
         where="course"
         icon={<BookOpen />}
         title={name}
+        tabTitle={sections.isLoading || meta.isLoading ? tn("courses") : undefined}
         description={
           [info?.number, info?.run, row?.term?.name].filter(Boolean).join(" · ") || courseId
         }
@@ -180,10 +185,23 @@ function StudentCourseView({ courseId }: { courseId: string }) {
   const t = useTranslations("grades");
   const tc = useTranslations("codes");
   const locale = useLocale();
-  const { data, isLoading, error } = useProgressQuery({ courseId });
-  useGateLoading(isLoading);
+  const tcourse = useTranslations("courses");
+  const { username, org } = useSession();
+  const enrollments = useUserEnrollmentsQuery({ username, org }, { skip: !username });
+  const enrolled = enrollments.data?.some(
+    (e) => e.is_active && e.course_details.course_id === courseId,
+  );
+  const { data, isLoading, error } = useProgressQuery({ courseId }, { skip: !enrolled });
+  // The page's loading indicator holds until the standing has answered (D-81).
+  useGateLoading(enrollments.isLoading || isLoading);
+  if (enrollments.error) return <LoadError error={enrollments.error} />;
+  if (!enrollments.data || isLoading) return null;
+  // A course they aren't in says so, never an empty standing (D-22).
+  if (!enrolled)
+    return <EmptyState icon={<BookOpen strokeWidth={1.75} />} title={tcourse("notEnrolled")} />;
   if (error) return <LoadError error={error} />;
-  if (isLoading || !data) return <Skeleton className="h-48 rounded-xl" />;
+  // An answer with nothing in it is no standing (D-22).
+  if (!data?.course_grade) return <LoadError error={null} />;
   const done = data.completion_summary;
   const total = done ? done.complete_count + done.incomplete_count + done.locked_count : 0;
   const graded = data.section_scores.flatMap((s) =>

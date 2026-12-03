@@ -95,6 +95,7 @@ export default function StaffMemberPage() {
         where="staffMember"
         icon={<UserCog />}
         title={name}
+        tabTitle={links.isLoading || directory.isLoading ? tn("staff") : undefined}
         description={link?.email ?? username}
         actions={
           isLiveAdmin && link && username !== me ? (

@@ -14,6 +14,19 @@ export function customFieldsBySlug(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
 }
 
+/** Each custom field's name as the platform gives it on a record read, by slug (a student can't read the field list). */
+export function customFieldNames(raw: unknown): Record<string, string> {
+  if (!Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    raw
+      .filter(
+        (f): f is { slug: string; name: string } =>
+          !!f && typeof f.slug === "string" && typeof f.name === "string" && !!f.name,
+      )
+      .map((f) => [f.slug, f.name]),
+  );
+}
+
 /**
  * The PUT body's custom fields with `""` for every optional field the form
  * never touched: the DM refuses `null` but stores an empty row for `""`, and

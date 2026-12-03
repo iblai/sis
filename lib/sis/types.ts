@@ -57,6 +57,8 @@ export interface Demographics {
   nationality?: string | null;
   disability_status?: string | null;
   custom_fields: Record<string, unknown>;
+  /** Each custom field's name from the record read, by slug. */
+  field_names?: Record<string, string>;
   created_at: string;
   updated_at: string;
 }

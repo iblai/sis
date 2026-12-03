@@ -12,6 +12,7 @@ import {
   onboardingSecondaryButtonClass,
 } from "@iblai/iblai-js/web-containers";
 import { redirectToAuthSpaJoinTenant, useTenantMetadata } from "@iblai/iblai-js/web-utils";
+import { usePageTitle } from "@/components/sis/page-header";
 import config from "@/lib/iblai/config";
 import { createOrganizationUrl, readUserEmail } from "@/lib/iblai/house-journeys";
 
@@ -32,6 +33,7 @@ export function OrganizationPreview({ org, app = "mentor" }: { org: string; app?
   const { platformName } = useTenantMetadata({ org });
   const [logo, setLogo] = useState(true);
   const name = platformName || org;
+  usePageTitle(name);
   return (
     <OnboardingShell totalSteps={1} currentStep={1}>
       <div data-testid="organization-preview" className="space-y-6">

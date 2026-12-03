@@ -227,7 +227,9 @@
       }
     },
     "welcome": "Here is how your school is doing.",
-    "welcomeNamed": "Welcome back, {name}. Here is how your school is doing."
+    "welcomeNamed": "Welcome back, {name}. Here is how your school is doing.",
+    "welcomeMember": "Here are your courses and credentials.",
+    "welcomeMemberNamed": "Welcome back, {name}. Here are your courses and credentials."
   },
   "students": {
     "columns": {
@@ -310,6 +312,7 @@
       "male": "Male",
       "moveFailed": "Saved, but the student couldn’t be moved between cohort groups. Save again to retry.",
       "noFields": "No school record fields yet — add them under <setup>Setup → Student Fields</setup>.",
+      "nothingStored": "Nothing is stored in your school record yet.",
       "reactivate": "Reactivate",
       "reactivated": "Membership reactivated",
       "recordFailed": "Couldn’t load the record",
@@ -408,6 +411,7 @@
     "none": "No courses yet.",
     "passing": "Passing",
     "pendingFailed": "Couldn’t load the pending course invitations.",
+    "progressFailed": "Couldn’t load the progress.",
     "pendingInvitations": "{count, plural, one {# invitation pending:} other {# invitations pending:}}"
   },
   "grades": {
@@ -654,6 +658,7 @@
       "tue": "Tue",
       "wed": "Wed"
     },
+    "notEnrolled": "You aren’t enrolled in this course.",
     "notFound": "Course Not Found",
     "notListed": "A course shows here once the catalog lists it or it is placed in a term."
   },

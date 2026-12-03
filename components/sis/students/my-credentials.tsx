@@ -8,9 +8,10 @@ import { StatusPill } from "@/components/sis/status-pill";
 import { useGateLoading } from "@/components/sis/page-gate";
 import { useSession } from "@/hooks/use-session";
 import { useUserAssertionsQuery } from "@/lib/sis/api";
-import { formatDate, nameOf } from "@/lib/sis/format";
+import { credentialStatus, formatDate, nameOf } from "@/lib/sis/format";
 
 const PAGE_SIZE = 5;
+const STATUS_TONE = { valid: "ok", revoked: "bad", expired: "muted" } as const;
 
 /** A user's credentials, five a page, laid out like the My Courses panel beside it. */
 export function MyCredentials({ username }: { username: string }) {
@@ -44,25 +45,26 @@ export function MyCredentials({ username }: { username: string }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {rows.map((a) => (
-              <tr key={a.entityId}>
-                <td className="px-4 py-2 font-medium text-gray-900">
-                  {a.credentialDetails?.name ?? a.entityId}
-                </td>
-                <td className="text-muted-foreground hidden px-4 py-2 sm:table-cell">
-                  {nameOf(a.course) ?? nameOf(a.program) ?? "—"}
-                </td>
-                <td className="text-muted-foreground px-4 py-2">
-                  {formatDate(a.issuedOn, locale)}
-                </td>
-                <td className="px-4 py-2">
-                  <StatusPill
-                    label={a.revoked ? t("status.revoked") : t("status.valid")}
-                    tone={a.revoked ? "bad" : "ok"}
-                  />
-                </td>
-              </tr>
-            ))}
+            {rows.map((a) => {
+              const status = credentialStatus(a);
+              return (
+                <tr key={a.entityId}>
+                  <td className="px-4 py-2 font-medium text-gray-900">
+                    {a.credentialDetails?.name ?? a.entityId}
+                  </td>
+                  <td className="text-muted-foreground hidden px-4 py-2 sm:table-cell">
+                    {nameOf(a.course) ?? nameOf(a.program) ?? "—"}
+                  </td>
+                  <td className="text-muted-foreground px-4 py-2">
+                    {formatDate(a.issuedOn, locale)}
+                  </td>
+                  <td className="px-4 py-2">
+                    {/* Expired by its date, not Valid (D-13). */}
+                    <StatusPill label={t(`status.${status}`)} tone={STATUS_TONE[status]} />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

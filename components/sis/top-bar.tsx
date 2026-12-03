@@ -42,7 +42,10 @@ export function TopBar() {
   );
 
   return (
-    <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between border-b border-[#D0E0FF] bg-white pr-3 pl-2.5 font-[ui-sans-serif,system-ui,sans-serif] md:static md:pr-5 md:pl-4.5">
+    <header
+      data-top-bar
+      className="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-between border-b border-[#D0E0FF] bg-white pr-3 pl-2.5 font-[ui-sans-serif,system-ui,sans-serif] md:static md:pr-5 md:pl-4.5"
+    >
       <div className="flex min-w-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger

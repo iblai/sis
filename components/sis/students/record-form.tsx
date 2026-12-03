@@ -357,9 +357,16 @@ function RecordFormFields({
       </fieldset>
       <fieldset disabled={readOnly} className="grid min-w-0 gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold text-gray-900">{t("customFields")}</legend>
-        {own ? (
+        {own && own.length === 0 ? (
+          <p className="text-muted-foreground text-sm sm:col-span-2">{t("nothingStored")}</p>
+        ) : own ? (
           own.map(([slug, value]) => (
-            <Field key={slug} id={`custom-${slug}`} label={isSeedSlug(slug) ? tf(slug) : slug}>
+            <Field
+              key={slug}
+              id={`custom-${slug}`}
+              // Each field by its name, never its key (D-59).
+              label={isSeedSlug(slug) ? tf(slug) : (previous.field_names?.[slug] ?? slug)}
+            >
               <Input
                 id={`custom-${slug}`}
                 readOnly

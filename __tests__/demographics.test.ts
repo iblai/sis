@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { customFieldsBySlug, ownChanges, withEveryField } from "@/lib/sis/demographics";
+import {
+  customFieldNames,
+  customFieldsBySlug,
+  ownChanges,
+  withEveryField,
+} from "@/lib/sis/demographics";
 
 describe("ownChanges", () => {
   it("keeps another admin's change to a field this one left alone (D-119)", () => {
@@ -59,5 +64,22 @@ describe("withEveryField", () => {
       guardian_name: "Jane",
       medical_notes: "",
     });
+  });
+});
+
+describe("customFieldNames", () => {
+  it("names each field the record read gives, by slug", () => {
+    expect(
+      customFieldNames([
+        { slug: "homeroom", name: "Homeroom", value: "7B" },
+        { slug: "bus", name: "Bus Route", value: 4 },
+      ]),
+    ).toEqual({ homeroom: "Homeroom", bus: "Bus Route" });
+  });
+
+  it("skips rows without a slug or a name, and anything but a list", () => {
+    expect(customFieldNames([{ slug: "x", name: "" }, { name: "Y" }, null])).toEqual({});
+    expect(customFieldNames({ homeroom: "7B" })).toEqual({});
+    expect(customFieldNames(undefined)).toEqual({});
   });
 });

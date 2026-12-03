@@ -215,10 +215,13 @@ test.describe("keep student records — the directory", () => {
         await expect(page.getByRole("dialog")).toHaveCount(0);
         expect(new URL(page.url()).searchParams.get(flag)).toBe("1");
       }
-      await setAdminMode(page, true);
+      // The dialog opens at once and hides the switch, so no check on the switch here.
+      await page.getByRole("switch", { name: "Admin Mode" }).click();
       await expect(importDialog(page)).toBeVisible({ timeout: 15_000 });
       await page.keyboard.press("Escape");
+      await expect(importDialog(page)).toBeHidden();
     } finally {
+      await page.keyboard.press("Escape");
       await setAdminMode(page, true);
     }
   });

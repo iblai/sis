@@ -135,6 +135,7 @@ export default function GroupPage() {
         where="group"
         icon={<UsersRound />}
         title={group.data?.name ?? "…"}
+        tabTitle={group.data ? undefined : tn("groups")}
         count={group.data ? users.length : undefined}
         description={group.data?.description || t("description")}
         actions={
