@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, ChevronsUpDown } from "lucide-react";
+import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -23,6 +24,7 @@ export function SectionPicker({
   rows,
   placeholder,
   disabled,
+  loading = false,
   size = "default",
   className,
   "aria-label": ariaLabel,
@@ -33,11 +35,14 @@ export function SectionPicker({
   rows: SectionRow[];
   placeholder?: string;
   disabled?: boolean;
+  /** The courses are still being read: the loading indicator, at full contrast, and no list yet. */
+  loading?: boolean;
   size?: "sm" | "default";
   className?: string;
   "aria-label"?: string;
 }) {
   const t = useTranslations("courses");
+  const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const selected = rows.find((r) => r.course.id === value);
@@ -51,17 +56,29 @@ export function SectionPicker({
             id={id}
             variant="outline"
             size={size}
-            disabled={disabled}
+            disabled={disabled || loading}
             aria-expanded={open}
             aria-label={ariaLabel}
-            className={cn("w-full justify-between font-normal", className)}
+            className={cn(
+              "w-full justify-between font-normal",
+              loading && "disabled:opacity-100",
+              className,
+            )}
           />
         }
       >
         <span
           className={cn("min-w-0 flex-1 truncate text-left", !value && "text-muted-foreground")}
         >
-          {selected ? sectionLabel(selected) : value || placeholder}
+          {loading ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Spinner size="sm" className="size-3.5" /> {tc("loading")}
+            </span>
+          ) : selected ? (
+            sectionLabel(selected)
+          ) : (
+            value || placeholder
+          )}
         </span>
         <ChevronsUpDown className="text-muted-foreground size-3.5" />
       </PopoverTrigger>

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { EmptyState } from "@/components/sis/empty-state";
 import { LoadError } from "@/components/sis/load-error";
 import { StatusPill } from "@/components/sis/status-pill";
@@ -20,7 +20,7 @@ import { useGateLoading } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
-import { errorStatus } from "@/lib/sis/errors";
+import { errorMessage, errorStatus } from "@/lib/sis/errors";
 import {
   useGradebookBulkUpdateMutation,
   useGradebookQuery,
@@ -60,7 +60,16 @@ export function GradebookTab({ courseId }: { courseId: string }) {
   useGateLoading(info.isLoading || grid.isLoading);
   const columns = (info.data?.subsections ?? []).filter((s) => s.graded);
   const frozen = info.data?.grades_frozen ?? false;
-  const forbidden = errorStatus(grid.error) === 403 || errorStatus(info.error) === 403;
+  // "Not enabled" is edx-platform's own refusal; any other names its reason (D-24, CRS-28).
+  const notEnabled = [grid.error, info.error].some(
+    (e) =>
+      errorStatus(e) === 403 &&
+      (e as { data?: { error_code?: string } } | undefined)?.data?.error_code ===
+        "feature_not_enabled",
+  );
+  const forbidden = notEnabled;
+  // The hint only where a score can change (D-40).
+  const editable = isLiveAdmin && !frozen && !forbidden;
 
   return (
     <div className="space-y-4">
@@ -79,8 +88,9 @@ export function GradebookTab({ courseId }: { courseId: string }) {
           />
         </div>
         <WhereTip k="gradebook" />
-        {frozen ? <StatusPill label={t("frozen")} tone="bad" /> : null}
+        {frozen ? <StatusPill label={t("frozen")} tone="muted" /> : null}
       </div>
+      {frozen ? <p className="text-muted-foreground text-xs">{t("frozenBody")}</p> : null}
       {forbidden ? (
         <EmptyState
           icon={<Lock strokeWidth={1.75} />}
@@ -88,7 +98,10 @@ export function GradebookTab({ courseId }: { courseId: string }) {
           description={t("flagOff.body")}
         />
       ) : grid.error || info.error ? (
-        <LoadError error={grid.error ?? info.error} />
+        <LoadError
+          error={grid.error ?? info.error}
+          forbidden={errorMessage(grid.error ?? info.error, tc("errorForbidden"))}
+        />
       ) : (grid.data?.results.length ?? 0) === 0 ? (
         <EmptyState title={q ? t("noMatch") : t("none")} />
       ) : (
@@ -116,7 +129,10 @@ export function GradebookTab({ courseId }: { courseId: string }) {
                       >
                         {row.full_name || row.username}
                       </Link>
-                      <span className="text-muted-foreground block text-xs">{row.username}</span>
+                      {/* The username once when there is no name (D-99). */}
+                      {row.full_name ? (
+                        <span className="text-muted-foreground block text-xs">{row.username}</span>
+                      ) : null}
                     </td>
                     <td className="px-3 py-1.5 tabular-nums">
                       {formatPercent(row.percent, locale)}
@@ -133,7 +149,7 @@ export function GradebookTab({ courseId }: { courseId: string }) {
                             row={row}
                             column={c}
                             cell={cell}
-                            editable={isLiveAdmin && !frozen}
+                            editable={editable}
                             locale={locale}
                           />
                         </td>
@@ -172,7 +188,7 @@ export function GradebookTab({ courseId }: { courseId: string }) {
           </div>
         </div>
       )}
-      <p className="text-muted-foreground text-xs">{t("hint")}</p>
+      {editable ? <p className="text-muted-foreground text-xs">{t("hint")}</p> : null}
     </div>
   );
 }
@@ -209,7 +225,8 @@ function GradeCell({
         render={
           <button
             type="button"
-            aria-label={`${row.full_name || row.username} · ${column.display_name}`}
+            // Named with the learner, the assignment and the score (D-110).
+            aria-label={`${row.full_name || row.username} · ${column.display_name} · ${label}`}
             className={cn(
               "w-full rounded-md px-2 py-1 text-left text-xs hover:bg-[#eef6fc]",
               open && "bg-[#eef6fc]",
@@ -249,8 +266,9 @@ function GradeEditor({
   const tc = useTranslations("common");
   const locale = useLocale();
   const toastError = useToastError();
-  const [earned, setEarned] = useState(cell ? String(cell.score_earned) : "");
-  const [possible, setPossible] = useState(cell ? String(cell.score_possible) : "");
+  // An unattempted score, 0 of 0 to the learning platform, opens empty, with no rule showing (D-40).
+  const [earned, setEarned] = useState(cell?.attempted ? String(cell.score_earned) : "");
+  const [possible, setPossible] = useState(cell?.attempted ? String(cell.score_possible) : "");
   const [comment, setComment] = useState("");
   const [showHistory, setShowHistory] = useState(false);
   const [update, { isLoading }] = useGradebookBulkUpdateMutation();
@@ -365,11 +383,15 @@ function GradeEditor({
           </Button>
         </div>
       </div>
+      <StillWaiting busy={isLoading} />
       {showHistory ? (
         history.error ? (
           <LoadError error={history.error} className="py-4" />
         ) : history.isLoading ? (
-          <Skeleton className="h-12" />
+          // The loading indicator alone while History loads (D-81).
+          <output aria-label={tc("loading")} className="flex justify-center py-3">
+            <Spinner size="sm" />
+          </output>
         ) : (
           <ul className="max-h-40 space-y-1 overflow-auto border-t border-gray-100 pt-2 text-xs">
             {(history.data?.history ?? []).length === 0 ? (

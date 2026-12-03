@@ -22,6 +22,7 @@ import { useToastError } from "@/hooks/use-toast-error";
 import { buildImportCsv, parseImportRows, refusedRows } from "@/lib/sis/csv";
 import { importRefusal, peopleWords } from "@/lib/sis/errors";
 import { useRegisterAndEnrollMutation, type ImportResult } from "@/lib/sis/lms-api";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 /**
  * Bulk import through the LMS (`register_and_enroll_students`): a CSV of
@@ -76,7 +77,7 @@ export function ImportDialog({
       const why = importRefusal(err);
       if (why === "nonMember") toast.error(t("refusedNonMember"));
       else if (why === "importOff") toast.error(t("refusedImportOff"));
-      else toastError(err);
+      else toastError(err, { unseen: true });
     }
   };
 
@@ -106,7 +107,8 @@ export function ImportDialog({
                 onChange={setCourseId}
                 rows={sections.rows}
                 placeholder={t("pickSection")}
-                disabled={sections.isLoading || !!sections.error}
+                loading={sections.isLoading}
+                disabled={!!sections.error}
               />
               {sections.error ? (
                 <p className="text-destructive text-xs">{t("coursesFailed")}</p>
@@ -183,6 +185,7 @@ export function ImportDialog({
           ) : null}
         </div>
         <DialogFooter>
+          <StillWaiting busy={isLoading} />
           <Button variant="outline" onClick={() => close(false)}>
             {tc("cancel")}
           </Button>

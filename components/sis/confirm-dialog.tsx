@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 /** Confirm a destructive or outward-facing action (delete, invite, merge). */
 export function ConfirmDialog({
@@ -45,6 +46,7 @@ export function ConfirmDialog({
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         <AlertDialogFooter>
+          <StillWaiting busy={loading} />
           <AlertDialogCancel disabled={loading}>{cancelLabel ?? tc("cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}

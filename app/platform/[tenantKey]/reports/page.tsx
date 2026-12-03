@@ -96,7 +96,7 @@ function ReportCard({ report }: { report: ReportInfo }) {
       }).unwrap();
       toast.success(t("started", { name: report.display_name }));
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     }
   };
   const save = async () => {
@@ -202,7 +202,7 @@ function SectionReports() {
       await rosterCsv(courseId).unwrap();
       toast.success(t("rosterRequested"));
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     }
   };
   return (

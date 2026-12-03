@@ -36,7 +36,7 @@ import {
   useUserGroupsQuery,
 } from "@/lib/sis/api";
 import { useStartCertificateGenerationMutation } from "@/lib/sis/lms-api";
-import { errorMessage } from "@/lib/sis/errors";
+import { failureText } from "@/lib/sis/errors";
 import type { Credential, PlatformUser } from "@/lib/sis/types";
 
 const PAGE_SIZE = 24;
@@ -70,7 +70,7 @@ export default function CredentialsPage() {
       await generate(certCourse).unwrap();
       toast.success(t("certificatesStarted"));
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     } finally {
       setConfirmCertificates(false);
     }
@@ -228,7 +228,14 @@ function BulkIssueDialog({ credential, onClose }: { credential: Credential; onCl
         }).unwrap();
         issued++;
       } catch (err) {
-        failed.push(`${identity}: ${errorMessage(err, tc("errorGeneric"))}`);
+        // An issued credential doesn't show here, so a dropped connection may have sent it (ERR-04).
+        const why = failureText(err, {
+          network: tc("errorNetworkUnseen"),
+          timeout: tc("errorTimeout"),
+          forbidden: tc("errorForbidden"),
+          generic: tc("errorGeneric"),
+        });
+        failed.push(`${identity}: ${why}`);
       }
     }
     setBusy(false);

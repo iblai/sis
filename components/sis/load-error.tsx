@@ -11,6 +11,7 @@ export function LoadError({
   error,
   retry,
   title,
+  forbidden,
   className,
 }: {
   error: unknown;
@@ -18,6 +19,8 @@ export function LoadError({
   retry?: () => void;
   /** Names what couldn't be read; "Couldn’t load this" without it. */
   title?: string;
+  /** Why the platform refused the read; the permission message without it. */
+  forbidden?: string;
   className?: string;
 }) {
   const tc = useTranslations("common");
@@ -28,7 +31,7 @@ export function LoadError({
       description={failureText(error, {
         network: tc("errorNetwork"),
         timeout: tc("errorTimeout"),
-        forbidden: tc("errorForbidden"),
+        forbidden: forbidden ?? tc("errorForbidden"),
         generic: tc("errorGeneric"),
       })}
       action={

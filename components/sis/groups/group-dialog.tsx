@@ -64,7 +64,7 @@ export function GroupDialog({
         router.push(href(`/groups/${created.id}`));
       }
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     }
   };
 

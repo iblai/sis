@@ -26,6 +26,7 @@ import {
 import { downloadFile } from "@/lib/sis/download";
 import { isSeedSlug, missingSeeds } from "@/lib/sis/seed";
 import type { FieldDefinition } from "@/lib/sis/types";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 const TYPES = ["text", "number", "date", "select", "boolean"] as const;
 
@@ -56,20 +57,36 @@ export function FieldsTab() {
   const rows = [...(fields.data ?? [])].sort(
     (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0),
   );
-  // While typing a trailing "_" stays (the next keystroke may follow it); the saved key drops it.
+  // Accents dropped first ("Préférence" → "preference", D-95). While typing a trailing "_" stays
+  // (the next keystroke may follow it); the saved key drops it.
   const slugOf = (s: string, typing = false) =>
     s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "_")
       .replace(typing ? /^_+/ : /^_+|_+$/g, "");
+  // Checked before anything is sent, each problem beside its field (SET-32, D-67, D-95).
+  const draftSlug = slugOf(draft.slug) || slugOf(draft.name);
+  const draftProblem = !draft.name.trim()
+    ? null
+    : !draftSlug
+      ? t("keyNeeded")
+      : rows.some((f) => f.slug === draftSlug)
+        ? t("keyTaken", { key: draftSlug })
+        : rows.some((f) => f.name.trim().toLowerCase() === draft.name.trim().toLowerCase())
+          ? t("nameTaken", { name: draft.name.trim() })
+          : null;
+  // A toggle waits while its own save is in flight, so a second click sends nothing (FR-063).
+  const [toggling, setToggling] = useState<string | null>(null);
   const typeLabel = (type: string) =>
     (TYPES as readonly string[]).includes(type)
       ? t(`types.${type as (typeof TYPES)[number]}`)
       : type;
 
   const add = async () => {
-    const slug = slugOf(draft.slug) || slugOf(draft.name);
-    if (!draft.name.trim() || !slug) return;
+    const slug = draftSlug;
+    if (!draft.name.trim() || draftProblem) return;
     try {
       await create({
         platformKey: tenantKey,
@@ -108,10 +125,14 @@ export function FieldsTab() {
     }
   };
   const toggle = async (f: FieldDefinition, patch: Partial<FieldDefinition>) => {
+    setToggling(f.slug);
     try {
       await update({ platformKey: tenantKey, slug: f.slug, body: patch }).unwrap();
     } catch (err) {
+      // The box stays as the platform holds it; the reason says why (FR-021).
       toastError(err);
+    } finally {
+      setToggling(null);
     }
   };
   const confirmDelete = async () => {
@@ -173,7 +194,11 @@ export function FieldsTab() {
               type="file"
               accept=".csv,.json"
               className="sr-only"
-              onChange={(e) => void doImport(e.target.files?.[0])}
+              onChange={(e) => {
+                void doImport(e.target.files?.[0]);
+                // Cleared, so the same file can be picked again (D-67).
+                e.target.value = "";
+              }}
             />
           </label>
         </div>
@@ -215,15 +240,17 @@ export function FieldsTab() {
                     <td className="px-3 py-2">
                       <Checkbox
                         checked={!!f.required}
+                        disabled={toggling === f.slug}
                         onCheckedChange={(v) => void toggle(f, { required: Boolean(v) })}
-                        aria-label={t("required")}
+                        aria-label={`${t("required")} · ${f.name}`}
                       />
                     </td>
                     <td className="px-3 py-2">
                       <Checkbox
                         checked={f.active !== false}
+                        disabled={toggling === f.slug}
                         onCheckedChange={(v) => void toggle(f, { active: Boolean(v) })}
-                        aria-label={t("active")}
+                        aria-label={`${t("active")} · ${f.name}`}
                       />
                     </td>
                     <td className="px-2 py-2">
@@ -293,10 +320,12 @@ export function FieldsTab() {
           type="submit"
           size="sm"
           className="ibl-button-primary"
-          disabled={!draft.name.trim() || createState.isLoading}
+          disabled={!draft.name.trim() || !!draftProblem || createState.isLoading}
         >
           <Plus data-icon="inline-start" /> {t("add")}
         </Button>
+        <StillWaiting busy={createState.isLoading} />
+        {draftProblem ? <p className="text-destructive w-full text-xs">{draftProblem}</p> : null}
       </form>
       <ConfirmDialog
         open={!!deleting}

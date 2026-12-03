@@ -88,6 +88,9 @@ export async function ready(page: Page, h1: RegExp | string = /./) {
   await expect(page.getByRole("status", { name: "Loading…" })).toHaveCount(0, { timeout: 60_000 });
 }
 
+/** Pages a journey slows on purpose (FR-053, ERR-03's waits): SC-009's report leaves their loads out. */
+const slowed = new WeakSet<Page>();
+
 /**
  * Open a platform path and wait for the page to be painted — or, for a path
  * that opens a dialog (`/groups?new=1`), for that dialog: a modal hides the
@@ -100,6 +103,8 @@ export async function open(
   page: Page,
   path = "",
   waitFor: RegExp | string | { dialog: RegExp | string } = /./,
+  /** A known gap the paired SDK release fixes: alignment isn't checked meanwhile, and the run says so (FR-002). */
+  { sdkGap }: { sdkGap?: string } = {},
 ) {
   watchRefused(page);
   const started = Date.now();
@@ -116,16 +121,17 @@ export async function open(
     expect(await loading.count(), "the dialog showed before its page (FR-020)").toBe(0);
   }
   const info = test.info();
-  // "<path landed on> <ms> <path asked for>", read by e2e/run-report.ts.
+  // "<path landed on> <ms> <path asked for>[ slowed]", read by e2e/run-report.ts.
   info.annotations.push({
     type: "page-load",
-    description: `${new URL(page.url()).pathname} ${Date.now() - started} ${path.split(/[?#]/)[0] || "/"}`,
+    description: `${new URL(page.url()).pathname} ${Date.now() - started} ${path.split(/[?#]/)[0] || "/"}${slowed.has(page) ? " slowed" : ""}`,
   });
   await watchGate(page);
   if (info.project.name.startsWith("setup")) return;
   if (PAGE_CHECKS) {
     await expectAccessible(page);
-    if (!dialog) expect(await alignmentMisses(page), "off the content line (R20)").toEqual([]);
+    if (sdkGap) test.info().annotations.push({ type: "sdk-gap", description: sdkGap });
+    else if (!dialog) expect(await alignmentMisses(page), "off the content line (R20)").toEqual([]);
   }
   if ((page.viewportSize()?.width ?? 1280) < 768) await expectNoSidewaysScroll(page);
 }
@@ -500,14 +506,16 @@ export const refuse = (
 ) => page.route(match, (route) => route.fulfill({ status: 403, json: { detail } }));
 
 /** Throttling: `times` answers of 429 naming their wait (ERR-03), then through. */
-export const throttle = (page: Page, match: Match, waitSeconds = 2, times = 1) =>
-  answerTimes(page, match, times, (route) =>
+export const throttle = (page: Page, match: Match, waitSeconds = 2, times = 1) => {
+  slowed.add(page);
+  return answerTimes(page, match, times, (route) =>
     route.fulfill({
       status: 429,
       headers: { "Retry-After": String(waitSeconds) },
       json: { detail: `Request was throttled. Expected available in ${waitSeconds} seconds.` },
     }),
   );
+};
 
 /** A server error with the platform's reason (ERR-01). */
 export const serverError = (page: Page, match: Match, detail = "E2E outage") =>
@@ -529,6 +537,7 @@ export const emptyAnswer = (page: Page, match: Match, json: unknown = {}) =>
 
 /** The first matching read held back until the returned release (D-81's loading indicator). */
 export async function holdBack(page: Page, match: Match) {
+  slowed.add(page);
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
   let held = false;

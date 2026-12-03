@@ -35,6 +35,7 @@ import { RESIDENCE, RESIDENCE_FIELD, isEnrollmentStatus, isSeedSlug } from "@/li
 import { useDispatch } from "react-redux";
 import type { IblaiAppDispatch } from "@/store/iblai-store";
 import type { Demographics, FieldDefinition, UserPlatformLink } from "@/lib/sis/types";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 type BaseField = "date_of_birth" | "gender" | "primary_language" | "nationality";
 
@@ -54,6 +55,7 @@ export function RecordForm({
   /** Every control inert and no Save: a student reading their own record, an admin outside Admin mode. */
   readOnly?: boolean;
 }) {
+  const t = useTranslations("students.record");
   const { tenantKey } = useSession();
   const { isAdmin } = useAdminMode();
   const record = useDemographicsQuery({ platformKey: tenantKey, username });
@@ -63,7 +65,14 @@ export function RecordForm({
   const [unmovedFrom, setUnmovedFrom] = useState<string | null>(null);
   useGateLoading(record.isLoading || fields.isLoading);
   // A refetch that fails keeps the form, so what was typed stays to copy (AUTH-16, AUTH-18).
-  if (!record.data) return record.error ? <LoadError error={record.error} /> : null;
+  // A deactivated student's record is refused until Reactivate: say so, not "no permission" (D-128).
+  if (!record.data)
+    return record.error ? (
+      <LoadError
+        error={record.error}
+        forbidden={link?.active === false ? t("unreadableDeactivated") : undefined}
+      />
+    ) : null;
   return (
     <RecordFormFields
       // A save, or a switch of mode, starts over from the stored values (STU-20).
@@ -157,11 +166,16 @@ function RecordFormFields({
   const own =
     allDefinitions === null ? Object.entries(custom).filter(([slug]) => slug !== RESIDENCE) : null;
 
+  // Setup's levels, plus a level Setup no longer lists that the record holds, so it still saves (D-127).
+  const levelNames = (held: unknown) => {
+    const names = (meta?.gradeLevels ?? []).map((g) => g.name);
+    return typeof held === "string" && held && !names.includes(held) ? [...names, held] : names;
+  };
   // `grade_level` lists the school's levels; `enrollment_status` shows its values translated.
   const optionsFor = (f: FieldDefinition): SelectOption[] => {
     const choices =
       f.slug === "grade_level" && meta?.gradeLevels.length
-        ? meta.gradeLevels.map((g) => g.name)
+        ? levelNames(previous.custom_fields?.grade_level)
         : (f.choices ?? []);
     return choices.map((c) => ({
       value: c,
@@ -253,7 +267,7 @@ function RecordFormFields({
           await updateField({
             platformKey: tenantKey,
             slug: levelField.slug,
-            body: { choices: meta.gradeLevels.map((g) => g.name) },
+            body: { choices: levelNames(level) },
           }).unwrap();
         }
       }
@@ -385,7 +399,8 @@ function RecordFormFields({
         )}
       </fieldset>
       {readOnly ? null : (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          <StillWaiting busy={busy} />
           {/* No Save over definitions that couldn't be read (D-59). */}
           <Button type="submit" className="ibl-button-primary" disabled={busy || !!fieldsError}>
             {busy ? <Spinner size="sm" className="size-4 text-current" /> : null}

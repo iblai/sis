@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { average, gpa, gradingPolicyError, letterGrade, termGpa } from "../lib/sis/grades";
+import {
+  average,
+  gpa,
+  gradingPolicyError,
+  gradingPolicyProblems,
+  letterGrade,
+  termGpa,
+  weightsTotal,
+} from "../lib/sis/grades";
 
 const cutoffs = { A: 0.9, B: 0.8, C: 0.7, D: 0.6 };
 
@@ -82,6 +90,39 @@ describe("average", () => {
   it("averages the finite numbers and ignores the rest", () => {
     expect(average([0.5, null, undefined, Number.NaN, 1])).toBe(0.75);
     expect(average([])).toBeNull();
+  });
+});
+
+describe("gradingPolicyProblems", () => {
+  const cuts = (...pairs: [string, string][]) => pairs.map(([letter, cut]) => ({ letter, cut }));
+
+  it("names every broken rule with its row, not only the first (CRS-47)", () => {
+    const graders = [
+      { type: "", min_count: 0, drop_count: 0, weight: 120 },
+      { type: "Exam", min_count: 2, drop_count: 2, weight: -1 },
+    ];
+    expect(gradingPolicyProblems(graders, cuts(["A", "90"], ["A", "95"], ["B", "x"]))).toEqual([
+      { row: "grader", index: 0, error: "type" },
+      { row: "grader", index: 0, error: "count" },
+      { row: "grader", index: 0, error: "weight" },
+      { row: "grader", index: 1, error: "drop" },
+      { row: "grader", index: 1, error: "weight" },
+      { row: "total", error: "total" },
+      { row: "cutoff", index: 1, error: "duplicate" },
+      { row: "cutoff", index: 1, error: "order" },
+      { row: "cutoff", index: 2, error: "cutoff" },
+    ]);
+  });
+
+  it("passes weights that make 100 at two decimals, and skips a blank letter (D-45)", () => {
+    const thirds = [33.3, 33.3, 33.4].map((weight, i) => ({
+      type: `T${i}`,
+      min_count: 1,
+      drop_count: 0,
+      weight,
+    }));
+    expect(weightsTotal(thirds)).toBe(100);
+    expect(gradingPolicyProblems(thirds, cuts(["", "x"], ["A", "90"], ["B", "80"]))).toEqual([]);
   });
 });
 

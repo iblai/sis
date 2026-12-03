@@ -18,13 +18,13 @@ writing, and the states an entity moves through. Journey IDs in brackets point a
 A save sends only the `sis` key, which the DM merges into the platform metadata, so other apps' keys (the member onboarding form's among them) stay. The first SIS writes the same block while both apps run, and its parser keeps only the fields
 below, so the format stays exactly as it is. Each list is written whole (the DM merge replaces
 arrays and never deletes a key), after re-reading it and refusing the save if it changed since it
-was loaded. "Changed" compares that list (for School, its values and the GPA scale) with the copy the form opened on; a save landing between the re-read and the write still wins (Waiting on the Platform: Terms and course placements as a model).
+was loaded. "Changed" compares that list (for School, its values and the GPA scale) with the copy the form opened on; for `sections`, only the saved course's row is compared, and that row alone is written into the list as re-read, so another course's placement saved meanwhile stays (D-124). A save landing between the re-read and the write still wins (Waiting on the Platform: Terms and course placements as a model).
 
 | Field           | Shape                                                                                           | Rules                                                                                                                                                 |
 | --------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`       | `1`                                                                                             | any other value reads as "a newer format" and nothing is written [SET-06]                                                                             |
 | `school`        | `{ address?, phone?, timezone? }`                                                               | free text; a cleared value is stored empty [SET-08, SET-09]                                                                                           |
-| `gpaScale`      | `{ LETTER: points }`                                                                            | at least one letter; letters unique ignoring case, stored trimmed and in capitals; points 0–100; a removed letter is written as null [SET-11, SET-12] |
+| `gpaScale`      | `{ LETTER: points }`                                                                            | at least one letter; letters unique ignoring case, stored trimmed and in capitals; points 0–100, at most two decimals (D-125); a removed letter is written as null [SET-10 to SET-12] |
 | `years[]`       | `{ id, name, start, end }`                                                                      | `YYYY-MM-DD`; end on or after start; not removable while a term uses it [SET-13, SET-14, SET-16]                                                      |
 | `terms[]`       | `{ id, yearId, name, start, end }`                                                              | a year is required; end on or after start [SET-15, SET-16]                                                                                            |
 | `gradeLevels[]` | `{ id, name, order, groupId? }`                                                                 | `order` a number (blank reads as 0 and sorts first); `groupId` is the cohort group [SET-18 to SET-21]                                                 |
@@ -60,7 +60,7 @@ The block has no size bound: a placement adds about 200 bytes, every page that s
 - **Student field** (DM field definitions): name, key, type (`text`, `number`, `date`,
   `select`, `boolean`), choices, required, active, display order. The key is lowercase with
   accents dropped, every run of characters other than `a`–`z` and `0`–`9` (typed underscores among them) turned into one `_`, no `_` at either end, and at most 255 characters [D-95]; a name that yields no
-  key needs one typed. After creation only required and active change [SET-28 to SET-35]. A value is text as typed, any number, a date as `YYYY-MM-DD`, true or false, or one of the field's choices; a record holding a choice the field no longer lists shows it, and Save names that field until it changes [FR-060, STU-33].
+  key needs one typed. After creation only required and active change [SET-28 to SET-35]. A value is text as typed, any number, a date as `YYYY-MM-DD`, true or false, or one of the field's choices; a record holding a choice the field no longer lists shows it, and Save names that field until it changes [FR-060, STU-33], except Grade Level, whose choices keep the level the record holds when Setup no longer lists it (D-127, STU-36).
 - **Guardian** (DM watch group "Guardians of <username>", one per student): its watchers are the
   guardians, each with the events they receive. The DM copies a notification to a watcher only
   for a type in their `events`, so an empty list receives nothing; Add Guardian sends every event
@@ -72,7 +72,7 @@ The block has no size bound: a placement adds about 200 bytes, every page that s
 ## Courses and grades
 
 - **Course** (one course run): id `course-v1:ORG+NUMBER+RUN`, name, org, number, run, start, end.
-  Listed courses are the catalog's current courses joined with every course placed in a term; an
+  Listed courses are those the catalog search lists, joined with every course placed in a term; an
   unlisted course takes its name from the learning platform's course metadata [FR-027, CRS-02,
   CRS-50].
 - **Course details** (Studio): start, end, enrollment start, enrollment end, self-paced. On save,
@@ -151,5 +151,12 @@ weight 0–100 }` whose weights make 100 (rounded to two decimals), and letter c
 | Report            | pending, running, accumulating, processing, storing, completed, error, cancelled, expired | Run; the platform finishes; time expires it                            |
 | Admin onboarding  | not done, done                               | Complete at the end of the setup flow                                  |
 | School data       | absent, version 1, newer                     | first Setup save creates it; a newer version is read-only here         |
+
+**Codes in words** (FR-066): an enrollment mode reads Audit (`audit`), Verified (`verified`), Honor
+(`honor`), Professional (`professional`, `no-id-professional`), Credit (`credit`), Master’s
+(`masters`) or Executive Education (`executive-education`, `paid-executive-education`,
+`unpaid-executive-education`), and any other code "Other" (`codes.mode` in `messages/en.json`);
+the certificate statuses (MEM-05) and course task states (RPT-07) join this list with T132, from
+the codes the platform returns.
 
 Codes in words: each code the platform returns shows through a message key from a list — the report states above (error reads Failed; accumulating, processing and storing read Running), the learning platform's enrollment modes, certificate statuses and course task states — and a code the list lacks reads "Other" [FR-066, D-100].

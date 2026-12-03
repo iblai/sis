@@ -13,6 +13,7 @@ import { AdminModeSwitch } from "@/components/sis/admin-mode-switch";
 import { useAdminMode } from "@/components/sis/admin-mode";
 import { CreditBadge } from "@/components/house/credit-badge";
 import { Breadcrumbs } from "@/components/sis/breadcrumbs";
+import { useLeaveGuard } from "@/components/sis/unsaved-changes";
 import { useSession } from "@/hooks/use-session";
 
 /**
@@ -27,12 +28,17 @@ export function TopBar() {
   const { tenantKey, username, isAdmin, href } = useSession();
   const { adminMode } = useAdminMode();
   const { toggleSidebar, isMobile } = useSidebar();
+  const guard = useLeaveGuard();
 
+  // The bell's items and View All leave the page: unsaved changes ask first (SHELL-38). The SDK's
+  // View All leaves its list open (Follow-ups: Notifications), which would cover the question,
+  // so an Escape closes it first.
   const handleViewNotifications = useCallback(
     (notificationId?: string) => {
-      router.push(href(`/notifications/${notificationId ?? ""}`));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      guard(() => router.push(href(`/notifications/${notificationId ?? ""}`)));
     },
-    [router, href],
+    [guard, router, href],
   );
 
   return (

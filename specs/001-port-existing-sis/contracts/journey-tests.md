@@ -20,9 +20,9 @@ missing. It reads the journey IDs from `specs/001-port-existing-sis/spec.md`, th
 test titles from `e2e/journeys/**/*.spec.ts` and the NAT check names from the shell scripts, and the
 routes from `app/`, and fails when:
 
-- a journey has no test, or more than one;
+- a journey has no test, or more than one, except FR-050's native steps, printed as a checklist;
 - a test or check names no journey in the spec;
-- a route has no journey that visits it;
+- a route has no journey that visits it, or a query parameter of the Route Inventory none that names it;
 - the journeys reach under 95 % of the app's lines (the first SIS's measure, kept; constitution VI).
 
 ## Accounts and data
@@ -32,22 +32,32 @@ routes from `app/`, and fails when:
   the platform's token: an admin, a second admin, a student; plus one community-only account made
   once through sign-up (research R5). Credentials live in the gitignored e2e environment file and
   are never printed.
-- A seed, once per platform and idempotent: a school year and term in 2099 (never current), a
-  grade level with its cohort group, the default student fields, the test student's required
-  values and one enrollment.
-- Each test undoes what it changes; what the platform can't undo (FR-052) happens only there.
+- A seed before every run, idempotent, that puts the test accounts back as FR-051 has them
+  (FR-052): a school year and term in 2099 (never current), a grade level with its cohort group,
+  the default student fields, the test student's required values, one enrollment, in a course
+  with graded work when the platform has one, and a completed report (FR-054).
+- Each test undoes what it changes; what the platform can't undo (FR-052) happens only there. An
+  enrollment, which the SIS can't drop, is simulated: Enroll in a Course (STU-42), the roster's
+  Enroll and Import (CRS-22, CRS-25) and Add Teacher (CRS-44).
 
 ## States on demand
 
-Route handlers answer the platform for states it can't produce (research R4): an expiry
-mid-page, 403, 429 with a wait, 500, no connection, a list changed meanwhile, a newer school-data
-version, an unknown id, an operator setting off, the community platform's and the preview's
-membership lists.
+Route handlers answer the platform for every state FR-053 lists (research R4): an expiry
+mid-page, throttling, server errors, lost connections, a read that never answers, each refusal
+shape ERR-07 names, an operator setting off, a list changed meanwhile, a newer school-data
+version, an unknown id, a checkout's return, the shell's platform settings, more than one
+platform, a current and a past term, a logo that can't load, a long or empty directory, the lists
+FR-052 leaves either side of their cap, a missing Student Field, pending course invitations, a
+student without an id, a grade with no letter, an unlisted report state, late analytics, and the
+community platform's and the preview's membership lists.
 
 ## Skips
 
-A test whose real precondition is missing calls a skip that names it ("no credential defined on
-the platform"). The run report counts skips apart; a skip never counts as a pass.
+A skip is allowed only for FR-054's preconditions, which only the platform's operator sets — a
+credential defined, the gradebook on, a course with graded work — and names it ("no credential
+defined on the platform"); every other state is seeded or simulated. The run report counts skips
+apart; a skip never counts as a pass, so a story with a skipped journey isn't done on that
+platform (constitution VI).
 
 ## Runs
 
@@ -69,9 +79,12 @@ that run. Traces, videos and saved sign-ins stay in gitignored folders and are n
 ## Native journeys (NAT)
 
 `pnpm shell:smoke` and the `shell:touch` scripts name their checks `"NAT-xx · …"`. Checks a script
-can assert run unattended; steps that need a person at the device — a system security prompt, a
-Google or Apple sign-in sheet, a store install — are printed as a numbered checklist with the
-journey ID and recorded in the native release's hand-over (research R19).
+can assert run unattended; FR-050's steps that need a person at the device — a system security
+prompt, a Google or Apple sign-in sheet, a phone install (NAT-01, NAT-02, NAT-04, NAT-08), a
+signed-in session inside the app (NAT-06, NAT-07, NAT-09, NAT-13), and on iOS and Android new-tab
+links, the save or share sheet, the notch, bounce and back key (NAT-11, NAT-12, NAT-14) — are
+printed as a numbered checklist with the journey ID and recorded in the native release's
+hand-over (research R19).
 
 ## Email journeys (AUTH-22, AUTH-23)
 

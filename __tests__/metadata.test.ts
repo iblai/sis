@@ -5,10 +5,13 @@ import {
   EMPTY_SIS_METADATA,
   createThenLink,
   currentTerm,
+  gpaScaleProblems,
   gpaScaleUpdate,
+  nameProblems,
   newId,
   parseSisMetadata,
   sameRows,
+  trimmed,
 } from "../lib/sis/metadata";
 
 const v1 = {
@@ -117,6 +120,49 @@ describe("parseSisMetadata, what a save must be able to undo", () => {
     })!;
     expect(meta.gpaScale).toEqual({ A: 4 });
     expect(meta.school.phone).toBe("");
+  });
+});
+
+describe("gpaScaleProblems", () => {
+  const rows = (...pairs: [string, string][]) =>
+    pairs.map(([letter, points]) => ({ letter, points }));
+
+  it("names every problem with its row, and takes points to two decimals (SET-11, D-125)", () => {
+    expect(gpaScaleProblems([])).toEqual([{ error: "empty" }]);
+    expect(
+      gpaScaleProblems(rows(["A", "4"], ["", "3"], ["a", "x"], ["B", "3.333"], ["C", "101"])),
+    ).toEqual([
+      { index: 1, error: "blankLetter" },
+      { index: 2, error: "duplicateLetter" },
+      { index: 2, error: "points" },
+      { index: 3, error: "decimals" },
+      { index: 4, error: "points" },
+    ]);
+    expect(gpaScaleProblems(rows(["A-", "3.67"], ["B+", "3.33"], ["A", "4"]))).toEqual([]);
+  });
+});
+
+describe("nameProblems and trimmed", () => {
+  it("finds a name the list already holds, ignoring case, and one over 100 characters (D-93)", () => {
+    const long = "é".repeat(101);
+    const found = nameProblems([
+      { id: "a", name: "Fall" },
+      { id: "b", name: " fall " },
+      { id: "c", name: long },
+      { id: "d", name: "é".repeat(100) },
+      { id: "e", name: "" },
+      { id: "f" },
+    ]);
+    expect(Object.fromEntries(found)).toEqual({ b: ["duplicate"], c: ["tooLong"] });
+  });
+
+  it("trims every text at both ends, other values untouched", () => {
+    expect(trimmed({ id: "x", name: "  Room 1 ", capacity: 30, note: undefined })).toEqual({
+      id: "x",
+      name: "Room 1",
+      capacity: 30,
+      note: undefined,
+    });
   });
 });
 

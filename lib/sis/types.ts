@@ -370,6 +370,7 @@ export interface SearchCourse {
     display_name?: string | null;
     start_date?: string | null;
     end_date?: string | null;
+    self_paced?: boolean | null;
   } | null;
 }
 

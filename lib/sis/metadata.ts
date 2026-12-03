@@ -218,7 +218,51 @@ export function sameRows(a: unknown[], b: unknown[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-export type GpaScaleError = "empty" | "blankLetter" | "duplicateLetter" | "points";
+export type GpaScaleError = "empty" | "blankLetter" | "duplicateLetter" | "points" | "decimals";
+
+/** Every problem of a GPA scale, with the row it concerns, for showing beside it (SET-11, D-66, D-125). */
+export function gpaScaleProblems(
+  rows: readonly { letter: string; points: string }[],
+): { index?: number; error: GpaScaleError }[] {
+  if (!rows.length) return [{ error: "empty" }];
+  const out: { index?: number; error: GpaScaleError }[] = [];
+  const seen = new Set<string>();
+  rows.forEach((r, index) => {
+    const letter = r.letter.trim().toUpperCase();
+    if (!letter) out.push({ index, error: "blankLetter" });
+    else if (seen.has(letter)) out.push({ index, error: "duplicateLetter" });
+    seen.add(letter);
+    const points = r.points.trim() === "" ? NaN : Number(r.points);
+    if (!(points >= 0 && points <= 100)) out.push({ index, error: "points" });
+    else if ((r.points.trim().split(".")[1] ?? "").length > 2)
+      out.push({ index, error: "decimals" });
+  });
+  return out;
+}
+
+/** A Setup list's name problems by row id: one the list already holds, ignoring case, or over 100 characters (D-93). */
+export function nameProblems(
+  rows: readonly { id: string; name?: string }[],
+): Map<string, ("duplicate" | "tooLong")[]> {
+  const out = new Map<string, ("duplicate" | "tooLong")[]>();
+  const seen = new Set<string>();
+  for (const r of rows) {
+    const name = (r.name ?? "").trim();
+    const found: ("duplicate" | "tooLong")[] = [];
+    if (name && seen.has(name.toLowerCase())) found.push("duplicate");
+    if ([...name].length > 100) found.push("tooLong");
+    seen.add(name.toLowerCase());
+    if (found.length) out.set(r.id, found);
+  }
+  return out;
+}
+
+/** A row with each text trimmed at both ends, as it is sent (D-93). */
+export function trimmed<T extends object>(row: T): T {
+  return Object.fromEntries(
+    Object.entries(row).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]),
+  ) as T;
+}
 
 /**
  * The `gpaScale` a save sends: letters trimmed and upper-cased, and every stored
@@ -230,12 +274,10 @@ export function gpaScaleUpdate(
   stored: Record<string, number>,
   rows: readonly { letter: string; points: string }[],
 ): { scale: Record<string, number | null> } | { error: GpaScaleError } {
+  const problem = gpaScaleProblems(rows)[0];
+  if (problem) return { error: problem.error };
   const letters = rows.map((r) => r.letter.trim().toUpperCase());
-  if (!letters.length) return { error: "empty" };
-  if (letters.some((l) => !l)) return { error: "blankLetter" };
-  if (new Set(letters).size !== letters.length) return { error: "duplicateLetter" };
-  const points = rows.map((r) => (r.points.trim() === "" ? NaN : Number(r.points)));
-  if (points.some((n) => !(n >= 0 && n <= 100))) return { error: "points" };
+  const points = rows.map((r) => Number(r.points));
   const scale: Record<string, number | null> = {};
   for (const letter of Object.keys(stored)) scale[letter] = null;
   rows.forEach((_, i) => (scale[letters[i]] = points[i]));

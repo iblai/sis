@@ -113,18 +113,44 @@ export function gradingPolicyError(
   graders: readonly { type: string; min_count: number; drop_count: number; weight: number }[],
   cutoffs: readonly { letter: string; cut: string }[],
 ): PolicyError | null {
-  for (const g of graders) {
-    if (!g.type.trim()) return "type";
-    if (!Number.isInteger(g.min_count) || g.min_count < 1) return "count";
-    if (!Number.isInteger(g.drop_count) || g.drop_count < 0 || g.drop_count >= g.min_count)
-      return "drop";
-    if (!(g.weight >= 0 && g.weight <= 100)) return "weight";
-  }
-  if (graders.length && graders.reduce((s, g) => s + g.weight, 0) !== 100) return "total";
-  const kept = cutoffs.filter((c) => c.letter.trim());
-  if (new Set(kept.map((c) => c.letter.trim())).size !== kept.length) return "duplicate";
-  const cuts = kept.map((c) => (c.cut.trim() === "" ? NaN : Number(c.cut)));
-  if (cuts.some((c) => !(c >= 0 && c <= 100))) return "cutoff";
-  if (cuts.some((c, i) => i > 0 && c >= cuts[i - 1])) return "order";
-  return null;
+  return gradingPolicyProblems(graders, cutoffs)[0]?.error ?? null;
+}
+
+/** The weights' total to two decimals, so 33.3, 33.3 and 33.4 make 100 (D-45). */
+export const weightsTotal = (graders: readonly { weight: number }[]) =>
+  Math.round(graders.reduce((s, g) => s + (Number(g.weight) || 0), 0) * 100) / 100;
+
+/** Every broken rule with the row it concerns, for showing beside that row (CRS-47, D-66). */
+export type PolicyProblem =
+  | { row: "grader" | "cutoff"; index: number; error: PolicyError }
+  | { row: "total"; error: "total" };
+
+export function gradingPolicyProblems(
+  graders: readonly { type: string; min_count: number; drop_count: number; weight: number }[],
+  cutoffs: readonly { letter: string; cut: string }[],
+): PolicyProblem[] {
+  const out: PolicyProblem[] = [];
+  graders.forEach((g, index) => {
+    const add = (error: PolicyError) => out.push({ row: "grader", index, error });
+    if (!g.type.trim()) add("type");
+    if (!Number.isInteger(g.min_count) || g.min_count < 1) add("count");
+    else if (!Number.isInteger(g.drop_count) || g.drop_count < 0 || g.drop_count >= g.min_count)
+      add("drop");
+    if (!(g.weight >= 0 && g.weight <= 100)) add("weight");
+  });
+  if (graders.length && weightsTotal(graders) !== 100) out.push({ row: "total", error: "total" });
+  const seen = new Set<string>();
+  let previous = Infinity;
+  cutoffs.forEach((c, index) => {
+    const letter = c.letter.trim();
+    if (!letter) return;
+    const add = (error: PolicyError) => out.push({ row: "cutoff", index, error });
+    if (seen.has(letter)) add("duplicate");
+    seen.add(letter);
+    const cut = c.cut.trim() === "" ? NaN : Number(c.cut);
+    if (!(cut >= 0 && cut <= 100)) return add("cutoff");
+    if (cut >= previous) add("order");
+    previous = cut;
+  });
+  return out;
 }

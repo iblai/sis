@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -16,7 +17,10 @@ import { UserPicker } from "@/components/sis/user-picker";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { WhereTip, type WhereKey } from "@/components/sis/where-tip";
 import { useGateLoading } from "@/components/sis/page-gate";
+import { StillWaiting } from "@/components/sis/still-waiting";
+import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { MetadataConflictError, useSisMetadata } from "@/hooks/use-sis-metadata";
+import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import { useModifyAccessMutation, useRoleMembersQuery } from "@/lib/sis/lms-api";
 import {
@@ -25,9 +29,10 @@ import {
   useUpdateCourseDetailsMutation,
   useUpdateCourseGradingMutation,
 } from "@/lib/sis/studio-api";
-import { gradingPolicyError, type PolicyError } from "@/lib/sis/grades";
+import { gradingPolicyProblems, weightsTotal, type PolicyError } from "@/lib/sis/grades";
+import { focusAfterRemove } from "@/components/sis/row-focus";
 import { WEEKDAYS, type Section, type SisMetadata, type Weekday } from "@/lib/sis/metadata";
-import { upsertSection, type SectionRow } from "@/lib/sis/sections";
+import { samePlacement } from "@/lib/sis/sections";
 import type { CourseGrading, CourseRole, PlatformUser, StudioCourseDetails } from "@/lib/sis/types";
 
 const Card = ({
@@ -49,12 +54,12 @@ const Card = ({
 );
 
 /** Term and dates (Studio), grading policy (Studio), teachers (LMS roles), the section row (metadata). */
-export function SettingsTab({ courseId, row }: { courseId: string; row?: SectionRow }) {
+export function SettingsTab({ courseId }: { courseId: string }) {
   const t = useTranslations("courses.settings");
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <DatesCard courseId={courseId} />
-      <SectionCard courseId={courseId} row={row} />
+      <SectionCard courseId={courseId} />
       <TeachersCard courseId={courseId} />
       <GradingCard courseId={courseId} />
       <p className="text-muted-foreground text-xs lg:col-span-2">{t("hint")}</p>
@@ -89,13 +94,26 @@ function DatesForm({ courseId, details }: { courseId: string; details: StudioCou
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
   const { meta } = useSisMetadata();
-  const [form, setForm] = useState({
+  const opened = {
     start: day(details.start_date),
     end: day(details.end_date),
     enrollStart: day(details.enrollment_start),
     enrollEnd: day(details.enrollment_end),
     selfPaced: !!details.self_paced,
-  });
+  };
+  const [form, setForm] = useState(opened);
+  useUnsavedChanges(isLiveAdmin && JSON.stringify(form) !== JSON.stringify(opened));
+  // Checked before sending, each named under its field; the same day is allowed (D-42, CRS-39).
+  const problems = {
+    start: form.start ? undefined : t("dateErrors.startRequired"),
+    end:
+      form.start && form.end && form.end < form.start ? t("dateErrors.endBeforeStart") : undefined,
+    enrollEnd:
+      form.enrollStart && form.enrollEnd && form.enrollEnd < form.enrollStart
+        ? t("dateErrors.enrollEndBeforeStart")
+        : undefined,
+  } as Partial<Record<"start" | "end" | "enrollStart" | "enrollEnd", string>>;
+  const blocked = Object.values(problems).some(Boolean);
   const [save, { isLoading }] = useUpdateCourseDetailsMutation();
   const applyTerm = (termId: string) => {
     const term = meta?.terms.find((x) => x.id === termId);
@@ -128,7 +146,14 @@ function DatesForm({ courseId, details }: { courseId: string; details: StudioCou
         value={form[key]}
         disabled={!isLiveAdmin}
         onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+        aria-invalid={isLiveAdmin && !!problems[key]}
+        aria-describedby={isLiveAdmin && problems[key] ? `dates-${key}-problem` : undefined}
       />
+      {isLiveAdmin && problems[key] ? (
+        <p id={`dates-${key}-problem`} className="text-destructive text-xs">
+          {problems[key]}
+        </p>
+      ) : null}
     </div>
   );
   return (
@@ -160,11 +185,12 @@ function DatesForm({ courseId, details }: { courseId: string; details: StudioCou
         <Label htmlFor="dates-self-paced">{t("selfPaced")}</Label>
       </div>
       {isLiveAdmin ? (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          <StillWaiting busy={isLoading} />
           <Button
             size="sm"
             className="ibl-button-primary"
-            disabled={isLoading}
+            disabled={isLoading || blocked}
             onClick={() => void submit()}
           >
             {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
@@ -176,29 +202,63 @@ function DatesForm({ courseId, details }: { courseId: string; details: StudioCou
   );
 }
 
-function SectionCard({ courseId, row }: { courseId: string; row?: SectionRow }) {
+function SectionCard({ courseId }: { courseId: string }) {
   const t = useTranslations("courses.settings");
-  const { meta, isLoading } = useSisMetadata();
+  const ts = useTranslations("setup");
+  const { href } = useSession();
+  const { meta, invalid, error, isLoading } = useSisMetadata();
   useGateLoading(isLoading);
-  if (!meta)
+  if (error)
     return (
       <Card title={t("section")} where="section">
-        <p className="text-muted-foreground text-sm">{t("noSetup")}</p>
+        <LoadError error={error} />
       </Card>
     );
-  // Keyed: the gate renders this before the sections answer, and the form must start from the stored row.
+  // A newer format, or no school data yet: said so, with no fields and no Save (D-43, CRS-42).
+  if (invalid || !meta)
+    return (
+      <Card title={t("section")} where="section">
+        <p className="text-muted-foreground text-sm">
+          {invalid ? ts("invalidVersion") : t("noSetup")}{" "}
+          {invalid ? null : (
+            <Link href={href("/setup")} className="text-gray-900 underline">
+              {t("goToSetup")}
+            </Link>
+          )}
+        </p>
+      </Card>
+    );
+  // The stored placement by course id, listed or not (D-43, CRS-40). The form keeps what was
+  // typed, a stale save's included, until Reload (D-63, CRS-41).
   return (
-    <SectionForm key={JSON.stringify(row?.section)} courseId={courseId} row={row} meta={meta} />
+    <SectionForm
+      courseId={courseId}
+      stored={meta.sections.find((s) => s.courseId === courseId)}
+      meta={meta}
+    />
   );
 }
 
+/** The card's values for a stored placement, or an empty one. */
+const placementForm = (courseId: string, stored?: Section): Section => ({
+  courseId,
+  termId: stored?.termId,
+  subjectId: stored?.subjectId,
+  gradeLevelId: stored?.gradeLevelId,
+  roomId: stored?.roomId,
+  periodId: stored?.periodId,
+  days: stored?.days ?? [],
+  credits: stored?.credits,
+  seats: stored?.seats,
+});
+
 function SectionForm({
   courseId,
-  row,
+  stored,
   meta,
 }: {
   courseId: string;
-  row?: SectionRow;
+  stored?: Section;
   meta: SisMetadata;
 }) {
   const t = useTranslations("courses.settings");
@@ -206,19 +266,34 @@ function SectionForm({
   const tc = useTranslations("common");
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
-  const { saveList, isSaving } = useSisMetadata();
-  const current = row?.section;
-  const [form, setForm] = useState<Section>({
-    courseId,
-    termId: current?.termId,
-    subjectId: current?.subjectId,
-    gradeLevelId: current?.gradeLevelId,
-    roomId: current?.roomId,
-    periodId: current?.periodId,
-    days: current?.days ?? [],
-    credits: current?.credits,
-    seats: current?.seats,
-  });
+  const { saveSection, isSaving } = useSisMetadata();
+  // The placement the form opened on: the save is refused when it changed meanwhile (D-124).
+  const [base, setBase] = useState<Section | undefined>(stored);
+  const [form, setForm] = useState<Section>(() => placementForm(courseId, stored));
+  const [stale, setStale] = useState(false);
+  const dirty = !samePlacement(form, placementForm(courseId, base));
+  // A newer stored placement replaces an unchanged form; changes stay until Reload.
+  const [seen, setSeen] = useState(stored);
+  if (seen !== stored) {
+    setSeen(stored);
+    if (!dirty && !stale) {
+      setBase(stored);
+      setForm(placementForm(courseId, stored));
+    }
+  }
+  useUnsavedChanges(isLiveAdmin && dirty);
+  // 0 is kept; a negative, credits between halves or seats that aren't whole are refused (CRS-41).
+  const problems = {
+    credits:
+      form.credits !== undefined && (form.credits < 0 || !Number.isInteger(form.credits * 2))
+        ? t("sectionErrors.credits")
+        : undefined,
+    seats:
+      form.seats !== undefined && (form.seats < 0 || !Number.isInteger(form.seats))
+        ? t("sectionErrors.seats")
+        : undefined,
+  };
+  const blocked = !!problems.credits || !!problems.seats;
   const pick = (key: keyof Section, label: string, rows: { id: string; name: string }[]) => (
     <div className="space-y-1">
       <Label htmlFor={`section-${key}`}>{label}</Label>
@@ -233,25 +308,53 @@ function SectionForm({
       />
     </div>
   );
+  const number = (key: "credits" | "seats", label: string, step: string) => (
+    <div className="space-y-1">
+      <Label htmlFor={`section-${key}`}>{label}</Label>
+      <Input
+        id={`section-${key}`}
+        type="number"
+        min={0}
+        step={step}
+        value={form[key] ?? ""}
+        disabled={!isLiveAdmin}
+        onChange={(e) =>
+          setForm((f) => ({ ...f, [key]: e.target.value ? Number(e.target.value) : undefined }))
+        }
+        aria-invalid={!!problems[key]}
+        aria-describedby={problems[key] ? `section-${key}-problem` : undefined}
+      />
+      {problems[key] ? (
+        <p id={`section-${key}-problem`} className="text-destructive text-xs">
+          {problems[key]}
+        </p>
+      ) : null}
+    </div>
+  );
   const toggleDay = (d: Weekday) =>
     setForm((f) => ({
       ...f,
       days: f.days?.includes(d) ? f.days.filter((x) => x !== d) : [...(f.days ?? []), d],
     }));
   const submit = async () => {
+    const next: Section = { ...form, days: form.days?.length ? form.days : undefined };
     try {
-      const next: Section = {
-        ...form,
-        days: form.days?.length ? form.days : undefined,
-        credits: form.credits || undefined,
-        seats: form.seats || undefined,
-      };
-      await saveList("sections", upsertSection(meta.sections, next), meta.sections);
+      await saveSection(next, base);
+      setBase(next);
+      setStale(false);
       toast.success(t("saved"));
     } catch (err) {
-      if (err instanceof MetadataConflictError) toast.error(t("conflict"));
-      else toastError(err);
+      if (err instanceof MetadataConflictError) {
+        // Nothing saved; what was typed stays, and Reload shows the other change (D-63).
+        setStale(true);
+        toast.error(t("conflict"));
+      } else toastError(err);
     }
+  };
+  const reload = () => {
+    setBase(stored);
+    setForm(placementForm(courseId, stored));
+    setStale(false);
   };
   return (
     <Card title={t("section")} where="section">
@@ -261,39 +364,12 @@ function SectionForm({
         {pick("gradeLevelId", t("gradeLevel"), meta.gradeLevels)}
         {pick("periodId", t("period"), meta.periods)}
         {pick("roomId", t("room"), meta.rooms)}
-        <div className="space-y-1">
-          <Label htmlFor="section-credits">{t("credits")}</Label>
-          <Input
-            id="section-credits"
-            type="number"
-            min={0}
-            step="0.5"
-            value={form.credits ?? ""}
-            disabled={!isLiveAdmin}
-            onChange={(e) =>
-              setForm((f) => ({
-                ...f,
-                credits: e.target.value ? Number(e.target.value) : undefined,
-              }))
-            }
-          />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="section-seats">{t("seats")}</Label>
-          <Input
-            id="section-seats"
-            type="number"
-            min={0}
-            value={form.seats ?? ""}
-            disabled={!isLiveAdmin}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, seats: e.target.value ? Number(e.target.value) : undefined }))
-            }
-          />
-        </div>
+        {number("credits", t("credits"), "0.5")}
+        {number("seats", t("seats"), "1")}
       </div>
-      <div className="space-y-1">
-        <Label>{t("days")}</Label>
+      {/* One group, named for assistive technology (D-110). */}
+      <fieldset className="space-y-1">
+        <legend className="text-sm font-medium">{t("days")}</legend>
         <div className="flex flex-wrap gap-1">
           {WEEKDAYS.map((d) => (
             <button
@@ -312,13 +388,19 @@ function SectionForm({
             </button>
           ))}
         </div>
-      </div>
+      </fieldset>
       {isLiveAdmin ? (
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-3">
+          <StillWaiting busy={isSaving} />
+          {stale ? (
+            <Button size="sm" variant="outline" onClick={reload}>
+              {t("reload")}
+            </Button>
+          ) : null}
           <Button
             size="sm"
             className="ibl-button-primary"
-            disabled={isSaving}
+            disabled={isSaving || blocked}
             onClick={() => void submit()}
           >
             {isSaving ? <Spinner size="sm" className="size-4 text-current" /> : null}
@@ -338,8 +420,10 @@ function TeachersCard({ courseId }: { courseId: string }) {
   const instructors = useRoleMembersQuery({ courseId, rolename: "instructor" });
   useGateLoading(staff.isLoading || instructors.isLoading);
   const [picked, setPicked] = useState<PlatformUser | null>(null);
-  const [removing, setRemoving] = useState<{ email: string; name: string; rolename: CourseRole }>();
+  // A teacher without an email is named by username (D-44).
+  const [removing, setRemoving] = useState<{ id: string; name: string; rolename: CourseRole }>();
   const [modify, { isLoading }] = useModifyAccessMutation();
+  /** Whether the learning platform made the change. */
   const change = async (identifier: string, rolename: CourseRole, action: "allow" | "revoke") => {
     try {
       const res = await modify({
@@ -351,8 +435,10 @@ function TeachersCard({ courseId }: { courseId: string }) {
       if (res.success === "no") throw new Error(t("roleRefused"));
       toast.success(action === "allow" ? t("teacherAdded") : t("teacherRemoved"));
       setPicked(null);
+      return true;
     } catch (err) {
       toastError(err);
+      return false;
     }
   };
   const list = (title: string, rolename: CourseRole, q: typeof staff) => (
@@ -370,14 +456,14 @@ function TeachersCard({ courseId }: { courseId: string }) {
               <li key={u.username} className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate">
                   {name}
-                  <span className="text-muted-foreground ml-2 text-xs">{u.email}</span>
+                  <span className="text-muted-foreground ml-2 text-xs">{u.email || "—"}</span>
                 </span>
                 {isLiveAdmin ? (
                   <Button
                     variant="ghost"
                     size="icon-xs"
                     disabled={isLoading}
-                    onClick={() => setRemoving({ email: u.email, name, rolename })}
+                    onClick={() => setRemoving({ id: u.email || u.username, name, rolename })}
                     aria-label={t("removeTeacher")}
                   >
                     <X />
@@ -404,8 +490,9 @@ function TeachersCard({ courseId }: { courseId: string }) {
         destructive
         loading={isLoading}
         onConfirm={async () => {
-          if (removing) await change(removing.email, removing.rolename, "revoke");
-          setRemoving(undefined);
+          // A failure keeps the dialog open with its reason (D-44).
+          if (removing && (await change(removing.id, removing.rolename, "revoke")))
+            setRemoving(undefined);
         }}
       />
       {isLiveAdmin ? (
@@ -431,6 +518,7 @@ function TeachersCard({ courseId }: { courseId: string }) {
             )}
             {t("addTeacher")}
           </Button>
+          <StillWaiting busy={isLoading} />
         </div>
       ) : null}
     </Card>
@@ -458,37 +546,42 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
   const tc = useTranslations("common");
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
+  const scope = useRef<HTMLDivElement>(null);
+  const openedCutoffs = Object.entries(grading.grade_cutoffs).map(([letter, cut]) => ({
+    letter,
+    cut: String(Math.round(cut * 100)),
+  }));
   const [graders, setGraders] = useState(grading.graders);
-  const [cutoffs, setCutoffs] = useState(
-    Object.entries(grading.grade_cutoffs).map(([letter, cut]) => ({
-      letter,
-      cut: String(Math.round(cut * 100)),
-    })),
+  const [cutoffs, setCutoffs] = useState(openedCutoffs);
+  useUnsavedChanges(
+    isLiveAdmin &&
+      (JSON.stringify(graders) !== JSON.stringify(grading.graders) ||
+        JSON.stringify(cutoffs) !== JSON.stringify(openedCutoffs)),
   );
   const [save, { isLoading }] = useUpdateCourseGradingMutation();
-  const total = graders.reduce((s, g) => s + (Number(g.weight) || 0), 0);
-  const policyError = gradingPolicyError(
-    graders.map((g) => ({
-      ...g,
-      min_count: Number(g.min_count),
-      drop_count: Number(g.drop_count),
-      weight: Number(g.weight),
-    })),
-    cutoffs,
-  );
+  const numbers = graders.map((g) => ({
+    ...g,
+    min_count: Number(g.min_count),
+    drop_count: Number(g.drop_count),
+    weight: Number(g.weight),
+  }));
+  const total = weightsTotal(numbers);
+  // Every broken rule shows beside its row; the weights' one is the red total (CRS-47).
+  const problems = gradingPolicyProblems(numbers, cutoffs);
+  const said = (row: "grader" | "cutoff", index: number) =>
+    problems.flatMap((p) =>
+      p.row === row && p.index === index
+        ? [t(`policyErrors.${p.error as Exclude<PolicyError, "total">}`)]
+        : [],
+    );
   const submit = async () => {
-    if (policyError) return;
+    if (problems.length) return;
     try {
       await save({
         courseId,
         body: {
           ...grading,
-          graders: graders.map((g) => ({
-            ...g,
-            min_count: Number(g.min_count),
-            drop_count: Number(g.drop_count),
-            weight: Number(g.weight),
-          })),
+          graders: numbers,
           grade_cutoffs: Object.fromEntries(
             cutoffs
               .filter((c) => c.letter.trim())
@@ -503,167 +596,210 @@ function GradingForm({ courseId, grading }: { courseId: string; grading: CourseG
   };
   const edit = (i: number, patch: Partial<CourseGrading["graders"][number]>) =>
     setGraders((g) => g.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const removeGrader = (i: number) => {
+    setGraders((x) => x.filter((_, j) => j !== i));
+    focusAfterRemove(scope.current, "[data-remove-grader]", i);
+  };
+  const removeCutoff = (i: number) => {
+    setCutoffs((x) => x.filter((_, j) => j !== i));
+    focusAfterRemove(scope.current, "[data-remove-cutoff]", i);
+  };
   return (
     <Card title={t("grading")} where="courseGrading">
-      <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead className="text-muted-foreground text-left text-[11px] font-semibold tracking-wide uppercase">
-            <tr>
-              <th className="py-1">{t("assignmentType")}</th>
-              <th className="py-1">{t("count")}</th>
-              <th className="py-1">{t("drop")}</th>
-              <th className="py-1">{t("weight")}</th>
-              <th aria-label={tc("actions")} />
-            </tr>
-          </thead>
-          <tbody>
-            {graders.map((g, i) => (
-              <tr key={i}>
-                <td className="py-1 pr-2">
-                  <Input
-                    value={g.type}
-                    disabled={!isLiveAdmin}
-                    onChange={(e) =>
-                      edit(i, {
-                        type: e.target.value,
-                        short_label: g.short_label || e.target.value.slice(0, 3),
-                      })
-                    }
-                    className="h-7 min-w-28 text-xs"
-                    aria-label={`${t("assignmentType")} ${i + 1}`}
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <Input
-                    type="number"
-                    min={1}
-                    value={g.min_count}
-                    disabled={!isLiveAdmin}
-                    onChange={(e) => edit(i, { min_count: Number(e.target.value) })}
-                    className="h-7 w-16 text-xs"
-                    aria-label={`${t("count")} ${i + 1}`}
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <Input
-                    type="number"
-                    min={0}
-                    value={g.drop_count}
-                    disabled={!isLiveAdmin}
-                    onChange={(e) => edit(i, { drop_count: Number(e.target.value) })}
-                    className="h-7 w-16 text-xs"
-                    aria-label={`${t("drop")} ${i + 1}`}
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <Input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={g.weight}
-                    disabled={!isLiveAdmin}
-                    onChange={(e) => edit(i, { weight: Number(e.target.value) })}
-                    className="h-7 w-16 text-xs"
-                    aria-label={`${t("weight")} ${i + 1}`}
-                  />
-                </td>
-                <td className="py-1">
-                  {isLiveAdmin ? (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => setGraders((x) => x.filter((_, j) => j !== i))}
-                      aria-label={tc("remove")}
-                    >
-                      <X />
-                    </Button>
-                  ) : null}
-                </td>
+      <div ref={scope} className="space-y-3">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-muted-foreground text-left text-[11px] font-semibold tracking-wide uppercase">
+              <tr>
+                <th className="py-1">{t("assignmentType")}</th>
+                <th className="py-1">{t("count")}</th>
+                <th className="py-1">{t("drop")}</th>
+                <th className="py-1">{t("weight")}</th>
+                <th aria-label={tc("actions")} />
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center justify-between">
-        <p className={total === 100 ? "text-muted-foreground text-xs" : "text-xs text-red-500"}>
-          {t("weightTotal", { total })}
-        </p>
-        {isLiveAdmin ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setGraders((g) => [
-                ...g,
-                { type: "", min_count: 1, drop_count: 0, short_label: "", weight: 0 },
-              ])
-            }
-          >
-            <Plus data-icon="inline-start" /> {t("addGrader")}
-          </Button>
-        ) : null}
-      </div>
-      <div className="space-y-1">
-        <Label>{t("cutoffs")}</Label>
-        <div className="flex flex-wrap gap-2">
-          {cutoffs.map((c, i) => (
-            <div key={i} className="flex items-center gap-1">
-              <Input
-                value={c.letter}
-                disabled={!isLiveAdmin}
-                onChange={(e) =>
-                  setCutoffs((x) =>
-                    x.map((y, j) => (j === i ? { ...y, letter: e.target.value } : y)),
-                  )
-                }
-                className="h-7 w-12 text-center text-xs"
-                aria-label={t("letter")}
-              />
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                value={c.cut}
-                disabled={!isLiveAdmin}
-                onChange={(e) =>
-                  setCutoffs((x) => x.map((y, j) => (j === i ? { ...y, cut: e.target.value } : y)))
-                }
-                className="h-7 w-16 text-xs"
-                aria-label={t("cutoff")}
-              />
-              <span className="text-muted-foreground text-xs">%</span>
-            </div>
-          ))}
+            </thead>
+            <tbody>
+              {graders.map((g, i) => {
+                const row = `${t("assignmentType")} ${i + 1}`;
+                const errors = said("grader", i);
+                return (
+                  <Fragment key={i}>
+                    <tr>
+                      <td className="py-1 pr-2">
+                        <Input
+                          value={g.type}
+                          disabled={!isLiveAdmin}
+                          onChange={(e) =>
+                            edit(i, {
+                              type: e.target.value,
+                              short_label: g.short_label || e.target.value.slice(0, 3),
+                            })
+                          }
+                          className="h-7 min-w-28 text-xs"
+                          aria-label={row}
+                          aria-invalid={errors.length > 0}
+                        />
+                      </td>
+                      <td className="py-1 pr-2">
+                        <Input
+                          type="number"
+                          min={1}
+                          value={g.min_count}
+                          disabled={!isLiveAdmin}
+                          onChange={(e) => edit(i, { min_count: Number(e.target.value) })}
+                          className="h-7 w-16 text-xs"
+                          aria-label={`${t("count")} ${i + 1}`}
+                        />
+                      </td>
+                      <td className="py-1 pr-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          value={g.drop_count}
+                          disabled={!isLiveAdmin}
+                          onChange={(e) => edit(i, { drop_count: Number(e.target.value) })}
+                          className="h-7 w-16 text-xs"
+                          aria-label={`${t("drop")} ${i + 1}`}
+                        />
+                      </td>
+                      <td className="py-1 pr-2">
+                        <Input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="any"
+                          value={g.weight}
+                          disabled={!isLiveAdmin}
+                          onChange={(e) => edit(i, { weight: Number(e.target.value) })}
+                          className="h-7 w-16 text-xs"
+                          aria-label={`${t("weight")} ${i + 1}`}
+                        />
+                      </td>
+                      <td className="py-1">
+                        {isLiveAdmin ? (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            data-remove-grader
+                            onClick={() => removeGrader(i)}
+                            aria-label={`${tc("remove")} ${row}`}
+                          >
+                            <X />
+                          </Button>
+                        ) : null}
+                      </td>
+                    </tr>
+                    {errors.length ? (
+                      <tr>
+                        <td colSpan={5} className="text-destructive pb-1 text-xs">
+                          {errors.join(" ")}
+                        </td>
+                      </tr>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-between">
+          <p className={total === 100 ? "text-muted-foreground text-xs" : "text-xs text-red-500"}>
+            {t("weightTotal", { total })}
+          </p>
           {isLiveAdmin ? (
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setCutoffs((x) => [...x, { letter: "", cut: "0" }])}
+              onClick={() =>
+                setGraders((g) => [
+                  ...g,
+                  { type: "", min_count: 1, drop_count: 0, short_label: "", weight: 0 },
+                ])
+              }
             >
-              <Plus data-icon="inline-start" /> {t("addCutoff")}
+              <Plus data-icon="inline-start" /> {t("addGrader")}
             </Button>
           ) : null}
         </div>
-      </div>
-      {/* The red total already says why a total off 100 cannot be saved. */}
-      {policyError && policyError !== "total" ? (
-        <p className="text-destructive text-xs">
-          {t(`policyErrors.${policyError as Exclude<PolicyError, "total">}`)}
-        </p>
-      ) : null}
-      {isLiveAdmin ? (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            className="ibl-button-primary"
-            disabled={isLoading || !!policyError}
-            onClick={() => void submit()}
-          >
-            {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
-            {tc("save")}
-          </Button>
+        <div className="space-y-1">
+          <Label>{t("cutoffs")}</Label>
+          <div className="flex flex-wrap gap-2">
+            {cutoffs.map((c, i) => {
+              const errors = said("cutoff", i);
+              return (
+                <div key={i} className="space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <Input
+                      value={c.letter}
+                      disabled={!isLiveAdmin}
+                      onChange={(e) =>
+                        setCutoffs((x) =>
+                          x.map((y, j) => (j === i ? { ...y, letter: e.target.value } : y)),
+                        )
+                      }
+                      className="h-7 w-12 text-center text-xs"
+                      aria-label={`${t("letter")} ${i + 1}`}
+                      aria-invalid={errors.length > 0}
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={c.cut}
+                      disabled={!isLiveAdmin}
+                      onChange={(e) =>
+                        setCutoffs((x) =>
+                          x.map((y, j) => (j === i ? { ...y, cut: e.target.value } : y)),
+                        )
+                      }
+                      className="h-7 w-16 text-xs"
+                      aria-label={`${t("cutoff")} ${i + 1}`}
+                    />
+                    <span className="text-muted-foreground text-xs">%</span>
+                    {isLiveAdmin ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        data-remove-cutoff
+                        onClick={() => removeCutoff(i)}
+                        aria-label={`${tc("remove")} ${t("cutoff")} ${i + 1}`}
+                      >
+                        <X />
+                      </Button>
+                    ) : null}
+                  </div>
+                  {errors.length ? (
+                    <p className="text-destructive max-w-48 text-xs">{errors.join(" ")}</p>
+                  ) : null}
+                </div>
+              );
+            })}
+            {isLiveAdmin ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCutoffs((x) => [...x, { letter: "", cut: "0" }])}
+              >
+                <Plus data-icon="inline-start" /> {t("addCutoff")}
+              </Button>
+            ) : null}
+          </div>
         </div>
-      ) : null}
+        {isLiveAdmin ? (
+          <div className="flex justify-end gap-3">
+            <StillWaiting busy={isLoading} />
+            <Button
+              size="sm"
+              className="ibl-button-primary"
+              disabled={isLoading || problems.length > 0}
+              onClick={() => void submit()}
+            >
+              {isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+              {tc("save")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </Card>
   );
 }

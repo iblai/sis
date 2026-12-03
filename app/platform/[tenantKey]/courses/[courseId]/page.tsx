@@ -4,7 +4,7 @@ import { Suspense, useCallback, useMemo } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, ExternalLink, GraduationCap, Settings, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
@@ -107,25 +107,20 @@ function CourseView() {
         }
         actions={
           <>
-            <Button
-              size="sm"
-              className="ibl-button-primary"
-              render={
-                <a
-                  // Through the Auth SPA, so the learner app ("skills" to it) opens signed in.
-                  href={authSpaLoginUrl(
-                    "skills",
-                    `${config.lmsAppUrl()}/platform/${encodeURIComponent(org)}/courses/${courseId}`,
-                    tenantKey,
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={t("openInLms")}
-                />
-              }
+            {/* A link, not a button rendering one, so it reads as a link (D-02). Through the Auth
+                SPA, so the learner app ("skills" to it) opens signed in. */}
+            <a
+              href={authSpaLoginUrl(
+                "skills",
+                `${config.lmsAppUrl()}/platform/${encodeURIComponent(org)}/courses/${courseId}`,
+                tenantKey,
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ size: "sm", className: "ibl-button-primary" })}
             >
               {t("openInLms")} <ExternalLink data-icon="inline-end" />
-            </Button>
+            </a>
             {isLiveAdmin ? (
               <a
                 href={`${config.legacyLmsUrl()}/courses/${courseId}/instructor`}
@@ -167,9 +162,10 @@ function CourseView() {
                 <GradebookTab courseId={courseId} />
               </PageGate>
             </TabsContent>
-            <TabsContent value="settings">
+            {/* Kept mounted so unsaved Settings changes survive a tab switch (D-38, CRS-14). */}
+            <TabsContent value="settings" keepMounted>
               <PageGate inline>
-                <SettingsTab courseId={courseId} row={row} />
+                <SettingsTab courseId={courseId} />
               </PageGate>
             </TabsContent>
           </Tabs>

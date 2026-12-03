@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Download, Mail, Plus, Search, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -30,13 +30,15 @@ import { useCreateCourseInvitationMutation } from "@/lib/sis/api";
 import { useRosterQuery } from "@/lib/sis/lms-api";
 import { toCsv } from "@/lib/sis/csv";
 import { downloadFile } from "@/lib/sis/download";
-import { formatRelative } from "@/lib/sis/format";
+import { enrollmentModeKey, formatRelative } from "@/lib/sis/format";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import type { PlatformUser } from "@/lib/sis/types";
 
 /** The section's roster from the instructor API; enroll by invitation, import a CSV, export, email. */
 export function RosterTab({ courseId }: { courseId: string }) {
   const t = useTranslations("roster");
   const tc = useTranslations("common");
+  const tm = useTranslations("codes");
   const locale = useLocale();
   const { tenantKey, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
@@ -65,6 +67,8 @@ export function RosterTab({ courseId }: { courseId: string }) {
       }).unwrap();
       toast.success(t("invited", { name: picked.username }));
       setPicked(null);
+      // The roster is another slice's read: ask it again, so the learner shows at once (D-37).
+      void roster.refetch();
     } catch (err) {
       toastError(err);
     }
@@ -106,13 +110,13 @@ export function RosterTab({ courseId }: { courseId: string }) {
           </Button>
           {isLiveAdmin ? (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                render={<Link href={href(`/messages?course=${encodeURIComponent(courseId)}`)} />}
+              {/* A link, not a button rendering one, so it reads as a link (D-02). */}
+              <Link
+                href={href(`/messages?course=${encodeURIComponent(courseId)}`)}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
               >
                 <Mail data-icon="inline-start" /> {t("email")}
-              </Button>
+              </Link>
               <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
                 <Upload data-icon="inline-start" /> {t("import")}
               </Button>
@@ -138,8 +142,14 @@ export function RosterTab({ courseId }: { courseId: string }) {
             )}
             {t("enroll")}
           </Button>
+          <StillWaiting busy={inviteState.isLoading} />
           <p className="text-muted-foreground w-full text-xs">{t("enrollHint")}</p>
         </div>
+      ) : null}
+      {roster.data ? (
+        <p className="text-muted-foreground text-xs">
+          {t("count", { count: roster.data.students_count ?? 0 })}
+        </p>
       ) : null}
       <div className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
         {roster.error ? (
@@ -176,7 +186,7 @@ export function RosterTab({ courseId }: { courseId: string }) {
                     {s.email}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
-                    {s.enrollment_mode ?? "—"}
+                    {tm(`mode.${enrollmentModeKey(s.enrollment_mode)}`)}
                   </TableCell>
                   <TableCell className="text-muted-foreground">
                     {formatRelative(s.last_login, locale)}
@@ -187,9 +197,6 @@ export function RosterTab({ courseId }: { courseId: string }) {
           </Table>
         )}
       </div>
-      <p className="text-muted-foreground text-xs">
-        {t("count", { count: roster.data?.students_count ?? 0 })}
-      </p>
       <ImportDialog open={importOpen} onOpenChange={setImportOpen} courseId={courseId} />
     </div>
   );

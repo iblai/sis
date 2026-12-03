@@ -2,10 +2,8 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Plus, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BookOpen, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -22,9 +20,8 @@ import { SimpleSelect } from "@/components/sis/simple-select";
 import { LoadingScreen } from "@/components/loading-screen";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
-import { SectionDialog } from "@/components/sis/courses/section-dialog";
 import { MySections } from "@/components/sis/students/my-sections";
-import { OnceShown, PageGate } from "@/components/sis/page-gate";
+import { PageGate } from "@/components/sis/page-gate";
 import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { filterSections } from "@/lib/sis/sections";
@@ -44,8 +41,6 @@ function CoursesView() {
   const tn = useTranslations("nav");
   const tc = useTranslations("common");
   const locale = useLocale();
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const { username, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
   const sections = useSections({ skip: !isLiveAdmin });
@@ -54,8 +49,6 @@ function CoursesView() {
   const [subjectId, setSubjectId] = useState("");
   const [gradeLevelId, setGradeLevelId] = useState("");
   useBreadcrumbs([{ label: tn("courses"), href: href("/courses") }]);
-  const newOpen = searchParams.get("new") === "1";
-  const closeNew = () => router.replace(href("/courses"));
 
   if (!isLiveAdmin) {
     return (
@@ -81,17 +74,6 @@ function CoursesView() {
         title={tn("courses")}
         count={sections.rows.length}
         description={t("description")}
-        actions={
-          isLiveAdmin ? (
-            <>
-              {/* Studio's rerun has no route through the DM's edX proxy yet (TODOS.md). */}
-              <span className="text-muted-foreground text-xs">{t("newCourseUnavailable")}</span>
-              <Button size="sm" className="ibl-button-primary" disabled>
-                <Plus data-icon="inline-start" /> {t("newSection")}
-              </Button>
-            </>
-          ) : null
-        }
         toolbar={
           <>
             <div className="relative w-full max-w-xs">
@@ -178,7 +160,6 @@ function CoursesView() {
                     </Link>
                     <span className="text-muted-foreground block text-xs">
                       {r.course.number} · {r.course.run}
-                      {r.course.pacing === "self" ? ` · ${t("selfPaced")}` : ""}
                     </span>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{r.term?.name ?? "—"}</TableCell>
@@ -202,17 +183,20 @@ function CoursesView() {
                     {r.section?.seats ? ` · ${t("seats", { count: r.section.seats })}` : ""}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">
-                    {formatDate(r.course.start, locale)} – {formatDate(r.course.end, locale)}
+                    {r.course.pacing === "self"
+                      ? t("selfPaced")
+                      : `${formatDate(r.course.start, locale)} – ${formatDate(r.course.end, locale)}`}
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
+        {/* Why a course may be missing (D-36). */}
+        {rows.length ? (
+          <p className="text-muted-foreground px-4 py-3 text-xs md:px-6">{t("notListed")}</p>
+        ) : null}
       </div>
-      <OnceShown>
-        <SectionDialog open={newOpen} onOpenChange={(o) => (o ? null : closeNew())} />
-      </OnceShown>
     </PageGate>
   );
 }

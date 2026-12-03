@@ -100,7 +100,7 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
       setMessage("");
       setSchedule("");
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     }
   };
 
@@ -279,7 +279,7 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
       setTitle("");
       setBody("");
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     }
   };
 

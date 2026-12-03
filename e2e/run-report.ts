@@ -35,14 +35,15 @@ export function routePatterns(markdown: string) {
   }));
 }
 
-/** `open()`'s annotation: the path landed on, the ms to the first complete view, the path asked for. */
+/** `open()`'s annotation: the path landed on, the ms to the first complete view, the path asked for, whether the journey slowed it. */
 export function parsePageLoad(description = "") {
-  const [landed, ms, asked] = description.split(" ");
-  return { landed, ms: Number(ms), asked: asked ?? landed };
+  const [landed, ms, asked, slowed] = description.split(" ");
+  return { landed, ms: Number(ms), asked: asked ?? landed, slowed: slowed === "slowed" };
 }
 
-/** SC-009's measure: the share complete within 10 s, the slowest, any over 30 s. */
-export function pageLoadSummary(loads: { landed: string; ms: number }[]) {
+/** SC-009's measure: the share complete within 10 s, the slowest, any over 30 s; pages slowed on purpose left out. */
+export function pageLoadSummary(all: { landed: string; ms: number; slowed?: boolean }[]) {
+  const loads = all.filter((l) => !l.slowed);
   if (!loads.length) return "page loads: none recorded";
   const within = loads.filter((l) => l.ms <= 10_000).length;
   const slowest = loads.reduce((a, b) => (b.ms > a.ms ? b : a));

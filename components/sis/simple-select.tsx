@@ -58,7 +58,10 @@ export function SimpleSelect({
       disabled={disabled}
     >
       <SelectTrigger id={id} size={size} className={cn("w-full", className)} aria-label={ariaLabel}>
-        <SelectValue placeholder={placeholder ?? t("select")} />
+        {/* Unset with an empty option shows that option ("All Terms", "None"), as a pick of it does. */}
+        <SelectValue
+          placeholder={placeholder ?? (allowEmpty ? (emptyLabel ?? tc("none")) : t("select"))}
+        />
       </SelectTrigger>
       <SelectContent>
         {items.map((o) => (

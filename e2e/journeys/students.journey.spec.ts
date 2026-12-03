@@ -507,6 +507,15 @@ test.describe("keep student records — import", () => {
 
 const record = (tab = "") => `/students/${encodeURIComponent(STUDENT)}${tab ? `?tab=${tab}` : ""}`;
 const DEMOGRAPHICS = /\/demographics\/$/;
+/** The DM's record with one custom field set: it reads custom fields back as a `{slug, value}` list. */
+const withField = (
+  body: { custom_fields?: { slug: string; value?: unknown }[] },
+  slug: string,
+  value: unknown,
+) => ({
+  ...body,
+  custom_fields: [...(body.custom_fields ?? []).filter((f) => f.slug !== slug), { slug, value }],
+});
 const FIELDS = /\/demographics\/fields\/(\?|$)/;
 const ENROLLMENTS = /\/api\/enrollment\/v1\/enrollment/;
 const COURSE_INVITATIONS = /\/api\/catalog\/invitations\/course\//;
@@ -720,6 +729,14 @@ test.describe("keep student records — the record", () => {
       await open(page, record());
       await expect(page.getByText("Inactive", { exact: true }).first()).toBeVisible();
       await expect(page.getByRole("button", { name: "Reactivate", exact: true })).toBeVisible();
+      // The platform refuses the record's values meanwhile, and the SIS says why, not "no permission" (D-128).
+      const why = "Unreadable while this student is deactivated: reactivate them to read it.";
+      await expect(page.getByRole("tabpanel", { name: "Overview" }).getByText(why)).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.getByRole("tab", { name: "Record", exact: true }).click();
+      await expect(page.getByRole("tabpanel", { name: "Record" }).getByText(why)).toBeVisible();
+      await expect(page.getByText("You don’t have permission to do that")).toHaveCount(0);
     } finally {
       const reactivate = page.getByRole("button", { name: "Reactivate", exact: true });
       if (await reactivate.isVisible().catch(() => false)) {
@@ -846,7 +863,7 @@ test.describe("keep student records — Record", () => {
       const body = await res.json();
       return route.fulfill({
         response: res,
-        json: { ...body, custom_fields: { ...body.custom_fields, student_id: `E2E-${stamp}` } },
+        json: withField(body, "student_id", `E2E-${stamp}`),
       });
     });
     await page.locator("#custom-homeroom").fill(`Room ${stamp} 2`);
@@ -961,6 +978,31 @@ test.describe("keep student records — Record", () => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await toast(page, "Record saved");
     expect((patched as { choices?: string[] } | null)?.choices?.length).toBeGreaterThan(0);
+    // A record holding a level Setup no longer lists keeps it, and its other changes save: the
+    // level stays among the choices the save writes (D-127). Simulated; nothing reaches the platform.
+    patched = null;
+    await editFields(page, (fields) =>
+      fields.map((f) => (f.slug === "grade_level" ? { ...f, choices: ["E2E Grade"] } : f)),
+    );
+    await page.unroute(DEMOGRAPHICS);
+    await page.route(DEMOGRAPHICS, async (route) => {
+      const req = route.request();
+      if (req.method() === "PUT") return route.fulfill({ json: req.postDataJSON() });
+      const res = await route.fetch();
+      const body = await res.json();
+      return route.fulfill({
+        response: res,
+        json: withField(body, "grade_level", "E2E Old Level"),
+      });
+    });
+    await page.reload();
+    await expect(page.locator("#custom-grade_level")).toContainText("E2E Old Level", {
+      timeout: 60_000,
+    });
+    await page.locator("#custom-homeroom").fill(`Room ${stamp} kept`);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(page, "Record saved");
+    expect((patched as { choices?: string[] } | null)?.choices).toContain("E2E Old Level");
   });
 
   test("STU-37 · a changed grade level moves the student between cohort groups by their own membership only, says when the move failed, and the next Save retries it", async ({
@@ -1576,6 +1618,41 @@ test.describe("keep student records — Guardians", () => {
     const quiet = page.getByRole("listitem").filter({ hasText: "e2e-quiet" });
     await expect(quiet).toContainText("Receives nothing", { timeout: 60_000 });
     expect(created).toEqual([]);
+    // The first read missed the group (the list pages in no fixed order); Add looks again before
+    // it makes one, and adds to the group found then (STU-52, D-60). Simulated.
+    let reads = 0;
+    await page.route(/\/api\/core\/watched-groups\/\?/, (route) => {
+      if (route.request().method() === "POST") {
+        created.push(route.request().url());
+        return route.fulfill({ status: 201, json: {} });
+      }
+      reads += 1;
+      return route.fulfill({
+        json:
+          reads === 1
+            ? { count: 0, next: null, previous: null, results: [] }
+            : {
+                count: 1,
+                next: null,
+                previous: null,
+                results: [{ id: 79_999, name: `Guardians of ${STUDENT}`, platform_key: "x" }],
+              },
+      });
+    });
+    const joined: string[] = [];
+    await page.route(/\/api\/core\/watched-groups\/79999\/watchers\//, (route) => {
+      joined.push(route.request().method());
+      return route.fulfill({ status: 201, json: {} });
+    });
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Add Guardian" })).toBeVisible({
+      timeout: 60_000,
+    });
+    await pickUser(page, page.getByRole("button", { name: "Pick the guardian’s account" }), ADMIN);
+    await page.getByRole("button", { name: "Add Guardian" }).click();
+    await toast(page, "Guardian added");
+    expect(created).toEqual([]);
+    expect(joined).toEqual(["POST"]);
   });
 
   test("STU-53 · in User mode and for the student there is no Guardians tab, and its address opens Overview", async ({

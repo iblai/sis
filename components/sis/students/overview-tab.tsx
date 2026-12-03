@@ -10,6 +10,7 @@ import { useAdminMode } from "@/components/sis/admin-mode";
 import { useSession } from "@/hooks/use-session";
 import { useLearnerLastAccessQuery } from "@/lib/sis/api";
 import { useUserEnrollmentsQuery } from "@/lib/sis/lms-api";
+import { errorStatus } from "@/lib/sis/errors";
 import { formatDate, formatDateTime } from "@/lib/sis/format";
 import { isEnrollmentStatus } from "@/lib/sis/seed";
 import type { Demographics, UserPlatformLink } from "@/lib/sis/types";
@@ -71,7 +72,14 @@ export function OverviewTab({
             />
           </FieldRow>
           {recordError ? (
-            <FieldRow label={t("recordLabel")}>{failed("recordFailed")}</FieldRow>
+            <FieldRow label={t("recordLabel")}>
+              {/* Refused while deactivated: the reason, quietly, not a failure to fix (D-128). */}
+              {link?.active === false && errorStatus(recordError) === 403 ? (
+                <span className="text-muted-foreground">{t("unreadableDeactivated")}</span>
+              ) : (
+                failed("recordFailed")
+              )}
+            </FieldRow>
           ) : (
             <>
               <FieldRow label={tf("student_id")}>{str(custom.student_id)}</FieldRow>

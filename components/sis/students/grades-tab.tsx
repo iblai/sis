@@ -23,7 +23,7 @@ import { useSession } from "@/hooks/use-session";
 import { useProgressQuery, useUserEnrollmentsQuery } from "@/lib/sis/lms-api";
 import { formatPercent } from "@/lib/sis/format";
 import { gpa } from "@/lib/sis/grades";
-import { currentTerm } from "@/lib/sis/metadata";
+import { DEFAULT_GPA_SCALE, currentTerm } from "@/lib/sis/metadata";
 import { isoDay } from "@/lib/sis/dates";
 import type { Progress } from "@/lib/sis/types";
 
@@ -77,7 +77,7 @@ export function GradesTab({
       percent: grades[enrollment.course_details.course_id]?.percent,
       credits: row?.section?.credits,
     })),
-    sections.meta?.gpaScale ?? {},
+    sections.meta?.gpaScale ?? DEFAULT_GPA_SCALE,
   );
   const list = new Intl.ListFormat(locale, { type: "conjunction" });
 

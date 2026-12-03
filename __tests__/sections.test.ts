@@ -9,6 +9,7 @@ import {
   fromSearchCourse,
   joinSections,
   placedUnlisted,
+  samePlacement,
   sectionLabel,
   sortSections,
   upsertSection,
@@ -101,8 +102,18 @@ describe("fromSearchCourse", () => {
       run: "Fall",
       start: "2026-09-01T08:00:00Z",
       end: "2027-01-15T23:59:00Z",
+      pacing: "instructor",
       hidden: false,
     });
+  });
+
+  it("reads a self-paced run from edX's flag (D-113)", () => {
+    const row = { course_id: "course-v1:Org+Art+Open", edx_data: { self_paced: true } };
+    expect(fromSearchCourse(row).pacing).toBe("self");
+    expect(
+      fromCourseMetadata("course-v1:Org+Art+Open", { title: "Art", is_self_paced: true }).pacing,
+    ).toBe("self");
+    expect(fromCourseMetadata("course-v1:Org+Art+Open").pacing).toBe("instructor");
   });
 
   it("falls back to edX's display name, then the id, and leaves an old-style key's parts empty", () => {
@@ -115,6 +126,21 @@ describe("fromSearchCourse", () => {
     const run = fromSearchCourse({ course_id: "Org/Art/Open", edx_data: null });
     expect(run).toMatchObject({ name: "Org/Art/Open", org: "", number: "" });
     expect(run.run).toBeUndefined();
+  });
+});
+
+describe("samePlacement", () => {
+  it("compares values, not key or day order, and tells a missing placement apart (D-124)", () => {
+    const a = { courseId: "c", termId: "t", days: ["wed", "mon"] as const, credits: 0 };
+    const b = { credits: 0, days: ["mon", "wed"] as const, termId: "t", courseId: "c" };
+    expect(samePlacement({ ...a, days: [...a.days] }, { ...b, days: [...b.days] })).toBe(true);
+    expect(samePlacement({ courseId: "c", days: [] }, { courseId: "c" })).toBe(true);
+    expect(samePlacement({ courseId: "c", seats: 0 }, { courseId: "c" })).toBe(false);
+    expect(samePlacement({ courseId: "c", termId: "t" }, { courseId: "c", termId: "u" })).toBe(
+      false,
+    );
+    expect(samePlacement(undefined, undefined)).toBe(true);
+    expect(samePlacement({ courseId: "c" }, undefined)).toBe(false);
   });
 });
 
@@ -133,9 +159,19 @@ describe("allCatalogCourses", () => {
     }, "acme");
     expect(result).toEqual({ data: [{ course_id: "a" }, { course_id: "b" }] });
     expect(urls).toEqual([
-      "/api/search/global/?content=courses&tenant=acme&limit=100&offset=0&return_facet=false",
-      "/api/search/global/?content=courses&tenant=acme&limit=100&offset=100&return_facet=false",
+      "/api/search/global/?content=courses&tenant=acme&limit=100&offset=0&return_facet=false&alphabetical=true",
+      "/api/search/global/?content=courses&tenant=acme&limit=100&offset=100&return_facet=false&alphabetical=true",
     ]);
+  });
+
+  it("lists a course a later page repeats once (List order)", async () => {
+    const pages = [
+      { results: [row("a"), row("b")], next: "more" },
+      { results: [row("b"), row("c")], next: null },
+    ];
+    let i = 0;
+    const result = await allCatalogCourses(() => ({ data: pages[i++] }), "acme");
+    expect(result).toEqual({ data: [{ course_id: "a" }, { course_id: "b" }, { course_id: "c" }] });
   });
 
   it("stops on an empty or missing page and returns the first error", async () => {

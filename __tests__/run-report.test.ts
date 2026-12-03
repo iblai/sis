@@ -33,14 +33,20 @@ describe("the run report", () => {
       landed: "/platform/acme",
       ms: 1234,
       asked: "/",
+      slowed: false,
     });
+    expect(parsePageLoad("/platform/acme 40000 /platform/acme slowed").slowed).toBe(true);
     expect(pageLoadSummary([])).toBe("page loads: none recorded");
     expect(
       pageLoadSummary([
         { landed: "/a", ms: 2_000 },
         { landed: "/b", ms: 12_000 },
         { landed: "/c", ms: 31_000 },
+        { landed: "/throttled", ms: 45_000, slowed: true },
       ]),
     ).toBe("page loads: 33% of 3 complete within 10 s · slowest /c 31.0 s · over 30 s: /c 31.0 s");
+    expect(pageLoadSummary([{ landed: "/held", ms: 60_000, slowed: true }])).toBe(
+      "page loads: none recorded",
+    );
   });
 });

@@ -333,27 +333,19 @@ test.describe("sign in and land in the right school", () => {
 
   test("AUTH-12 · /platform/main sends someone holding other platforms to their own and shows a community-only person the sample school", async ({
     page,
-    browser,
-    browserName,
   }) => {
     const key = encodeURIComponent(adminPlatform());
     await page.goto(`${appHost}/platform/main`);
     await page.waitForURL((u) => u.pathname.startsWith(`/platform/${key}`), { timeout: 60_000 });
-    const state = path.join(AUTH_DIR, `community-${browserName}.json`);
-    skipUnless(
-      fs.existsSync(state),
-      "the community-only account (PLAYWRIGHT_COMMUNITY_*), made once by signing up",
-    );
-    const context = await browser.newContext({ storageState: state });
-    try {
-      const community = await context.newPage();
-      await community.goto(`${appHost}/platform/main`);
-      await expect(community.getByTestId("sample-notice")).toContainText("Northbridge Academy", {
-        timeout: 60_000,
-      });
-    } finally {
-      await context.close();
-    }
+    // A community-only person, simulated: the memberships read holds the community platform alone
+    // (FR-053), and the sample school answers without the platform.
+    const community = await page.context().newPage();
+    await memberships(community, [COMMUNITY]);
+    await community.goto(`${appHost}/platform/main`);
+    await expect(community.getByTestId("sample-notice")).toContainText("Northbridge Academy", {
+      timeout: 60_000,
+    });
+    await community.close();
   });
 
   test("AUTH-13 · signed into one of several platforms, a link to another switches the session there and opens that page", async ({
@@ -491,6 +483,33 @@ test.describe("sign in and land in the right school", () => {
     await expect(bar).toBeVisible({ timeout: 30_000 });
     await expect(homeroom).toHaveJSProperty("readOnly", true);
     await bar.getByRole("button", { name: `Go to ${other}` }).click();
+    await page.waitForURL((u) => !u.pathname.startsWith(`/platform/${encodeURIComponent(a)}`), {
+      timeout: 30_000,
+    });
+    // Over an open dialog the bar sits on top and takes focus; the dialog stays open, taking no input.
+    await page.evaluate((key) => {
+      localStorage.setItem("tenant", key);
+      localStorage.setItem("current_tenant", JSON.stringify({ key }));
+    }, a);
+    await open(page, "/students?import=1", { dialog: "Import Students" });
+    const dialog = page.getByRole("dialog", { name: "Import Students" });
+    const rows = dialog.getByLabel("CSV Rows");
+    await rows.fill("x@example.com,x,X,US");
+    await page.evaluate((key) => {
+      localStorage.setItem("tenant", key);
+      localStorage.setItem("current_tenant", JSON.stringify({ key }));
+    }, other);
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    const overDialog = page.getByRole("alert").filter({ hasText: `You switched to ${other}` });
+    await expect(overDialog).toBeVisible({ timeout: 30_000 });
+    const goTo = overDialog.getByRole("button", { name: `Go to ${other}` });
+    await expect(goTo).toBeFocused();
+    await expect(rows).toHaveJSProperty("readOnly", true);
+    await page.keyboard.press("Escape");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeVisible();
+    await expect(rows).toHaveValue("x@example.com,x,X,US");
+    await goTo.click();
     await page.waitForURL((u) => !u.pathname.startsWith(`/platform/${encodeURIComponent(a)}`), {
       timeout: 30_000,
     });
@@ -676,7 +695,11 @@ test.describe("failures say what happened and offer a way on", () => {
     const reconnect = await goOffline(page);
     await page.getByLabel("Name", { exact: true }).fill(`E2E offline ${stamp}`);
     await page.getByRole("button", { name: "Create", exact: true }).click();
-    await toast(page, "No connection to the server.");
+    // A new group doesn't show on the page yet, so the person is told it may have gone out.
+    await toast(
+      page,
+      "No connection to the server. It may have been sent: check before sending again.",
+    );
     await reconnect();
     await open(page, "/students", /^Students\b/);
     const back = await goOffline(page);
@@ -782,5 +805,21 @@ test.describe("failures say what happened and offer a way on", () => {
     await expect(page.getByText("The platform didn’t answer in time.")).toHaveCount(0, {
       timeout: 60_000,
     });
+    if (!STUDENT) return;
+    // A write is never cut short: after 30 seconds it says it is still waiting (D-126).
+    await page.route(/\/demographics\/$/, (route) =>
+      route.request().method() === "PUT" ? undefined : route.fallback(),
+    );
+    await open(page, `/students/${encodeURIComponent(STUDENT)}?tab=record`);
+    const homeroom = page.getByRole("textbox", { name: "Homeroom", exact: true });
+    await homeroom.fill(`${await homeroom.inputValue()} E2E waiting`);
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await save.click();
+    await expect(
+      page.getByText("Still waiting for the platform — this can take a while."),
+    ).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(save).toBeDisabled();
   });
 });

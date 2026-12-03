@@ -10,84 +10,84 @@
 
 ## Paging and Limits
 
-- [ ] CHK001 Is "read to the last page" (FR-027, D-25, D-60) bounded — a maximum number of pages or items, and what the person sees while a long read runs — given FR-020 holds the first view until every read answers and SC-009 expects 10 seconds? [Gap, Spec §FR-027, §D-25, §FR-020, §SC-009; Contract §Data Manager]
+- [x] CHK001 Is "read to the last page" (FR-027, D-25, D-60) bounded — a maximum number of pages or items, and what the person sees while a long read runs — given FR-020 holds the first view until every read answers and SC-009 expects 10 seconds? [Gap, Spec §FR-027, §D-25, §FR-020, §SC-009; Contract §Data Manager]
   - Answered by FR-020 and D-25: every page is read, with no cap; the page waits for its own data.
-- [ ] CHK002 Do the contract's page sizes agree with the deliberate differences they serve? Add Many is listed at 5 results per name while D-17 matches "at any rank", and the guardian lookup is listed with `limit` alone while D-60 finds the student's group across every page. [Conflict, Spec §D-17, §D-60; Contract §Data Manager]
+- [x] CHK002 Do the contract's page sizes agree with the deliberate differences they serve? Add Many is listed at 5 results per name while D-17 matches "at any rank", and the guardian lookup is listed with `limit` alone while D-60 finds the student's group across every page. [Conflict, Spec §D-17, §D-60; Contract §Data Manager]
   - Settled 2026-12-02: the contract reads every page for Add Many, the watched groups and the group pickers.
-- [ ] CHK003 Is it defined what a list shows when a read of several pages fails partway — the pages already read, or only the error — given FR-021 forbids showing a failed read as empty? [Gap, Exception Flow, Spec §FR-021, §ERR-01, §ERR-03]
+- [x] CHK003 Is it defined what a list shows when a read of several pages fails partway — the pages already read, or only the error — given FR-021 forbids showing a failed read as empty? [Gap, Exception Flow, Spec §FR-021, §ERR-01, §ERR-03]
   - Answered by FR-021 and FR-065: a list missing a page is a failed read, never a partial list.
-- [ ] CHK004 Is it specified how many course-metadata reads one view of the course list may make (research R7: "one read per such course, only for the rows shown"), and whether Courses is paged at all, for a school with many courses placed in past terms? [Gap, Spec §FR-027, §CRS-02; research R7]
+- [x] CHK004 Is it specified how many course-metadata reads one view of the course list may make (research R7: "one read per such course, only for the rows shown"), and whether Courses is paged at all, for a school with many courses placed in past terms? [Gap, Spec §FR-027, §CRS-02; research R7]
   - Settled 2026-12-02: research R7 reads placed courses before the first view, bounded by the proxy's 600 reads a minute.
-- [ ] CHK005 Are requirements defined for a list that changes while it is being paged — a member added or removed between two pages of the directory, a course between two pages of the search? [Edge Case, Gap; Contract §Data Manager]
+- [x] CHK005 Are requirements defined for a list that changes while it is being paged — a member added or removed between two pages of the directory, a course between two pages of the search? [Edge Case, Gap; Contract §Data Manager]
   - Settled 2026-12-02: Waiting › List order: the SIS drops a repeated row and asks the search for `alphabetical=true`.
 
 ## Platform Answers and Confirmation
 
-- [ ] CHK006 Does the spec define, per write, what counts as the platform's confirmation — the status, a field in the body, a re-read — given that some routes answer 200 and change nothing (the invitation DELETE) and the import answers row by row? [Clarity, Spec §FR-021, §Waiting on the Platform, §STU-17]
+- [x] CHK006 Does the spec define, per write, what counts as the platform's confirmation — the status, a field in the body, a re-read — given that some routes answer 200 and change nothing (the invitation DELETE) and the import answers row by row? [Clarity, Spec §FR-021, §Waiting on the Platform, §STU-17]
   - Answered by FR-021, FR-061 and the journeys that count only what the platform confirmed (STU-17, CRD-05, CRS-33).
-- [ ] CHK007 Is the mapping from each backend's error shape to the SIS's words specified — the DM's validation errors, the instructor API's and Studio's answers through the edX proxy, the proxy's own 403 and timeout — or only journey by journey? `failure-and-privacy.md` CHK021 bounds the reason's text; this asks where it comes from. [Gap, Spec §ERR-01, §ERR-02, §D-24; Contract §Learning platform, §Studio]
+- [x] CHK007 Is the mapping from each backend's error shape to the SIS's words specified — the DM's validation errors, the instructor API's and Studio's answers through the edX proxy, the proxy's own 403 and timeout — or only journey by journey? `failure-and-privacy.md` CHK021 bounds the reason's text; this asks where it comes from. [Gap, Spec §ERR-01, §ERR-02, §D-24; Contract §Learning platform, §Studio]
   - Answered by FR-028, ERR-07 and D-88; the proxy's refusals fall under ERR-01 and ERR-02.
-- [ ] CHK008 Is every operator setting the spec relies on listed — the gradebook API flag, course email, custom announcement text, automated sign-ups — with how it is proven on the target platform before a feature relies on it, as constitution III requires, and what its "off" state says? [Completeness, Constitution III; Spec §Edge Cases, §CRS-28, §MSG-09, §MSG-16, §STU-18]
+- [x] CHK008 Is every operator setting the spec relies on listed — the gradebook API flag, course email, custom announcement text, automated sign-ups — with how it is proven on the target platform before a feature relies on it, as constitution III requires, and what its "off" state says? [Completeness, Constitution III; Spec §Edge Cases, §CRS-28, §MSG-09, §MSG-16, §STU-18]
   - Settled 2026-12-02: Edge Cases say how each operator setting is proven on the target platform.
 
 ## Identifiers and Encoding
 
-- [ ] CHK009 Is the encoding of identifiers in addresses and request paths specified — course ids such as `course-v1:ORG+NUMBER+RUN`, where a `+` can be read as a space, older `org/course/run` ids, and usernames with dots or other characters? [Gap, Data model §Course; Spec §Route Inventory, §CRS-50; Contract]
+- [x] CHK009 Is the encoding of identifiers in addresses and request paths specified — course ids such as `course-v1:ORG+NUMBER+RUN`, where a `+` can be read as a space, older `org/course/run` ids, and usernames with dots or other characters? [Gap, Data model §Course; Spec §Route Inventory, §CRS-50; Contract]
   - Settled 2026-12-02: the contracts say how course ids, usernames and query values are encoded.
-- [ ] CHK010 Are the three identity spaces kept apart in the requirements — the DM user id (membership writes), the learning platform's student id (progress, gradebook) and the username (routes, records) — with how each is found from the others? [Gap, Contract §Data Manager, §Learning platform; Data model §People]
+- [x] CHK010 Are the three identity spaces kept apart in the requirements — the DM user id (membership writes), the learning platform's student id (progress, gradebook) and the username (routes, records) — with how each is found from the others? [Gap, Contract §Data Manager, §Learning platform; Data model §People]
   - Settled 2026-12-02: data-model: the DM's user id is the learning platform's, one number for membership, progress and the gradebook.
-- [ ] CHK011 Is "this platform's courses" (D-46, MEM-01) defined — by the course's org, the catalog search or the school's placements — given the enrollment API answers for every platform and the search leaves out ended runs? [Ambiguity, Spec §D-46, §MEM-01, §Waiting on the Platform; Data model §Enrollment]
+- [x] CHK011 Is "this platform's courses" (D-46, MEM-01) defined — by the course's org, the catalog search or the school's placements — given the enrollment API answers for every platform and the search leaves out ended runs? [Ambiguity, Spec §D-46, §MEM-01, §Waiting on the Platform; Data model §Enrollment]
   - Settled 2026-12-02: data-model: an enrollment is this platform's when its course id's org is the platform's (D-46).
 
 ## School Data Format and the Changeover
 
-- [ ] CHK012 Is it stated that the SIS writes only the `sis` key of the platform metadata, and that a save can neither remove nor overwrite another app's keys, the member onboarding form's among them? [Gap, Data model §School data, §Member onboarding form; Contract `PATCH /api/core/orgs/<key>/metadata/`]
+- [x] CHK012 Is it stated that the SIS writes only the `sis` key of the platform metadata, and that a save can neither remove nor overwrite another app's keys, the member onboarding form's among them? [Gap, Data model §School data, §Member onboarding form; Contract `PATCH /api/core/orgs/<key>/metadata/`]
   - Settled 2026-12-02: data-model: a save sends only `sis`; Waiting › School data names the unlocked merge with the SDK's onboarding saves.
-- [ ] CHK013 Is "changed since it was loaded" defined for the stale-save refusal — the whole `sis` block, the one list, or a version stamp — and is the window between the re-read and the write, where two saves can still both pass, accepted in writing? [Clarity, Assumption, Data model §School data; Spec §SET-25, §CRS-41, §Waiting on the Platform]
+- [x] CHK013 Is "changed since it was loaded" defined for the stale-save refusal — the whole `sis` block, the one list, or a version stamp — and is the window between the re-read and the write, where two saves can still both pass, accepted in writing? [Clarity, Assumption, Data model §School data; Spec §SET-25, §CRS-41, §Waiting on the Platform]
   - Settled 2026-12-02: data-model says what "changed" compares, and that a save between re-read and write still wins.
-- [ ] CHK014 Does every deliberate difference that touches school data keep version 1 intact for the app still writing it — no new field and no changed meaning in credits, zero values, renames or cohort links? `consistency-and-tests.md` CHK008 asks whether the changeover is a requirement; this asks whether the differences respect it. [Consistency, Data model §School data; Spec §D-19, §D-43, §D-64, §D-65]
+- [x] CHK014 Does every deliberate difference that touches school data keep version 1 intact for the app still writing it — no new field and no changed meaning in credits, zero values, renames or cohort links? `consistency-and-tests.md` CHK008 asks whether the changeover is a requirement; this asks whether the differences respect it. [Consistency, Data model §School data; Spec §D-19, §D-43, §D-64, §D-65]
   - Answered by data-model: the parser keeps the version-1 format; the D-rows change only wording and timing.
-- [ ] CHK015 Are id generation for school-data entries (who makes an `id`, in what format) and a dangling reference (a placement whose term, subject, room or period the other app removed) specified? [Gap, Data model §School data; Spec §SET-17, §CRS-03]
+- [x] CHK015 Are id generation for school-data entries (who makes an `id`, in what format) and a dangling reference (a placement whose term, subject, room or period the other app removed) specified? [Gap, Data model §School data; Spec §SET-17, §CRS-03]
   - Settled 2026-12-02: data-model says how a row's id is made, and that a reference to a removed row reads "—".
-- [ ] CHK016 Is a bound stated for the `sis` block's size — every course's placement lives in it and every list is written whole — or the growth the platform metadata is assumed to take? [Assumption, Data model §School data.sections]
+- [x] CHK016 Is a bound stated for the `sis` block's size — every course's placement lives in it and every list is written whole — or the growth the platform metadata is assumed to take? [Assumption, Data model §School data.sections]
   - Settled 2026-12-02: data-model: the block has no size bound and waits on a model past it.
-- [ ] CHK017 Are maximum lengths defined for school-data names (years, terms, grade levels, periods, rooms, subjects) and the School fields, given Group.name stops at 255 characters and "<level> cohort" is built from a grade level's name? [Gap, Edge Case, Data model §School data, §Group; Spec §SET-19, §Edge Cases]
+- [x] CHK017 Are maximum lengths defined for school-data names (years, terms, grade levels, periods, rooms, subjects) and the School fields, given Group.name stops at 255 characters and "<level> cohort" is built from a grade level's name? [Gap, Edge Case, Data model §School data, §Group; Spec §SET-19, §Edge Cases]
   - Answered by data-model's 100-character names, within a group name's 255.
-- [ ] CHK018 Is the credits precision of data-model.md ("in halves") stated in the Course card's journeys, with what a value off the half-step does, and is it stated whether seats may exceed the room's capacity, since enforcing seats is out of scope? [Consistency, Data model §School data.sections, §School data.rooms; Spec §CRS-40, §Out of Scope]
+- [x] CHK018 Is the credits precision of data-model.md ("in halves") stated in the Course card's journeys, with what a value off the half-step does, and is it stated whether seats may exceed the room's capacity, since enforcing seats is out of scope? [Consistency, Data model §School data.sections, §School data.rooms; Spec §CRS-40, §Out of Scope]
   - Settled 2026-12-02: CRS-41 refuses credits between halves and seats that aren't whole.
 
 ## Records and Fields
 
-- [ ] CHK019 Is the Student field key rule precise enough to reproduce — which characters count as "other", leading and trailing underscores, repeated runs, a maximum length, and how typed underscores sit beside them? [Clarity, Data model §Student field; Spec §SET-31, §SET-32]
+- [x] CHK019 Is the Student field key rule precise enough to reproduce — which characters count as "other", leading and trailing underscores, repeated runs, a maximum length, and how typed underscores sit beside them? [Clarity, Data model §Student field; Spec §SET-31, §SET-32]
   - Settled 2026-12-02: data-model gives the field key rule exactly, at most 255 characters.
-- [ ] CHK020 Are the value formats per field type (text, number, date, select, boolean) defined for the record form and for field import — a date's format, a number's range, a stored choice no longer among the choices? [Completeness, Data model §Student field; Spec §STU-33, §STU-36, §SET-35]
+- [x] CHK020 Are the value formats per field type (text, number, date, select, boolean) defined for the record form and for field import — a date's format, a number's range, a stored choice no longer among the choices? [Completeness, Data model §Student field; Spec §STU-33, §STU-36, §SET-35]
   - Settled 2026-12-02: data-model gives each field type's values and what a stale choice does.
-- [ ] CHK021 Is the source of the code lists specified — ISO 639-1 languages and ISO 3166-1 alpha-3 countries, with their English names — and what a stored value outside the list shows? [Gap, Edge Case, Data model §Student record]
+- [x] CHK021 Is the source of the code lists specified — ISO 639-1 languages and ISO 3166-1 alpha-3 countries, with their English names — and what a stored value outside the list shows? [Gap, Edge Case, Data model §Student record]
   - Settled 2026-12-02: data-model: the SIS's own country and language lists; an unknown code shows as itself and goes back unchanged.
 
 ## Dated Reads and Messages
 
-- [ ] CHK022 Are the date-range rules defined for every dated read the platform answers — Reports' From and To, home's registered count and enrollments over time — as to format, an inclusive end and the time zone? `ux-and-clarity.md` CHK007 asks about "today"; this asks about the ranges sent. [Clarity, Spec §RPT-01, §D-33, §HOME-06; Contract §Data Manager]
+- [x] CHK022 Are the date-range rules defined for every dated read the platform answers — Reports' From and To, home's registered count and enrollments over time — as to format, an inclusive end and the time zone? `ux-and-clarity.md` CHK007 asks about "today"; this asks about the ranges sent. [Clarity, Spec §RPT-01, §D-33, §HOME-06; Contract §Data Manager]
   - Settled 2026-12-02: the contract gives the date format, home's UTC period and Reports' dates.
-- [ ] CHK023 Is "a preview of the current draft" defined for Announcement — which edits after a preview call for a new one before Send? [Clarity, Data model §Announcement; Spec §MSG-18, §D-27]
+- [x] CHK023 Is "a preview of the current draft" defined for Announcement — which edits after a preview call for a new one before Send? [Clarity, Data model §Announcement; Spec §MSG-18, §D-27]
   - Answered by MSG-17 and FR-063: any change after a preview needs a new one.
-- [ ] CHK024 Is Course email's 128-character subject limit (data-model.md) stated in the spec's Course Email journeys, with what a longer subject does? [Consistency, Data model §Course email; Spec §MSG-03 to §MSG-09]
+- [x] CHK024 Is Course email's 128-character subject limit (data-model.md) stated in the spec's Course Email journeys, with what a longer subject does? [Consistency, Data model §Course email; Spec §MSG-03 to §MSG-09]
   - Answered by MSG-05: Subject stops at 128 characters; FR-029 now says how a limit counts.
 
 ## The Community Platform and the SDK
 
-- [ ] CHK025 Does the spec say which SDK calls still reach `main` from the sample school — the contract says "the SDK's calls go out as usual" — and that none of them writes there: the admin onboarding record and platform rename behind ONB-01, billing, the inbox? [Gap, Contract §Calls the SDK makes; Spec §HOUSE-01, §ONB-01, §FR-030; Constitution II, IV]
+- [x] CHK025 Does the spec say which SDK calls still reach `main` from the sample school — the contract says "the SDK's calls go out as usual" — and that none of them writes there: the admin onboarding record and platform rename behind ONB-01, billing, the inbox? [Gap, Contract §Calls the SDK makes; Spec §HOUSE-01, §ONB-01, §FR-030; Constitution II, IV]
   - Settled 2026-12-02: ONB-01, FR-030 and the contract: only the person's own inbox marks and profile are written on the community platform.
-- [ ] CHK026 Is it defined what happens on the community platform to a read the sample school doesn't answer — the first SIS turns it into the upgrade dialog — and that every read a later task adds is answered (HOUSE-02's "every page reads from it")? [Coverage, Spec §HOUSE-02, §FR-030; Constitution III]
+- [x] CHK026 Is it defined what happens on the community platform to a read the sample school doesn't answer — the first SIS turns it into the upgrade dialog — and that every read a later task adds is answered (HOUSE-02's "every page reads from it")? [Coverage, Spec §HOUSE-02, §FR-030; Constitution III]
   - Settled 2026-12-02: HOUSE-04: a read the sample doesn't answer fails as a read, never the upgrade dialog.
 
 ## Dependencies and Assumptions
 
-- [ ] CHK027 Is the assumption that every listed call stays as it is in production tied to a check that would catch a breaking backend change before a release? The learning-platform probe covers some settings; nothing covers the DM routes. [Assumption, Spec §Waiting on the Platform; Contract; plan §Constitution Check II]
+- [x] CHK027 Is the assumption that every listed call stays as it is in production tied to a check that would catch a breaking backend change before a release? The learning-platform probe covers some settings; nothing covers the DM routes. [Assumption, Spec §Waiting on the Platform; Contract; plan §Constitution Check II]
   - Settled 2026-12-02: Waiting on the Platform pins DM 6.1.0 (`8dad5760b`) or later, the first release with the edX proxy.
-- [ ] CHK028 Are the two open pull requests (iblai-dm-pro#3104, iblai-edx-pro#214) traced to the workarounds each would end, with what the SIS changes and re-tests when either reaches production? [Dependency, Spec §Waiting on the Platform]
+- [x] CHK028 Are the two open pull requests (iblai-dm-pro#3104, iblai-edx-pro#214) traced to the workarounds each would end, with what the SIS changes and re-tests when either reaches production? [Dependency, Spec §Waiting on the Platform]
   - Answered: each Waiting entry says what changes when it lands, and FR-057 re-runs the whole suite.
-- [ ] CHK029 Is the DM proxy's 20-second timeout carried into requirements for the reads that may outlast it — the course search read to the end, a large course's roster, Studio's course details? `failure-and-privacy.md` CHK007 asks for a general limit on reads. [Gap, Spec §Waiting on the Platform; Contract §Learning platform, §Studio]
+- [x] CHK029 Is the DM proxy's 20-second timeout carried into requirements for the reads that may outlast it — the course search read to the end, a large course's roster, Studio's course details? `failure-and-privacy.md` CHK007 asks for a general limit on reads. [Gap, Spec §Waiting on the Platform; Contract §Learning platform, §Studio]
   - Answered: the proxy answers 502 "edX is unreachable." after 20 s (ERR-01; CRS-23 for the roster).
 
 ## Notes

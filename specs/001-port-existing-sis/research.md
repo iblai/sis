@@ -85,7 +85,7 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 - **Decision**: The list is the DM course search, read to its last page, joined with every course
   the school has placed in a term (`sections` in the school data). A placed course the search
   doesn't return takes its name, number and run from the learning platform's course metadata —
-  one read per such course, all before the first view, since no course list is paged; the edX proxy's limit of 600 reads a minute bounds them — and its dates from Studio when a page
+  one read per such course, all before the first view, since no course list is paged; the edX proxy's limit of 600 reads a minute bounds them: past it the reads are throttled, ERR-03 waits, and the list fails when they keep failing, a risk accepted for a school with that many placed courses the search doesn't list until a course-run list per platform exists (Waiting on the Platform) — and its dates from Studio when a page
   shows them. The Course card always reads the stored placement by course id (D-43).
 - **Rationale**: no new endpoint; past terms and courses with closed enrollment stay reachable;
   the uncommitted work's fix for Studio's timeout stays.
@@ -184,7 +184,8 @@ Read at the releases the SIS pins: web-utils 3.0.2, web-containers 2.1.0, data-l
   latch, shared by every caller — the data layer's 401 handler, both providers' redirect props,
   the chat socket's 401, the platform switch — calling `redirectToAuthSpa` with
   `forceRedirect: true`, `logout: false` and `redirectPathStorageKey: "redirect-to"`. A second
-  401 straight after the round trip shows an error instead of looping. No token refresher is
+  401 within a minute of the round trip, before any request has succeeded since (`LOOP_WINDOW_MS`,
+  `signInWorked` in `lib/iblai/sign-in.ts`), shows an error instead of looping. No token refresher is
   passed.
 - **Upgrade dialogs (D-21) — needs an SDK change.** `UpgradePackageModal` takes one checkout link
   (`checkoutUrl`), but `CreditBalance` takes none and its Upgrade always opens the plan list
@@ -300,8 +301,10 @@ src-tauri` finds nothing) and treats blob downloads as navigations.
 - **Rationale**: no tool drives operating-system prompts and sign-in sheets reliably; the first
   SIS's touch scripts already work this way.
 - **Alternatives**: device automation frameworks per platform, heavy for a handful of steps.
-- **Status**: settled — FR-050 now names these steps (NAT-01, NAT-02, NAT-04, NAT-08); whether
-  the list is complete is a spec question (`checklists/consistency-and-tests.md` CHK019).
+- **Status**: settled — FR-050 names these steps: the device prompts and sheets (NAT-01, NAT-02,
+  NAT-04, NAT-08), a signed-in session inside the app (NAT-06, NAT-07, NAT-09, NAT-13), and on iOS
+  and Android new-tab links, the save or share sheet, the notch, bounce and back key (NAT-11,
+  NAT-12, NAT-14).
 
 ## R20. Alignment (constitution I)
 
@@ -315,3 +318,19 @@ src-tauri` finds nothing) and treats blob downloads as navigations.
   without a test of its own.
 - **Alternatives**: a separate alignment suite (a second walk of every page); screenshots judged by
   eye, which the rule forbids.
+
+## R21. Cohort moves through user-group links (D-109)
+
+- **Decision**: A cohort move changes only the student's own membership: the SIS reads the old
+  group's links (`GET /api/core/user_groups/link/?group_id&platform_key&query=<username>`), finds
+  the student's by `user_id` and deletes that link by its own id
+  (`DELETE …?id=<link id>&platform_key`), then adds one to the new group
+  (`POST …` `{id: <group id>, platform_key, user_id}`) — never a whole member list.
+- **Rationale**: probed on the throwaway platform on 2026-12-02: the POST answers 201, the GET
+  `{count, next_page, previous_page, results: [{id, user_id, …}]}`, the DELETE 200; a DELETE sent
+  with a JSON `Content-Type` and no body fails at the gateway ("Failed to fetch"), so the SIS sends
+  none. `id` names the group on POST and the link on DELETE.
+- **Alternatives**: `users_to_set`, which writes the whole list and undoes another admin's change
+  landing meanwhile; a POST with `active: false`, not probed, since the DELETE does the job.
+
+---

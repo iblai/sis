@@ -10,11 +10,11 @@
 
 ## Accessibility and Phone
 
-- [ ] CHK001 Can FR-024's "Every page and dialog MUST meet WCAG 2.1 AA" be verified by what the spec measures? SC-005 and FR-055 count only the automated check, which doesn't test status messages ("Record saved"), visible focus or reflow at 320 px, and A11Y-04's "every action can be reached and done" by keyboard names no measure. [Measurability, Spec §FR-024, §FR-055, §SC-005, §A11Y-04]
+- [x] CHK001 Can FR-024's "Every page and dialog MUST meet WCAG 2.1 AA" be verified by what the spec measures? SC-005 and FR-055 count only the automated check, which doesn't test status messages ("Record saved"), visible focus or reflow at 320 px, and A11Y-04's "every action can be reached and done" by keyboard names no measure. [Measurability, Spec §FR-024, §FR-055, §SC-005, §A11Y-04]
   - Settled 2026-12-02: SC-005 adds A11Y-04's keyboard runs of each story's main tasks; the release QA pass covers what no automated check sees.
-- [ ] CHK002 Does the spec say how a keyboard or screen-reader user reads the chart values HOME-05 gives only in "a bar's tooltip"? [Gap, Coverage, Spec §HOME-05, §FR-024, §A11Y-04]
+- [x] CHK002 Does the spec say how a keyboard or screen-reader user reads the chart values HOME-05 gives only in "a bar's tooltip"? [Gap, Coverage, Spec §HOME-05, §FR-024, §A11Y-04]
   - Settled 2026-12-02: HOME-05's chart values reach the keyboard and screen readers (D-115).
-- [ ] CHK003 Is focus defined for when A11Y-03's "where it was" no longer exists — a dialog whose action removes its own row (CRS-45 Remove Teacher, SET-30 Delete, STU-51 Remove Guardian) or leaves the page (GRP-10 Create, GRP-23 Delete)? [Edge Case, Spec §A11Y-03, §CRS-45, §GRP-23]
+- [x] CHK003 Is focus defined for when A11Y-03's "where it was" no longer exists — a dialog whose action removes its own row (CRS-45 Remove Teacher, SET-30 Delete, STU-51 Remove Guardian) or leaves the page (GRP-10 Create, GRP-23 Delete)? [Edge Case, Spec §A11Y-03, §CRS-45, §GRP-23]
   - Settled 2026-12-02: A11Y-03 sends focus to the page's heading when a dialog's action removed its opener or left the page (D-116).
 
 ## Looks Like the OS
@@ -22,20 +22,20 @@
 - [x] CHK004 Do MEM-02 and STU-46, which show a placeholder in a row while its progress loads, agree with MEM-01 (the loading indicator holds until progress has answered), FR-020 and constitution I's "never a half-built screen that rearranges as data arrives"? GRD-04's "it loads on its own" sits beside GRD-01's wait for "every course average" the same way. [Conflict, Spec §MEM-01, §MEM-02, §STU-46, §GRD-01, §GRD-04, §FR-020; Constitution I]
 - [x] CHK005 Does constitution I's "the SDK `Spinner` alone: no caption" govern only a page's first view, or reloads and inline loads too — HOME-06's spinner beside the select over dimmed old numbers, GRP-18's "Searching…", STF-11's loading state? [Ambiguity, Spec §HOME-06, §GRP-18, §STF-11, §FR-020; Constitution I]
   - Note (2026-12-01): settled — D-81 replaces every skeleton and loading caption (STF-11's loading state, GRP-18's "Searching…") with the loading indicator alone; HOME-06's dimmed cards beside a spinner stay (spec Clarifications).
-- [ ] CHK006 Are constitution I's layout rules carried into the spec with a measure: everything that starts a row on one vertical line (measured on what is painted, not the box), SDK panels in a full-width wrapper with no card, analytics full-bleed on `#f5f7fb`, and the main area owning the scrollbar? FR-025 covers only using the shared components, and no success criterion measures any of these. [Gap, Traceability, Spec §FR-025; Constitution I]
+- [x] CHK006 Are constitution I's layout rules carried into the spec with a measure: everything that starts a row on one vertical line (measured on what is painted, not the box), SDK panels in a full-width wrapper with no card, analytics full-bleed on `#f5f7fb`, and the main area owning the scrollbar? FR-025 covers only using the shared components, and no success criterion measures any of these. [Gap, Traceability, Spec §FR-025; Constitution I]
   - Settled 2026-12-02: SC-014 measures alignment, the main area's scrollbar and how hosted components sit.
 
 ## Per-Journey Clarity
 
-- [ ] CHK007 Is the time zone defined for "today" (GRD-02, HOME-06, STU-44), for the start and end of a day (CRS-39, where data-model.md says UTC) and for "a local date and time" (MSG-07)? Setup stores the school's Time Zone (SET-08), and no requirement uses it. [Ambiguity, Spec §CRS-39, §MSG-07, §GRD-02, §HOME-06, §SET-08; data-model §Courses and grades]
+- [x] CHK007 Is the time zone defined for "today" (GRD-02, HOME-06, STU-44), for the start and end of a day (CRS-39, where data-model.md says UTC) and for "a local date and time" (MSG-07)? Setup stores the school's Time Zone (SET-08), and no requirement uses it. [Ambiguity, Spec §CRS-39, §MSG-07, §GRD-02, §HOME-06, §SET-08; data-model §Courses and grades]
   - Settled 2026-12-02: Assumptions › Days and times: UTC days as in the first SIS; Schedule For is the browser's local time.
-- [ ] CHK008 Is "makes 100 after rounding" (D-45, CRS-47) quantified — rounded to what precision — and is it stated with how many decimals a weight may be typed (CRS-46)? [Clarity, Spec §D-45, §CRS-46, §CRS-47]
+- [x] CHK008 Is "makes 100 after rounding" (D-45, CRS-47) quantified — rounded to what precision — and is it stated with how many decimals a weight may be typed (CRS-46)? [Clarity, Spec §D-45, §CRS-46, §CRS-47]
   - Settled 2026-12-02: CRS-47 and data-model: weights may carry decimals; the total passes when it makes 100 rounded to two decimals.
-- [ ] CHK009 Does the spec say how a course letter that isn't on the school's GPA scale counts in the term GPA (GRD-08, STU-44's "courses left out"), and how letters are matched (SET-12 stores them in capitals), given each course's letters come from its own cutoffs (CRS-46) and the scale from Setup (SET-10)? [Edge Case, Spec §GRD-08, §STU-44, §CRS-46, §SET-10, §SET-12]
+- [x] CHK009 Does the spec say how a course letter that isn't on the school's GPA scale counts in the term GPA (GRD-08, STU-44's "courses left out"), and how letters are matched (SET-12 stores them in capitals), given each course's letters come from its own cutoffs (CRS-46) and the scale from Setup (SET-10)? [Edge Case, Spec §GRD-08, §STU-44, §CRS-46, §SET-10, §SET-12]
   - Settled 2026-12-02: STU-44 and GRD-08 match letters to the GPA scale ignoring case, and name a letter the scale doesn't list.
-- [ ] CHK010 Are the error codes that get their own title and line listed? AUTH-05, AUTH-06 and AUTH-14 give 404, 400 and 403; AUTH-19 promises "a title, one line" for any code and a fallback for unknown ones, so its test has no list to hold the pages to beyond what FR-002 leaves to the first SIS's code. [Measurability, Spec §AUTH-19, §AUTH-05, §AUTH-06, §AUTH-14, §FR-002]
+- [x] CHK010 Are the error codes that get their own title and line listed? AUTH-05, AUTH-06 and AUTH-14 give 404, 400 and 403; AUTH-19 promises "a title, one line" for any code and a fallback for unknown ones, so its test has no list to hold the pages to beyond what FR-002 leaves to the first SIS's code. [Measurability, Spec §AUTH-19, §AUTH-05, §AUTH-06, §AUTH-14, §FR-002]
   - Settled 2026-12-02: AUTH-19 names the codes with their own page (400, 401, 403, 404); the rest read "Something went wrong".
-- [ ] CHK011 Is ERR-03's "up to about 30 seconds" quantified: a cap on each wait or on the total, what happens when the platform names a longer wait, and what a person sees while a throttled write waits ("the page keeps its loading state" fits a read)? [Clarity, Spec §ERR-03]
+- [x] CHK011 Is ERR-03's "up to about 30 seconds" quantified: a cap on each wait or on the total, what happens when the platform names a longer wait, and what a person sees while a throttled write waits ("the page keeps its loading state" fits a read)? [Clarity, Spec §ERR-03]
   - Settled 2026-12-02: ERR-03 spells out the two retries and their cap; a write's control keeps waiting (FR-063).
 
 ## Notes

@@ -22,7 +22,10 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       ["/setup", "Setup"],
       ["/notifications", "Notifications"],
     ] as const) {
-      await open(page, path, new RegExp(`^${heading}\\b`));
+      // The inbox's two panes start off the content line until the paired SDK release (T129).
+      const sdkGap =
+        path === "/notifications" ? "T129: the inbox starts off the content line" : undefined;
+      await open(page, path, new RegExp(`^${heading}\\b`), { sdkGap });
       await expect(page).toHaveTitle(`${heading} · ibl.ai/sis`);
     }
     if (STUDENT) {

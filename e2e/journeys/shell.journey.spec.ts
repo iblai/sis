@@ -1113,6 +1113,13 @@ test.describe("find your way around — leaving with unsaved changes", () => {
     await leave.getByRole("button", { name: "Stay" }).click();
     await expect(adminMode).toBeChecked();
     await expect(page.locator("#custom-homeroom")).toHaveValue(typed);
+    // The bell's View All asks too; Stay keeps the page and the changes.
+    await page.getByRole("button", { name: /^\d+ Notifications$/ }).click();
+    await page.getByRole("button", { name: /view all/i }).click();
+    await expect(leave).toBeVisible();
+    await leave.getByRole("button", { name: "Stay" }).click();
+    await expect(page.locator("#custom-homeroom")).toHaveValue(typed);
+    await page.keyboard.press("Escape");
     // A reload gets the browser's own prompt; dismissing it keeps the page.
     const prompted = new Promise<string>((resolve) =>
       page.once("dialog", (dialog) => {

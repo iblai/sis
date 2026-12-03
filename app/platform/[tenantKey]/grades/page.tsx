@@ -37,7 +37,7 @@ import { isoDay } from "@/lib/sis/dates";
 import { errorStatus } from "@/lib/sis/errors";
 import { formatPercent } from "@/lib/sis/format";
 import { gpa } from "@/lib/sis/grades";
-import { currentTerm } from "@/lib/sis/metadata";
+import { DEFAULT_GPA_SCALE, currentTerm } from "@/lib/sis/metadata";
 import type { SectionRow } from "@/lib/sis/sections";
 import type { Progress } from "@/lib/sis/types";
 
@@ -215,7 +215,7 @@ function TermReport({
   const group = useUserGroupQuery(groupId);
   useGateLoading(group.isLoading);
   const inTerm = rows.filter((r) => r.section?.termId === termId);
-  const scale = sections.meta?.gpaScale ?? {};
+  const scale = sections.meta?.gpaScale ?? DEFAULT_GPA_SCALE;
   if (group.error) return <LoadError error={group.error} />;
   if (group.isLoading) return <Skeleton className="h-32 rounded-xl" />;
   const users = group.data?.users ?? [];

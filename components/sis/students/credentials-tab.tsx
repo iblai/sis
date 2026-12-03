@@ -44,6 +44,7 @@ import {
 } from "@/lib/sis/api";
 import { credentialStatus, formatDate, nameOf } from "@/lib/sis/format";
 import type { Assertion } from "@/lib/sis/types";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 const STATUS_TONE = { valid: "ok", revoked: "bad", expired: "muted" } as const;
 
@@ -249,7 +250,7 @@ export function IssueDialog({
       toast.success(t("done"));
       onOpenChange(false);
     } catch (err) {
-      toastError(err);
+      toastError(err, { unseen: true });
     }
   };
 
@@ -302,6 +303,7 @@ export function IssueDialog({
           </div>
         </div>
         <DialogFooter>
+          <StillWaiting busy={isLoading} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {tc("cancel")}
           </Button>

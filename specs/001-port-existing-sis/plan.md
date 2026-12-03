@@ -11,7 +11,7 @@ differences fixed (clarified 2026-12-01: none deferred; D-84 onward answer the Q
 2026-11-25, `qa/Q1-2026-11-25.md`), English only for now (D-80), and one
 automated test per journey. The approach (research R1): import `iblai/sis` at `42a9317` plus the
 uncommitted snapshot unchanged, prove it passes the static gates, then refactor it in place story
-by story — the course list becomes the catalog's current courses plus every course the school
+by story — the course list becomes the courses the catalog search lists plus every course the school
 placed in a term (FR-027), the locale is pinned to English with every string kept as an `en` key
 (R14), the first SIS's ledger gives way to a journey gate that reads the spec's IDs (R3), and
 platform states the throwaway platform can't produce are simulated at the network boundary (R4).
@@ -53,7 +53,7 @@ seconds and none takes longer than 30 (SC-009, measured per R16); nothing change
 its first complete view without the person's action, except home's analytics filling their own
 places and a refresh after the connection returns (SC-008)
 
-**Constraints**: Constitution 7.0.0 — existing endpoints only, with the community sample on `main`
+**Constraints**: Constitution 7.0.1 — existing endpoints only, with the community sample on `main`
 its one exception; SDK components as shipped; spinner-only loading, home's analytics in their own places; English only for now; WCAG
 2.1 AA; phones at 320 and 412 px; journeys run on the throwaway platform against the build that would ship,
 not in CI, and the sample school's journeys on `main`; the school-data format stays version 1

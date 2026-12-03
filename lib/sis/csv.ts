@@ -38,11 +38,21 @@ function escapeCell(v: string | number | boolean | null | undefined): string {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** A cell a spreadsheet would run as a formula — starting with =, +, -, @, a tab or a return — kept as text by a leading ' (D-117). */
+function asText(v: string | number | boolean | null | undefined): string {
+  const s = v === null || v === undefined ? "" : String(v);
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
+/** A CSV the SIS hands a person to open in a spreadsheet; the import's CSV is `buildImportCsv`'s. */
 export function toCsv(
   headers: readonly string[],
   rows: readonly (readonly (string | number | boolean | null | undefined)[])[],
 ): string {
-  return [headers, ...rows].map((r) => r.map(escapeCell).join(",")).join("\r\n") + "\r\n";
+  return (
+    [headers, ...rows].map((r) => r.map((v) => escapeCell(asText(v))).join(",")).join("\r\n") +
+    "\r\n"
+  );
 }
 
 /** One line of the LMS's `register_and_enroll_students` CSV. */

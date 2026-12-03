@@ -18,7 +18,9 @@
     "errorGeneric": "Something went wrong",
     "errorLoadTitle": "Couldn’t load this",
     "errorNetwork": "No connection to the server.",
+    "errorNetworkUnseen": "No connection to the server. It may have been sent: check before sending again.",
     "errorTimeout": "The platform didn’t answer in time.",
+    "stillWaiting": "Still waiting for the platform — this can take a while.",
     "loading": "Loading…",
     "name": "Name",
     "next": "Next",
@@ -311,6 +313,7 @@
       "reactivate": "Reactivate",
       "reactivated": "Membership reactivated",
       "recordFailed": "Couldn’t load the record",
+      "unreadableDeactivated": "Unreadable while this student is deactivated: reactivate them to read it.",
       "recordLabel": "Record",
       "refused": "{field}: {reason}",
       "required": "{field} is required.",
@@ -534,7 +537,7 @@
     },
     "description": "Each course is one run on the learning platform, with its term, subject, room and period set here",
     "empty": {
-      "body": "Create a course by rerunning one for a term, or create courses in Studio.",
+      "body": "Courses are created in Studio and show here once the platform lists them.",
       "noMatch": "No course matches",
       "title": "No courses yet"
     },
@@ -545,36 +548,17 @@
     },
     "instructorDashboard": "Instructor Dashboard",
     "mine": "The courses you are enrolled in",
-    "newSection": "New Course",
     "openInLms": "Open in the Learning Platform",
     "searchPlaceholder": "Search courses…",
     "seats": "{count, plural, one {# seat} other {# seats}}",
-    "sectionDialog": {
-      "datesNotSet": "The course was created; set its dates under Settings.",
-      "description": "A new course is a rerun of an existing one into a term: same content, its own roster and gradebook.",
-      "done": "Course “{name}” created",
-      "gradeLevel": "Grade Level",
-      "name": "Course Name",
-      "noTerms": "Add terms under Setup first",
-      "pickSource": "Pick the course to rerun",
-      "pickTerm": "Pick a term",
-      "run": "Run ID",
-      "source": "Course to Rerun",
-      "subject": "Subject",
-      "submit": "Create Course",
-      "term": "Term",
-      "title": "New Course",
-      "runInvalid": "Letters, digits and _ - . ~ only, without spaces.",
-      "unavailable": "This app can’t create the course yet: for now, rerun it in Studio."
-    },
-    "selfPaced": "self-paced",
+    "selfPaced": "Self-paced",
     "settings": {
       "addCutoff": "Add Letter",
       "addGrader": "Add Type",
       "addTeacher": "Add Teacher",
       "applyTerm": "Use a term’s dates…",
       "assignmentType": "Assignment Type",
-      "conflict": "Someone else changed the courses meanwhile — reload and try again.",
+      "conflict": "Someone else changed this course meanwhile — reload and try again.",
       "count": "Count",
       "courseInstructors": "Course Instructors",
       "courseStaff": "Course Staff",
@@ -593,7 +577,7 @@
       "letter": "Letter",
       "noSetup": "Set up the school first to place this course in a term.",
       "period": "Period",
-      "pickTeacher": "Pick a staff member",
+      "pickTeacher": "Pick a member",
       "removeTeacher": "Remove Teacher",
       "roleRefused": "The learning platform refused the role change",
       "room": "Room",
@@ -620,6 +604,17 @@
         "duplicate": "Each letter appears once among the cutoffs.",
         "cutoff": "Each cutoff runs from 0 to 100.",
         "order": "Each cutoff is lower than the one before it."
+      },
+      "dateErrors": {
+        "startRequired": "A course needs a start date.",
+        "endBeforeStart": "The course ends before it starts.",
+        "enrollEndBeforeStart": "Enrollment ends before it starts."
+      },
+      "reload": "Reload",
+      "goToSetup": "Go to Setup",
+      "sectionErrors": {
+        "credits": "Credits run in halves from 0, such as 1.5.",
+        "seats": "Seats are a whole number from 0."
       }
     },
     "tabs": {
@@ -637,7 +632,7 @@
       "wed": "Wed"
     },
     "notFound": "Course Not Found",
-    "newCourseUnavailable": "For now, new courses are made in Studio."
+    "notListed": "A course shows here once the catalog lists it or it is placed in a term."
   },
   "roster": {
     "columns": {
@@ -670,7 +665,7 @@
       "history": "History",
       "noHistory": "No overrides yet.",
       "possible": "Possible",
-      "saved": "Grade saved",
+      "saved": "Override sent: it shows once the learning platform applies it.",
       "invalid": "Earned runs from 0 to Possible, and Possible is above 0.",
       "refused": "The learning platform refused this grade."
     },
@@ -682,7 +677,8 @@
     "hint": "Click a score to override it with a reason; totals and letters are the learning platform’s.",
     "noMatch": "No learner matches",
     "none": "No learners in the gradebook yet.",
-    "searchPlaceholder": "Find a learner…"
+    "searchPlaceholder": "Find a learner…",
+    "frozenBody": "The learning platform has frozen this course’s grades, so they can’t change here."
   },
   "staff": {
     "columns": {
@@ -841,8 +837,15 @@
       "conflict": "Someone else changed this list meanwhile — reload and try again.",
       "empty": "Nothing here yet — add a row.",
       "saved": "Saved",
-      "outOfRange": "{label} takes a whole number from {min} to {max}.",
-      "endsBeforeStart": "“{name}” ends before it starts."
+      "outOfRange": "{label} takes a whole number from {min, number} to {max, number}.",
+      "endsBeforeStart": "“{name}” ends before it starts.",
+      "required": "{label} is required.",
+      "duplicate": "“{name}” is already in this list.",
+      "tooLong": "“{name}” is longer than 100 characters.",
+      "saveFirst": "Save the list’s other changes first.",
+      "reload": "Reload",
+      "usedBy": "{count, plural, one {{courses} uses “{name}”.} other {{courses} use “{name}”.}}",
+      "andMore": "{count, plural, one {# more course} other {# more courses}}"
     },
     "fields": {
       "active": "Active",
@@ -850,7 +853,7 @@
       "added": "Field “{name}” added",
       "choices": "Choices",
       "choicesPlaceholder": "Comma-separated choices",
-      "deleteBody": "Values already stored on students stay in their records.",
+      "deleteBody": "Every student’s value for this field is deleted with it, and adding the field again doesn’t bring them back.",
       "deleteTitle": "Delete “{name}”?",
       "deleted": "Field deleted",
       "description": "The fields of the student record. Seed the defaults, or add your own.",
@@ -869,18 +872,24 @@
         "date": "Date",
         "select": "Choice List",
         "boolean": "Checkbox"
-      }
+      },
+      "keyNeeded": "Type a key: this name gives none.",
+      "keyTaken": "A field with the key “{key}” already exists.",
+      "nameTaken": "A field named “{name}” already exists."
     },
     "invalidVersion": "The school data on this platform is in a newer format than this app understands.",
     "levels": {
       "createGroup": "Create Cohort Group",
-      "groupCreated": "Group “{name}” created — save the list to link it",
-      "groupLinked": "Group #{id}",
+      "groupCreated": "Group “{name}” created and linked to {level}.",
       "groupName": "{name} cohort",
       "hint": "Each level can have a cohort group; a student’s record moves them between groups.",
       "name": "Level",
       "order": "Order",
-      "groupStays": "The cohort group of “{name}” stays on the platform: delete it under Groups if nobody needs it."
+      "groupStays": "The cohort group of “{name}” stays on the platform: delete it under Groups if nobody needs it.",
+      "groupTaken": "A group named “{name}” already exists.",
+      "groupGone": "Group Deleted",
+      "recordsKeep": "Students holding “{name}” keep it on their records until it is changed there.",
+      "groupLeft": "“{name}” is left under Groups, unlinked."
     },
     "periods": {
       "endTime": "Ends",
@@ -898,7 +907,7 @@
       "address": "Address",
       "gpaHint": "Points per letter grade, used for the term GPA.",
       "gpaScale": "GPA Scale",
-      "hint": "Contact details shown to staff.",
+      "hint": "The school’s address, phone and time zone, kept with the school data.",
       "letter": "Letter",
       "phone": "Phone",
       "points": "Points",
@@ -909,8 +918,11 @@
         "empty": "Keep at least one letter on the GPA scale.",
         "blankLetter": "Every row on the GPA scale needs a letter.",
         "duplicateLetter": "Each letter can appear only once on the GPA scale.",
-        "points": "GPA points run from 0 to 100."
-      }
+        "points": "GPA points run from 0 to 100.",
+        "decimals": "GPA points take at most two decimals."
+      },
+      "conflict": "Someone else changed the school details meanwhile — reload and try again.",
+      "reload": "Reload"
     },
     "subjects": {
       "hint": "Subjects a course is filed under.",
@@ -943,7 +955,7 @@
     "course": "Content and graded assignments are authored in Studio; the roster and the scores come from the learning platform; the course’s term, subject and room are set here.",
     "courseDates": "Dates live on the course run in Studio; edit them here.",
     "courseGrading": "The grading policy lives on the course run in Studio; edit it here.",
-    "courses": "Course runs are created in Studio for this platform’s org, then rerun here as courses for a term. Term, subject, room and period are set here.",
+    "courses": "Courses are created in Studio for this platform’s organization and placed in terms here, with their subject, room and period.",
     "credentials": "Credentials are defined on the platform and issued here; certificates are generated by the learning platform.",
     "enrollment": "Enroll here by course invitation or with the CSV import; drop on the learning platform.",
     "gradeAverages": "Averages from the platform analytics, from graded work on the learning platform.",

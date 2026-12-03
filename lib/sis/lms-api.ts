@@ -160,8 +160,10 @@ export const lmsApi = createApi({
         method: "POST",
         body: form(fields),
       }),
+      // Both teacher lists and the roster read again (CRS-44).
       invalidatesTags: (_r, _e, a) => [
-        { type: "RoleMembers", id: `${a.courseId}:${a.rolename}` },
+        { type: "RoleMembers", id: `${a.courseId}:staff` },
+        { type: "RoleMembers", id: `${a.courseId}:instructor` },
         { type: "Roster", id: a.courseId },
       ],
     }),

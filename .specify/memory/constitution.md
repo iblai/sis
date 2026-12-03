@@ -1,25 +1,17 @@
 <!--
 Sync Impact Report
-Version change: 6.0.0 → 7.0.0 (MAJOR: Principle I's loading rule is redefined: an analytics card,
-chart or list may now load in its own place after the page shows)
+Version change: 7.0.0 → 7.0.1 (PATCH: two wordings clarified; no principle added, removed or
+redefined)
 Modified principles:
-  I. Looks and Behaves Like the OS: the spinner sits in the visible part of what loads; the
-     analytics exception; page titles, control names, axe on tabs and dialogs, whole characters
-  II. Existing Endpoints Only: cross-platform lists narrowed; a read about a person names them
-  III. Fail Loudly, Never Fake: errors in the SIS's words; true empty states, counts and values
-  IV. Student Records Stay Private: the journeys prove the platform refuses a member's admin writes
-  V. English for Now, One Vocabulary: screen-reader text, platform codes, other apps' copy,
-     "Skills AI", plurals
-  VI. Done Means Proven End to End: the QA pass, its findings answered and traced
-Added sections: VII. Saves Are Exact
+  V. English for Now, One Vocabulary: names the browser gives for codes (countries, languages)
+     and the dates and numbers it formats are data, not strings needing an `en` key
+  VII. Saves Are Exact: "an end after its start" now reads "an end not before its start"
+Added sections: none
 Removed sections: none
-Development Workflow: `/speckit-qa` after `/speckit-implement`
-Corrected after /speckit-analyze (2026-12-02, same version, before commit): I lists a shared
-  component that breaks a rule as a follow-up until the SDK release; I keeps a refresh's spinner
-  beside its control (HOME-06, ruled 2026-12-01); III offers the way on that exists; VII says the
-  changes will be lost before the SIS itself leaves
+Approved by the maintainer on 2026-12-03 (spec 001, `checklists/review-additions.md` CHK020 and
+  CHK039)
 Deferred placeholders: none
-Follow-up: spec 001 and its plan are re-checked against 7.0.0 in the same change
+Follow-up: none; spec 001 already reads this way (FR-060; data-model.md, People)
 -->
 
 # SIS Constitution
@@ -142,8 +134,9 @@ crosses no boundary.
   whatever language the browser or the profile names; Spanish, French and Chinese return in a
   later feature.
 - Every user-visible string, screen-reader text included, MUST still be a message key in `en`,
-  so the languages come back without a rewrite. Copy is short and plain, with typographic `’`
-  and `…`.
+  so the languages come back without a rewrite. Names the browser gives for codes (countries,
+  languages) and the dates and numbers it formats are data, not strings, and need no key. Copy
+  is short and plain, with typographic `’` and `…`.
 - The house vocabulary is students, staff, courses (a course is one course run on the learning
   platform), groups and terms. Users never see "tenant" (it is "platform"), "pupil", "section",
   "class period" or "Skills AI"; SDK identifiers such as `tenantKey` keep their names.
@@ -189,7 +182,7 @@ asked.
 
 ### VII. Saves Are Exact
 
-- Input MUST be checked before it is sent: required values, ranges, an end after its start,
+- Input MUST be checked before it is sent: required values, ranges, an end not before its start,
   names unique ignoring case, text trimmed and within its length. Each problem is named beside
   its field; a Save never silently does nothing.
 - A save MUST leave the platform holding exactly what the screen shows: a cleared or removed
@@ -252,4 +245,4 @@ record someone trusts that the platform doesn't hold.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p sis <term>`), which holds the first SIS's lessons.
 
-**Version**: 7.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-02
+**Version**: 7.0.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-03

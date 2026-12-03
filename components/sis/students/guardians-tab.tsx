@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import { useTranslations } from "next-intl";
 import { Plus, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import { useGuardians } from "@/hooks/use-guardians";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import {
+  sisApi,
   useAddWatcherMutation,
   useCreateWatchedGroupMutation,
   useRemoveWatcherMutation,
@@ -25,8 +27,10 @@ import {
   useWatcherEventsQuery,
 } from "@/lib/sis/api";
 import { displayName } from "@/lib/sis/format";
-import { allEvents, eventNames } from "@/lib/sis/guardians";
+import { allEvents, eventNames, namesStudent } from "@/lib/sis/guardians";
+import type { IblaiAppDispatch } from "@/store/iblai-store";
 import type { PlatformUser, WatchedUser } from "@/lib/sis/types";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 /**
  * Guardians are watchers of a DM watched group that holds the student: they
@@ -52,28 +56,54 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
   const [removeWatcher, removeState] = useRemoveWatcherMutation();
   const group = guardians.group;
   const watchers = group?.watchers ?? [];
-  const busy = createState.isLoading || addState.isLoading || updateState.isLoading;
+  const dispatch = useDispatch<IblaiAppDispatch>();
+  // The whole Add, the second look below included, so a second click sends nothing (FR-063).
+  const [adding, setAdding] = useState(false);
+  const busy = adding || createState.isLoading || addState.isLoading || updateState.isLoading;
+
+  // The groups page in no fixed order, so one a first read missed is looked for again before
+  // a second is made (STU-52, D-60).
+  const findGroup = async () => {
+    const all = await dispatch(
+      sisApi.endpoints.allWatchedGroups.initiate(tenantKey, {
+        forceRefetch: true,
+        subscribe: false,
+      }),
+    ).unwrap();
+    for (const row of all.filter((g) => namesStudent(g.name, username))) {
+      const found = await dispatch(
+        sisApi.endpoints.watchedGroup.initiate(
+          { platformKey: tenantKey, id: row.id },
+          { forceRefetch: true, subscribe: false },
+        ),
+      ).unwrap();
+      if (found.watched_users.some((u) => u.username === username)) return found;
+    }
+    return undefined;
+  };
 
   const add = async () => {
     if (!picked) return;
-    const existing = watchers.find((w) => w.id === picked.user_id);
-    if (existing?.events?.length) {
-      toast.error(t("already", { name: displayName(picked) }));
-      return;
-    }
+    setAdding(true);
     try {
-      if (group && existing) {
+      const target = group ?? (await findGroup());
+      const existing = (target?.watchers ?? watchers).find((w) => w.id === picked.user_id);
+      if (existing?.events?.length) {
+        toast.error(t("already", { name: displayName(picked) }));
+        return;
+      }
+      if (target && existing) {
         // A guardian who receives nothing is subscribed instead of added twice.
         await updateWatcher({
           platformKey: tenantKey,
-          groupId: group.id,
+          groupId: target.id,
           id: existing.id,
           events,
         }).unwrap();
-      } else if (group) {
+      } else if (target) {
         await addWatcher({
           platformKey: tenantKey,
-          groupId: group.id,
+          groupId: target.id,
           watcher_id: picked.user_id,
           events,
         }).unwrap();
@@ -90,6 +120,8 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
       setPicked(null);
     } catch (err) {
       toastError(err);
+    } finally {
+      setAdding(false);
     }
   };
 
@@ -132,6 +164,7 @@ export function GuardiansTab({ username, userId }: { username: string; userId?: 
             )}
             {t("add")}
           </Button>
+          <StillWaiting busy={busy} />
           {choices.error ? (
             <p className="text-destructive w-full text-xs">{t("eventsFailed")}</p>
           ) : null}

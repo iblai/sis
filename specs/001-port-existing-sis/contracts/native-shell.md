@@ -27,7 +27,7 @@ holds no app logic (constitution Platform & Stack Constraints).
 | a new-window request (`target=_blank`, `window.open`)                 | the system browser (D-74)            | the system browser (D-74)                         |
 | a download                                                            | saved to the user's downloads (D-75) | handed to the system's save or share sheet (D-75) |
 
-Pages on `*.iblai.app` may ask the shell to open a link in the system browser or a window; the sign-in app's Google and Apple buttons use it on phones (NAT-08). No other site reaches the shell in a release build.
+Pages on `*.iblai.app` may ask the shell to open a link in the system browser or a window; the sign-in app's Google and Apple buttons use it on phones (NAT-08). No other site reaches the shell in a release build, except this one exchange: on close or quit the shell asks the SIS's own page whether it holds unsaved changes before it lets the window go, and with some the page asks "Leave without saving?" (NAT-15, D-85). The SIS's host (`sis.iblai.me` in `src-tauri/tauri.conf.json`) is outside `*.iblai.app`, so the shell grants that host this exchange alone.
 
 ## Sign-in
 

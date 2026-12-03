@@ -19,6 +19,13 @@ describe("parseCsv", () => {
 });
 
 describe("toCsv", () => {
+  it("keeps a cell a spreadsheet would run as a formula as text (D-117)", () => {
+    expect(toCsv(["a"], [["=SUM(A1)"], ["+1"], ["-x"], ["@me"], ["\tx"], ["plain"]])).toBe(
+      "a\r\n'=SUM(A1)\r\n'+1\r\n'-x\r\n'@me\r\n'\tx\r\nplain\r\n",
+    );
+    expect(toCsv(["a"], [["=a,b"]])).toBe('a\r\n"\'=a,b"\r\n');
+  });
+
   it("quotes what needs quoting", () => {
     expect(
       toCsv(

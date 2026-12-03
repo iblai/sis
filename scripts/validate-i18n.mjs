@@ -70,6 +70,8 @@ const PROSE_KEY = [
   /(^|\.)(saved|added|removed|deleted|created|updated|imported|seeded|sent|scheduled|invited|started|deactivated|reactivated|done)$/,
 ];
 const PROSE_KEYS = new Set([
+  "setup.editor.usedBy",
+  "setup.editor.andMore",
   "courses.seats",
   "courses.selfPaced",
   "reports.expires",

@@ -63,6 +63,7 @@ export default function HomePage() {
 function AdminDashboard() {
   const t = useTranslations("dashboard");
   const ts = useTranslations("students");
+  const tsetup = useTranslations("setup");
   const locale = useLocale();
   const { tenantKey, href } = useSession();
   const [period, setPeriod] = useState<Period>(30);
@@ -98,6 +99,12 @@ function AdminDashboard() {
           <LoadError
             title={t("schoolDataFailed")}
             error={metadata.error}
+            retry={() => void metadata.refetch()}
+          />
+        ) : metadata.invalid ? (
+          // Newer school data reads as on Setup, never as a school to set up (D-68, SET-06).
+          <LoadError
+            error={{ status: 0, detail: tsetup("invalidVersion") }}
             retry={() => void metadata.refetch()}
           />
         ) : metadata.meta ? null : (

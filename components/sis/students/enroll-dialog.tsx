@@ -19,6 +19,7 @@ import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import { useCreateCourseInvitationMutation } from "@/lib/sis/api";
+import { StillWaiting } from "@/components/sis/still-waiting";
 
 /** Enroll an existing user in a section: a course invitation by username, which the DM enrolls on edX. */
 export function EnrollDialog({
@@ -77,6 +78,7 @@ export function EnrollDialog({
           />
         </div>
         <DialogFooter>
+          <StillWaiting busy={isLoading} />
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {tc("cancel")}
           </Button>

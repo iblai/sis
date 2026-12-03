@@ -54,6 +54,7 @@ export function fromSearchCourse(row: SearchCourse): LmsCourse {
     run: parts?.run,
     start: row.edx_data?.start_date,
     end: row.edx_data?.end_date,
+    pacing: row.edx_data?.self_paced ? "self" : "instructor",
     hidden: false,
   };
 }
@@ -63,19 +64,25 @@ const SEARCH_PAGE = 100;
 
 type Answer<E> = { data?: unknown; error?: E };
 
-/** Every course the DM course search lists for the platform, page by page. */
+/** Every course the DM course search lists for the platform, page by page, in its alphabetical
+ * order and each once: its pages have no fixed order otherwise (Waiting on the Platform: List order). */
 export async function allCatalogCourses<E>(
   get: (url: string) => Answer<E> | PromiseLike<Answer<E>>,
   tenant: string,
 ): Promise<{ data: SearchCourse[] } | { error: E }> {
   const courses: SearchCourse[] = [];
+  const seen = new Set<string>();
   for (let offset = 0; ; offset += SEARCH_PAGE) {
     const page = await get(
-      `/api/search/global/${qs({ content: "courses", tenant, limit: SEARCH_PAGE, offset, return_facet: false })}`,
+      `/api/search/global/${qs({ content: "courses", tenant, limit: SEARCH_PAGE, offset, return_facet: false, alphabetical: true })}`,
     );
     if (page.error) return { error: page.error };
     const { results = [], next } = (page.data ?? {}) as SearchPage;
-    for (const r of results) if (r.type === "course") courses.push(r.data);
+    for (const r of results) {
+      if (r.type !== "course" || seen.has(r.data.course_id)) continue;
+      seen.add(r.data.course_id);
+      courses.push(r.data);
+    }
     if (!next || !results.length) return { data: courses };
   }
 }
@@ -99,6 +106,7 @@ export function fromCourseMetadata(id: string, meta?: CourseHomeMetadata | null)
     run: parts?.run,
     start: meta?.start,
     end: meta?.end,
+    pacing: meta?.is_self_paced ? "self" : "instructor",
     hidden: false,
   };
 }
@@ -170,6 +178,25 @@ export function sortSections(rows: readonly SectionRow[]): SectionRow[] {
     if (ta !== tb) return ta < tb ? 1 : -1;
     return a.course.name.localeCompare(b.course.name);
   });
+}
+
+/** Whether two placements hold the same values, whatever their key or day order (D-124). */
+export function samePlacement(a?: Section, b?: Section): boolean {
+  const canon = (s?: Section) =>
+    s
+      ? JSON.stringify([
+          s.courseId,
+          s.termId ?? null,
+          s.subjectId ?? null,
+          s.gradeLevelId ?? null,
+          s.roomId ?? null,
+          s.periodId ?? null,
+          s.days?.length ? [...s.days].sort() : null,
+          s.credits ?? null,
+          s.seats ?? null,
+        ])
+      : null;
+  return canon(a) === canon(b);
 }
 
 /** Replace or add one section row; the list is written whole afterwards. */

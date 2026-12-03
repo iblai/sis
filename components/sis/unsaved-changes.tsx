@@ -11,6 +11,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -83,57 +84,68 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     });
     return () => holdForcedLeave(null);
   }, []);
-  // Meanwhile the page is read-only: what was typed can be copied, nothing can be sent.
+  // Meanwhile the page and any open dialog take no input but the bar's: what was typed can be
+  // copied, nothing sent, and the dialog stays open (AUTH-16). A press only stops travelling, so
+  // text can still be selected while nothing, a dialog's outside press included, sees it.
+  const barRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!forced) return;
-    const main = document.getElementById("main-content");
-    main
-      ?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")
-      .forEach((field) => (field.readOnly = true));
+    const outside = (target: EventTarget | null) => !barRef.current?.contains(target as Node);
+    document
+      .querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")
+      .forEach((field) => {
+        if (outside(field)) field.readOnly = true;
+      });
     const block = (e: Event) => {
-      const target = e.target as Element | null;
-      if (!main?.contains(target)) return;
-      if (e.type === "submit" || target?.closest("button, a, select, label, [role]")) {
-        e.preventDefault();
-        e.stopPropagation();
+      // Escape would close a dialog, wherever it starts; the bar has no use for it.
+      if (e.type === "keydown") {
+        if ((e as KeyboardEvent).key !== "Escape") return;
+      } else if (!outside(e.target)) {
+        return;
+      } else if (e.type === "pointerdown" || e.type === "mousedown") {
+        return e.stopPropagation();
       }
+      e.preventDefault();
+      e.stopPropagation();
     };
-    document.addEventListener("click", block, true);
-    document.addEventListener("submit", block, true);
-    return () => {
-      document.removeEventListener("click", block, true);
-      document.removeEventListener("submit", block, true);
-    };
+    const types = ["click", "submit", "pointerdown", "mousedown", "keydown"];
+    types.forEach((type) => window.addEventListener(type, block, true));
+    return () => types.forEach((type) => window.removeEventListener(type, block, true));
   }, [forced]);
 
   const value = useMemo(() => ({ setDirty, guard }), [setDirty, guard]);
   return (
     <UnsavedContext.Provider value={value}>
-      {forced ? (
-        <div
-          role="alert"
-          className="fixed inset-x-0 top-0 z-50 flex flex-wrap items-center justify-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-900"
-        >
-          <span>
-            {forced.why.kind === "session"
-              ? t("sessionEnded")
-              : t("switched", { platform: forced.why.platform })}
-          </span>
-          <Button
-            size="sm"
-            variant="outline"
-            autoFocus
-            onClick={() => {
-              dirty.current.clear();
-              forced.go();
-            }}
-          >
-            {forced.why.kind === "session"
-              ? te("signInAgain")
-              : t("goTo", { platform: forced.why.platform })}
-          </Button>
-        </div>
-      ) : null}
+      {/* On the body, above any open dialog, which stays open beneath it. */}
+      {forced
+        ? createPortal(
+            <div
+              ref={barRef}
+              role="alert"
+              className="fixed inset-x-0 top-0 z-[100] flex flex-wrap items-center justify-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-900"
+            >
+              <span>
+                {forced.why.kind === "session"
+                  ? t("sessionEnded")
+                  : t("switched", { platform: forced.why.platform })}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                autoFocus
+                onClick={() => {
+                  dirty.current.clear();
+                  forced.go();
+                }}
+              >
+                {forced.why.kind === "session"
+                  ? te("signInAgain")
+                  : t("goTo", { platform: forced.why.platform })}
+              </Button>
+            </div>,
+            document.body,
+          )
+        : null}
       {children}
       <ConfirmDialog
         open={pending !== null}

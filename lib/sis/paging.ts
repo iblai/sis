@@ -3,17 +3,26 @@ type Answer<E> = { data?: unknown; error?: E };
 /**
  * Every row of a paged list, read page by page until a page says there is no more (D-25, D-60).
  * `get` fetches page `index` (0-based); `page` reads a page's rows and whether another follows.
+ * The lists page in no fixed order, so a row a later page repeats is dropped (Waiting on the
+ * Platform: List order); a row is known by its `id`, else by its whole value.
  */
 export async function readAll<T, E>(
   get: (index: number) => Answer<E> | PromiseLike<Answer<E>>,
   page: (body: unknown) => { rows: T[]; more: boolean },
 ): Promise<{ data: T[] } | { error: E }> {
   const all: T[] = [];
+  const seen = new Set<unknown>();
   for (let index = 0; ; index++) {
     const res = await get(index);
     if (res.error) return { error: res.error };
     const { rows, more } = page(res.data);
-    all.push(...rows);
+    for (const row of rows) {
+      const id = (row as { id?: unknown } | null)?.id;
+      const key = id ?? JSON.stringify(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      all.push(row);
+    }
     if (!more || !rows.length) return { data: all };
   }
 }
