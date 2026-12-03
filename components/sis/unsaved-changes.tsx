@@ -22,10 +22,22 @@ interface UnsavedChanges {
   /** Mark one source of unsaved changes, by id. */
   setDirty: (id: string, dirty: boolean) => void;
   /** Run `go` at once, or after "Leave without saving?" when the page holds unsaved changes. */
-  guard: (go: () => void) => void;
+  guard: (go: () => void, opts?: { discard?: boolean }) => void;
 }
 
 const UnsavedContext = createContext<UnsavedChanges | null>(null);
+
+const CARET_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown",
+  "Shift",
+]);
 
 /**
  * Asks before unsaved changes are dropped (SHELL-38, D-85): the browser's own prompt on a reload
@@ -37,12 +49,32 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const dirty = useRef(new Set<string>());
   const [pending, setPending] = useState<(() => void) | null>(null);
+  // A discard (a list's Reload) drops only its own changes; the page's others stay registered.
+  const discarding = useRef(false);
 
+  // While changes are unsaved, an extra history entry for this page catches Back (SHELL-38).
+  const held = useRef(false);
+  // The address to keep when dropping the extra entry: the page may have replaced it meanwhile.
+  const skipPop = useRef<string | null>(null);
+  const hold = () => {
+    if (held.current) return;
+    window.history.pushState(window.history.state, "", window.location.href);
+    held.current = true;
+  };
   const setDirty = useCallback((id: string, on: boolean) => {
+    const was = dirty.current.size;
     if (on) dirty.current.add(id);
     else dirty.current.delete(id);
+    if (!was && dirty.current.size) hold();
+    else if (was && !dirty.current.size && held.current) {
+      // Saved or discarded on the page: drop the extra entry so Back leaves at once.
+      held.current = false;
+      skipPop.current = window.location.href;
+      window.history.back();
+    }
   }, []);
-  const guard = useCallback((go: () => void) => {
+  const guard = useCallback((go: () => void, opts?: { discard?: boolean }) => {
+    discarding.current = !!opts?.discard;
     if (dirty.current.size) setPending(() => go);
     else go();
   }, []);
@@ -64,12 +96,33 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         return;
       e.preventDefault();
       e.stopPropagation();
+      discarding.current = false;
       setPending(() => () => router.push(`${url.pathname}${url.search}${url.hash}`));
     };
+    // Back from the extra entry lands on this page again; ask before going back for real.
+    const onPopState = () => {
+      if (skipPop.current !== null) {
+        const keep = new URL(skipPop.current);
+        skipPop.current = null;
+        // After Next restores the entry below, put back what the page had replaced it with.
+        if (window.location.href !== keep.href)
+          setTimeout(() =>
+            router.replace(`${keep.pathname}${keep.search}${keep.hash}`, { scroll: false }),
+          );
+        return;
+      }
+      if (!held.current) return;
+      held.current = false;
+      if (!dirty.current.size) return;
+      discarding.current = false;
+      setPending(() => () => window.history.back());
+    };
     window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("popstate", onPopState);
     document.addEventListener("click", onClick, true);
     return () => {
       window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("popstate", onPopState);
       document.removeEventListener("click", onClick, true);
     };
   }, [router]);
@@ -97,10 +150,23 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
         if (outside(field)) field.readOnly = true;
       });
     const block = (e: Event) => {
-      // Escape would close a dialog, wherever it starts; the bar has no use for it.
       if (e.type === "keydown") {
-        if ((e as KeyboardEvent).key !== "Escape") return;
+        const key = e as KeyboardEvent;
+        // Escape would close a dialog, wherever it starts; the bar has no use for it.
+        if (key.key !== "Escape") {
+          if (!outside(e.target) || key.key === "Tab" || key.ctrlKey || key.metaKey) return;
+          // A read-only field still moves its caret and selection; nothing else takes a key.
+          const field = (e.target as Element | null)?.closest?.("input, textarea");
+          if (field && CARET_KEYS.has(key.key)) return;
+        }
+      } else if (e.type === "focusin" || e.type === "focusout") {
+        // A dialog's focus trap would pull focus back from the bar.
+        const to = e.type === "focusin" ? e.target : (e as FocusEvent).relatedTarget;
+        if (to && !outside(to)) e.stopPropagation();
+        return;
       } else if (!outside(e.target)) {
+        // A press on the bar is not a press outside the dialog, which would close it.
+        if (e.type === "pointerdown" || e.type === "mousedown") e.stopPropagation();
         return;
       } else if (e.type === "pointerdown" || e.type === "mousedown") {
         return e.stopPropagation();
@@ -108,8 +174,10 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       e.preventDefault();
       e.stopPropagation();
     };
-    const types = ["click", "submit", "pointerdown", "mousedown", "keydown"];
+    const types = ["click", "submit", "pointerdown", "mousedown", "keydown", "focusin", "focusout"];
     types.forEach((type) => window.addEventListener(type, block, true));
+    // Focus the bar only once the trap can no longer pull it back.
+    barRef.current?.querySelector("button")?.focus();
     return () => types.forEach((type) => window.removeEventListener(type, block, true));
   }, [forced]);
 
@@ -122,7 +190,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
             <div
               ref={barRef}
               role="alert"
-              className="fixed inset-x-0 top-0 z-[100] flex flex-wrap items-center justify-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-900"
+              className="pointer-events-auto fixed inset-x-0 top-0 z-[100] flex flex-wrap items-center justify-center gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2 text-sm text-gray-900"
             >
               <span>
                 {forced.why.kind === "session"
@@ -132,7 +200,6 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
               <Button
                 size="sm"
                 variant="outline"
-                autoFocus
                 onClick={() => {
                   dirty.current.clear();
                   forced.go();
@@ -149,14 +216,19 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       {children}
       <ConfirmDialog
         open={pending !== null}
-        onOpenChange={(open) => (open ? null : setPending(null))}
+        onOpenChange={(open) => {
+          if (open) return;
+          setPending(null);
+          // Stay after Back: catch the next Back too.
+          if (dirty.current.size) hold();
+        }}
         title={t("title")}
         cancelLabel={t("stay")}
         confirmLabel={t("leave")}
         onConfirm={() => {
           const go = pending;
           // Leave drops the changes, so nothing asks again on the way out.
-          dirty.current.clear();
+          if (!discarding.current) dirty.current.clear();
           setPending(null);
           go?.();
         }}
@@ -176,6 +248,6 @@ export function useUnsavedChanges(dirty: boolean) {
 }
 
 /** Runs a navigation at once, or after "Leave without saving?" when the page holds unsaved changes. */
-export function useLeaveGuard(): (go: () => void) => void {
+export function useLeaveGuard(): (go: () => void, opts?: { discard?: boolean }) => void {
   return useContext(UnsavedContext)?.guard ?? ((go) => go());
 }

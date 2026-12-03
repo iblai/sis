@@ -207,3 +207,14 @@ export function upsertSection(sections: readonly Section[], next: Section): Sect
   out[i] = next;
   return out;
 }
+
+/** Which of a placement's numbers break CRS-41's rules: 0 is kept; a negative, credits between halves or seats that aren't whole are refused. */
+export function placementProblems(s: Pick<Section, "credits" | "seats">): {
+  credits: boolean;
+  seats: boolean;
+} {
+  return {
+    credits: s.credits !== undefined && (s.credits < 0 || !Number.isInteger(s.credits * 2)),
+    seats: s.seats !== undefined && (s.seats < 0 || !Number.isInteger(s.seats)),
+  };
+}

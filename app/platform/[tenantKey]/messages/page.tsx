@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Mail, Megaphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ import { SimpleSelect } from "@/components/sis/simple-select";
 import { SectionPicker } from "@/components/sis/section-picker";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { WhereTip } from "@/components/sis/where-tip";
+import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { PageGate, useGateLoading } from "@/components/sis/page-gate";
 import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
@@ -78,6 +80,7 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [schedule, setSchedule] = useState("");
+  useUnsavedChanges(!!(subject.trim() || message.trim()));
   const [send, { isLoading }] = useSendEmailMutation();
   const schedules = useEmailSchedulesQuery(courseId, { skip: !courseId });
   useGateLoading(sections.isLoading || schedules.isLoading);
@@ -165,6 +168,7 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
         />
       </div>
       <div className="flex justify-end">
+        <StillWaiting busy={isLoading} />
         <Button
           className="ibl-button-primary"
           disabled={
@@ -227,6 +231,7 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
   const [body, setBody] = useState("");
   const [email, setEmail] = useState(true);
   const [inApp, setInApp] = useState(true);
+  useUnsavedChanges(!!(title.trim() || body.trim() || usernames.trim()));
   /** The last preview and the draft it was built from. */
   const [built, setBuilt] = useState<{ preview: NotificationPreview; draft: string } | null>(null);
   const [runPreview, previewState] = usePreviewNotificationMutation();
@@ -361,6 +366,7 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
         </p>
       ) : null}
       <div className="flex justify-end gap-2">
+        <StillWaiting busy={previewState.isLoading || sendState.isLoading} />
         <Button
           variant="outline"
           disabled={

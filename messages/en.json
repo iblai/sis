@@ -356,6 +356,29 @@
       "professional": "Professional",
       "unpaid-executive-education": "Executive Education",
       "verified": "Verified"
+    },
+    "certificate": {
+      "audit_notpassing": "Not Passing",
+      "audit_passing": "Passing (Audit)",
+      "downloadable": "Available",
+      "error": "Failed",
+      "generating": "Being Generated",
+      "honor_passing": "Passing",
+      "invalidated": "Invalidated",
+      "notpassing": "Not Passing",
+      "other": "Other",
+      "regenerating": "Being Generated",
+      "restricted": "Restricted",
+      "unavailable": "Unavailable",
+      "unverified": "Unverified"
+    },
+    "task": {
+      "cancelled": "Cancelled",
+      "completed": "Completed",
+      "failed": "Failed",
+      "other": "Other",
+      "pending": "Pending",
+      "running": "Running"
     }
   },
   "enrollment": {
@@ -787,7 +810,9 @@
       "expired": "Expired",
       "failed": "Failed",
       "pending": "Pending",
-      "running": "Running"
+      "running": "Running",
+      "cancelled": "Cancelled",
+      "other": "Other"
     },
     "to": "To"
   },

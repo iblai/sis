@@ -30,6 +30,7 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { usePlatformInvitationsQuery, usePlatformUsersQuery } from "@/lib/sis/api";
 import { displayName, formatDate, roleOf } from "@/lib/sis/format";
+import { unseenRows } from "@/lib/sis/paging";
 
 const PAGE_SIZE = 25;
 
@@ -56,14 +57,22 @@ function StudentsView() {
   const q = useDebounced(query.trim(), 300);
   useBreadcrumbs([{ label: tn("students"), href: href("/students") }]);
 
-  const { data, isLoading, isFetching, error } = usePlatformUsersQuery({
+  const { data, currentData, isLoading, isFetching, error } = usePlatformUsersQuery({
     platformKey: tenantKey,
     query: q,
     page,
     page_size: PAGE_SIZE,
   });
   // The directory has no role filter yet: the page keeps the members with neither flag.
-  const rows = (data?.results ?? []).filter((u) => roleOf(u) === "student");
+  // The directory pages in no fixed order: a member an earlier page showed isn't shown again (List order).
+  const [shownByList] = useState(() => new Map<string, Map<number, Set<unknown>>>());
+  const listKey = `${tenantKey}\n${q}`;
+  if (!shownByList.has(listKey)) shownByList.set(listKey, new Map());
+  const shown = shownByList.get(listKey)!;
+  const pageRows = currentData
+    ? unseenRows(shown, page, currentData.results ?? [], (u) => u.user_id)
+    : (data?.results ?? []);
+  const rows = pageRows.filter((u) => roleOf(u) === "student");
   const pending = usePlatformInvitationsQuery(
     { platformKey: tenantKey, active: true, page_size: 50 },
     { skip: !isLiveAdmin },

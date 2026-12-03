@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Download, FileChartColumn, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,7 +33,7 @@ import {
   useRosterCsvMutation,
 } from "@/lib/sis/lms-api";
 import { downloadFile } from "@/lib/sis/download";
-import { formatDateTime } from "@/lib/sis/format";
+import { formatDateTime, reportStateKey, taskStateKey } from "@/lib/sis/format";
 import type { ReportInfo } from "@/lib/sis/types";
 
 /** The platform's reports (DM): run, poll, download; and a section's instructor reports (LMS). */
@@ -77,7 +78,7 @@ function ReportCard({ report }: { report: ReportInfo }) {
   const [dates, setDates] = useState({ start: "", end: "" });
   const [create, createState] = useCreateReportMutation();
   const [download, downloadState] = useDownloadReportMutation();
-  const running = report.status?.state === "pending" || report.status?.state === "running";
+  const running = ["pending", "running"].includes(reportStateKey(report.status?.state));
   const detail = useReportDetailQuery(
     { platformKey: tenantKey, report_name: report.report_name },
     { skip: !running, pollingInterval: 5000 },
@@ -122,8 +123,14 @@ function ReportCard({ report }: { report: ReportInfo }) {
       {status?.state ? (
         <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
           <StatusPill
-            label={t(`state.${status.state}` as "state.completed")}
-            tone={status.state === "completed" ? "ok" : status.state === "failed" ? "bad" : "muted"}
+            label={t(`state.${reportStateKey(status.state)}`)}
+            tone={
+              reportStateKey(status.state) === "completed"
+                ? "ok"
+                : reportStateKey(status.state) === "failed"
+                  ? "bad"
+                  : "muted"
+            }
           />
           {status.started_on ? <span>{formatDateTime(status.started_on, locale)}</span> : null}
           {status.expires ? (
@@ -150,6 +157,7 @@ function ReportCard({ report }: { report: ReportInfo }) {
             />
           </>
         ) : null}
+        <StillWaiting busy={createState.isLoading} />
         {isLiveAdmin ? (
           <Button
             size="sm"
@@ -188,6 +196,7 @@ function ReportCard({ report }: { report: ReportInfo }) {
 /** A section's instructor reports and tasks from the LMS; the roster CSV can be requested here. */
 function SectionReports() {
   const t = useTranslations("reports.lms");
+  const tc = useTranslations("codes");
   const locale = useLocale();
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
@@ -236,6 +245,7 @@ function SectionReports() {
               {t("rosterCsv")}
             </Button>
           ) : null}
+          <StillWaiting busy={rosterState.isLoading} />
         </div>
       </div>
       {courseId ? (
@@ -279,7 +289,8 @@ function SectionReports() {
                   <li key={task.task_id} className="flex items-center justify-between gap-2">
                     <span className="min-w-0 truncate">{task.task_type}</span>
                     <span className="text-muted-foreground">
-                      {task.task_state} · {formatDateTime(task.created, locale)}
+                      {tc(`task.${taskStateKey(task.task_state)}`)} ·{" "}
+                      {formatDateTime(task.created, locale)}
                     </span>
                   </li>
                 ))}

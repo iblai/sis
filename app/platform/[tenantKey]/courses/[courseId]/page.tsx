@@ -24,7 +24,7 @@ import { useCourseMetadataQuery, useProgressQuery } from "@/lib/sis/lms-api";
 import { courseRunParts } from "@/lib/sis/sections";
 import { authSpaLoginUrl } from "@/lib/iblai/auth-redirect";
 import config from "@/lib/iblai/config";
-import { formatDate, formatPercent } from "@/lib/sis/format";
+import { certificateStatusKey, formatDate, formatPercent } from "@/lib/sis/format";
 
 const TABS = ["roster", "gradebook", "settings"] as const;
 type Tab = (typeof TABS)[number];
@@ -178,6 +178,7 @@ function CourseView() {
 /** A student's own standing in the section: grade, completion, graded subsections. */
 function StudentCourseView({ courseId }: { courseId: string }) {
   const t = useTranslations("grades");
+  const tc = useTranslations("codes");
   const locale = useLocale();
   const { data, isLoading, error } = useProgressQuery({ courseId });
   useGateLoading(isLoading);
@@ -216,10 +217,10 @@ function StudentCourseView({ courseId }: { courseId: string }) {
                   rel="noopener noreferrer"
                   className="text-[#0058cc] hover:underline"
                 >
-                  {data.certificate_data.cert_status}
+                  {tc(`certificate.${certificateStatusKey(data.certificate_data.cert_status)}`)}
                 </a>
               ) : (
-                data.certificate_data.cert_status
+                tc(`certificate.${certificateStatusKey(data.certificate_data.cert_status)}`)
               )}
             </FieldRow>
           ) : null}

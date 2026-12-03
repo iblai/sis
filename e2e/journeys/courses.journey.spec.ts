@@ -156,6 +156,9 @@ const unlist = (page: Page) =>
 /** The seeded course's page, on `tab` when given. */
 const course = (tab = "") =>
   `/courses/${encodeURIComponent(seed!.courseId)}${tab ? `?tab=${tab}` : ""}`;
+/** The seeded course with graded work, on its Gradebook tab. */
+const gradebookPage = () =>
+  `/courses/${encodeURIComponent(seed!.gradedCourseId ?? seed!.courseId)}?tab=gradebook`;
 /** The seeded course's link, wherever a list shows it. */
 const courseLink = (scope: Page | Locator) =>
   scope.locator(`a[href$="/courses/${encodeURIComponent(seed!.courseId)}"]`).first();
@@ -1254,6 +1257,8 @@ test.describe("run the school's courses — Roster", () => {
 
 test.describe("run the school's courses — Gradebook", () => {
   test.skip(!seed, "run the setup project first");
+  // An operator's precondition, named when the platform lacks it (FR-054, T175).
+  test.skip(!seed?.gradedCourseId, "a course with graded work");
 
   test("CRS-26 · the grid shows 50 learners at a time, each named and linked with the total and a score per graded assignment, every score a named button in the tab order; the learner stays put sideways", async ({
     page,
@@ -1264,7 +1269,7 @@ test.describe("run the school's courses — Gradebook", () => {
       ...Array.from({ length: 59 }, (_, i) => graded(i + 1)),
     ];
     const reads = await gradebook(page, () => rows);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const grid = panel(page, "Gradebook");
     await expect(grid.locator("tbody tr")).toHaveCount(50);
     expect(reads[0].get("page_size")).toBe("50");
@@ -1324,7 +1329,7 @@ test.describe("run the school's courses — Gradebook", () => {
   }) => {
     const rows = Array.from({ length: 60 }, (_, i) => graded(i));
     const reads = await gradebook(page, () => rows);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const grid = panel(page, "Gradebook");
     const count = grid.getByText(/^\d+ of \d+ learners?$/);
     const next = grid.getByRole("button", { name: "Next", exact: true });
@@ -1358,7 +1363,7 @@ test.describe("run the school's courses — Gradebook", () => {
     page,
   }) => {
     await operatorOff(page, "gradebook");
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const grid = panel(page, "Gradebook");
     await expect(grid.getByText("Gradebook API not enabled")).toBeVisible();
     await expect(
@@ -1389,7 +1394,7 @@ test.describe("run the school's courses — Gradebook", () => {
     page,
   }) => {
     await gradebook(page, () => [graded(0)], true);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const grid = panel(page, "Gradebook");
     await expect(grid.getByText("Grades Frozen", { exact: true })).toBeVisible();
     await expect(
@@ -1405,7 +1410,7 @@ test.describe("run the school's courses — Gradebook", () => {
     page,
   }) => {
     await gradebook(page, () => [graded(0)]);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     await expect(panel(page, "Gradebook").getByText(HINT)).toBeVisible();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await gradebook(page, () => [graded(0)], true);
@@ -1420,7 +1425,7 @@ test.describe("run the school's courses — Gradebook", () => {
     page,
   }) => {
     await gradebook(page, () => [graded(0)]);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const box = editor(page);
     const earned = box.getByLabel("Earned", { exact: true });
     const possible = box.getByLabel("Possible", { exact: true });
@@ -1458,7 +1463,7 @@ test.describe("run the school's courses — Gradebook", () => {
       return route.fulfill({ status: 202, json: [{ success: true }] });
     });
     await gradebook(page, () => [graded(0)]);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     await score(page, "E2E Learner 0 · E2E Homework One · 8/10").click();
     const box = editor(page);
     const earned = box.getByLabel("Earned", { exact: true });
@@ -1499,7 +1504,7 @@ test.describe("run the school's courses — Gradebook", () => {
       history = [override(hw, String(item.grade.comment))];
       return route.fulfill({ status: 202, json: [{ success: true }] });
     });
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     await score(page, "E2E Learner 0 · E2E Homework One · 8/10").click();
     await editor(page).getByLabel("Earned", { exact: true }).fill("9");
     await editor(page).getByLabel("Reason", { exact: true }).fill(`E2E reason ${stamp}`);
@@ -1542,7 +1547,7 @@ test.describe("run the school's courses — Gradebook", () => {
     };
     await gradebook(page, () => [graded(0)]);
     await page.route(BULK_UPDATE, (route) => route.fulfill(answer));
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     await score(page, "E2E Learner 0 · E2E Homework One · 8/10").click();
     const earned = editor(page).getByLabel("Earned", { exact: true });
     const save = editor(page).getByRole("button", { name: "Save", exact: true });
@@ -1571,7 +1576,7 @@ test.describe("run the school's courses — Gradebook", () => {
     await histories(page, (url) => (url.includes(HOMEWORK) ? [override(2, "E2E reason")] : []));
     const release = await holdBack(page, HISTORY);
     await gradebook(page, () => [graded(0)]);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const box = editor(page);
     await score(page, "E2E Learner 0 · E2E Homework One · 8/10").click();
     await box.getByRole("button", { name: "History", exact: true }).click();
@@ -1596,7 +1601,7 @@ test.describe("run the school's courses — Gradebook", () => {
     page,
   }) => {
     await gradebook(page, () => [graded(0)]);
-    await open(page, course("gradebook"));
+    await open(page, gradebookPage());
     const homework = score(page, "E2E Learner 0 · E2E Homework One · 8/10");
     const earned = editor(page).getByLabel("Earned", { exact: true });
     await homework.click();
@@ -1871,6 +1876,11 @@ test.describe("run the school's courses — Settings", () => {
     expect(patches).toEqual([]);
     await expect(credits).toHaveValue("2");
     await courseCard.getByRole("button", { name: "Reload", exact: true }).click();
+    // Reload drops unsaved changes, so it asks first (SHELL-38).
+    await page
+      .getByRole("alertdialog", { name: "Leave without saving?" })
+      .getByRole("button", { name: "Leave", exact: true })
+      .click();
     await expect(seats).toHaveValue("77");
     // Another course's placement changed meanwhile (simulated): not refused, and written back beside this one.
     await page.unrouteAll({ behavior: "ignoreErrors" });

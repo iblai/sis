@@ -39,3 +39,18 @@ export const resultsPage = <T>(body: unknown): { rows: T[]; more: boolean } => {
   const p = (body ?? {}) as { results?: T[]; next?: string | null };
   return { rows: p.results ?? [], more: !!p.next };
 };
+
+/**
+ * The rows of `page` that no earlier page showed (List order), for a pager read one page at a
+ * time; `shown` keeps each page's keys, so a page read again replaces its own.
+ */
+export function unseenRows<T>(
+  shown: Map<number, Set<unknown>>,
+  page: number,
+  rows: T[],
+  key: (row: T) => unknown,
+): T[] {
+  shown.set(page, new Set(rows.map(key)));
+  const earlier = [...shown].filter(([p]) => p < page).map(([, keys]) => keys);
+  return rows.filter((row) => !earlier.some((keys) => keys.has(key(row))));
+}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import { useCreateUserGroupMutation, useUpdateUserGroupMutation } from "@/lib/sis/api";
@@ -38,6 +40,9 @@ export function GroupDialog({
   const toastError = useToastError();
   const [name, setName] = useState(group?.name ?? "");
   const [description, setDescription] = useState(group?.description ?? "");
+  useUnsavedChanges(
+    open && (name !== (group?.name ?? "") || description !== (group?.description ?? "")),
+  );
   const [create, createState] = useCreateUserGroupMutation();
   const [update, updateState] = useUpdateUserGroupMutation();
   const busy = createState.isLoading || updateState.isLoading;
@@ -64,7 +69,8 @@ export function GroupDialog({
         router.push(href(`/groups/${created.id}`));
       }
     } catch (err) {
-      toastError(err, { unseen: true });
+      // Only a new group may have been made unseen; a rename shows on the page (ERR-04).
+      toastError(err, { unseen: !group });
     }
   };
 
@@ -102,6 +108,7 @@ export function GroupDialog({
             />
           </div>
           <DialogFooter>
+            <StillWaiting busy={busy} />
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {tc("cancel")}
             </Button>

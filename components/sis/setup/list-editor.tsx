@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/sis/simple-select";
 import { StillWaiting } from "@/components/sis/still-waiting";
-import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
+import { useLeaveGuard, useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { focusAfterRemove } from "@/components/sis/row-focus";
 import { MetadataConflictError } from "@/hooks/use-sis-metadata";
 import { useToastError } from "@/hooks/use-toast-error";
@@ -86,6 +86,7 @@ export function ListEditor<T extends { id: string; name?: string }>({
     }
   }
   useUnsavedChanges(dirty);
+  const guard = useLeaveGuard();
   useEffect(() => onRowsChange?.(rows), [rows, onRowsChange]);
 
   const update = (id: string, patch: Partial<T>) =>
@@ -280,7 +281,7 @@ export function ListEditor<T extends { id: string; name?: string }>({
         <div className="flex items-center gap-3">
           <StillWaiting busy={saving} />
           {stale ? (
-            <Button variant="outline" size="sm" onClick={reload}>
+            <Button variant="outline" size="sm" onClick={() => guard(reload, { discard: true })}>
               {t("reload")}
             </Button>
           ) : null}

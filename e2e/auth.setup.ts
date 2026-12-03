@@ -2,7 +2,7 @@ import { test as setup, expect, type Page } from "@playwright/test";
 import dotenv from "dotenv";
 import path from "path";
 import fs from "fs";
-import { STUDENT, open, passwordSignIn, toast } from "./helpers";
+import { STUDENT, open, passwordSignIn, pickUser, toast } from "./helpers";
 
 dotenv.config({ path: path.resolve(__dirname, ".env.development") });
 
@@ -42,10 +42,11 @@ setup("authenticate the member", async ({ page, browserName }) => {
 setup("authenticate the community-only account", async ({ page, browserName }) => {
   const email = process.env.PLAYWRIGHT_COMMUNITY_USERNAME || "";
   const password = process.env.PLAYWRIGHT_COMMUNITY_PASSWORD || "";
-  setup.skip(
-    !email || !password,
-    "no community-only account in e2e/.env.development (PLAYWRIGHT_COMMUNITY_*): made once by signing up (research R5)",
-  );
+  // A test account the journeys need, not an operator setting: missing, the run fails (FR-051).
+  if (!email || !password)
+    throw new Error(
+      "no community-only account in e2e/.env.development (PLAYWRIGHT_COMMUNITY_*): made once by signing up (research R5)",
+    );
   await signIn(page, email, password, `community-${browserName}.json`);
 });
 
@@ -54,6 +55,63 @@ const section = (page: Page, heading: string) =>
   page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
+
+/** How many listed courses the seed opens looking for graded work. */
+const GRADED_SCAN = 15;
+
+/** Whether the course's gradebook lists a graded subsection: false when it has none, null when the gradebook is off. */
+async function hasGradedWork(page: Page, courseId: string): Promise<boolean | null> {
+  const info = page.waitForResponse(
+    (r) => /\/api\/grades\/v1\/gradebook\/[^/]+\/grading-info/.test(r.url()),
+    { timeout: 60_000 },
+  );
+  await page.goto(`${APP_HOST}/courses/${encodeURIComponent(courseId)}?tab=gradebook`);
+  const res = await info;
+  if (!res.ok()) return null;
+  const body = (await res.json()) as { subsections?: { graded?: boolean }[] };
+  return (body.subsections ?? []).some((s) => s.graded);
+}
+
+/**
+ * The seeded course when it has graded work, else the first listed course that has, with the
+ * student enrolled in it through the roster; null when the platform has none or the gradebook is off.
+ */
+async function seedGradedCourse(page: Page, seededId: string): Promise<string | null> {
+  if (seededId) {
+    const own = await hasGradedWork(page, seededId);
+    if (own) return seededId;
+    if (own === null) return null;
+  }
+  await open(page, "/courses", /^Courses\b/);
+  const links = page.locator('tbody a[href*="/courses/"]');
+  const ids = (await links.evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")))
+    .map((h) => decodeURIComponent(h.split("/courses/")[1] ?? ""))
+    .filter((id) => id && id !== seededId)
+    .slice(0, GRADED_SCAN);
+  for (const id of ids) {
+    const graded = await hasGradedWork(page, id);
+    if (graded === null) return null;
+    if (!graded) continue;
+    if (STUDENT) {
+      await open(page, `/courses/${encodeURIComponent(id)}`);
+      const roster = page.getByRole("tabpanel", { name: "Roster" });
+      await expect(
+        roster.locator("table").or(roster.getByText("No learners enrolled yet.")).first(),
+      ).toBeVisible({ timeout: 60_000 });
+      if ((await roster.getByRole("row").filter({ hasText: STUDENT }).count()) === 0) {
+        await pickUser(
+          page,
+          page.getByRole("button", { name: "Pick a member to enroll", exact: true }),
+          STUDENT,
+        );
+        await page.getByRole("button", { name: "Enroll", exact: true }).click();
+        await toast(page, `${STUDENT} enrolled`, 60_000);
+      }
+    }
+    return id;
+  }
+  return null;
+}
 
 /**
  * The school baseline every journey relies on, created once and never removed:
@@ -91,7 +149,7 @@ setup("seed the school", async ({ browser }) => {
     // The flow asks only what is missing: each step is taken when it shows.
     const orgName = page.getByLabel("Organization name");
     const sector = page.getByRole("radio", { name: "Higher Education" });
-    const invite = page.getByText("Invite your team");
+    const invite = page.getByRole("heading", { name: "Invite your team" });
     const homeH1 = page.getByRole("heading", { level: 1, name: /^Home\b/ });
     await expect(orgName.or(sector).or(invite).or(homeH1).first()).toBeVisible({ timeout: 60_000 });
     if (!(await homeH1.isVisible())) {
@@ -236,9 +294,12 @@ setup("seed the school", async ({ browser }) => {
       courseId = decodeURIComponent((await link.getAttribute("href"))!.split("/courses/")[1]);
     }
 
+    // 6. A course with graded work, the student enrolled in it, when the platform has one (FR-054).
+    const gradedCourseId = await seedGradedCourse(page, courseId);
+
     fs.writeFileSync(
       path.join(AUTH_DIR, "seed.json"),
-      JSON.stringify({ courseId, courseName, cohortGroupId }, null, 2),
+      JSON.stringify({ courseId, courseName, cohortGroupId, gradedCourseId }, null, 2),
     );
   } catch (err) {
     if (failures.length) console.log(`seed: requests that failed:\n${failures.join("\n")}`);

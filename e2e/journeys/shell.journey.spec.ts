@@ -1120,6 +1120,14 @@ test.describe("find your way around — leaving with unsaved changes", () => {
     await leave.getByRole("button", { name: "Stay" }).click();
     await expect(page.locator("#custom-homeroom")).toHaveValue(typed);
     await page.keyboard.press("Escape");
+    // Back asks too, as often as it is pressed; Stay keeps the page and the changes.
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => window.history.back());
+      await expect(leave).toBeVisible();
+      await leave.getByRole("button", { name: "Stay" }).click();
+      await expect(page).toHaveURL(/\/students\/[^/?]+\?tab=record$/);
+      await expect(page.locator("#custom-homeroom")).toHaveValue(typed);
+    }
     // A reload gets the browser's own prompt; dismissing it keeps the page.
     const prompted = new Promise<string>((resolve) =>
       page.once("dialog", (dialog) => {

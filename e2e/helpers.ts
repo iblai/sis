@@ -55,7 +55,13 @@ export function sdkHas(symbol: string, file = "dist/index.d.ts"): boolean {
 }
 
 /** What auth.setup.ts seeded on the platform; `null` until the setup project has run. */
-export function seeded(): { courseId: string; courseName: string; cohortGroupId: number } | null {
+export function seeded(): {
+  courseId: string;
+  courseName: string;
+  cohortGroupId: number;
+  /** A course with graded work the student is enrolled in; null when the platform has none. */
+  gradedCourseId?: string | null;
+} | null {
   const file = path.resolve(__dirname, "../playwright/.auth/seed.json");
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
 }

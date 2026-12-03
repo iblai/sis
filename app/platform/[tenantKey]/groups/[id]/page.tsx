@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Megaphone, Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/sis/page-header";
@@ -221,6 +222,7 @@ export default function GroupPage() {
                 >
                   <Plus data-icon="inline-start" /> {t("add")}
                 </Button>
+                <StillWaiting busy={updateState.isLoading && !bulkBusy} />
               </section>
               <section className="space-y-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
                 <h2 className="text-sm font-semibold text-gray-900">{t("bulkTitle")}</h2>
@@ -241,6 +243,7 @@ export default function GroupPage() {
                   {bulkBusy ? <Spinner size="sm" className="size-4 text-current" /> : null}
                   {t("bulkAdd")}
                 </Button>
+                <StillWaiting busy={bulkBusy} />
               </section>
             </div>
           ) : null}

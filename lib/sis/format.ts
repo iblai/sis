@@ -114,6 +114,80 @@ export function enrollmentModeKey(mode?: string | null): EnrollmentModeKey {
   return (ENROLLMENT_MODES as readonly string[]).includes(m) ? (m as EnrollmentModeKey) : "other";
 }
 
+/** The report states the SIS names in words (RPT-02, D-100); the running family reads Running. */
+const REPORT_STATES: Record<string, ReportStateKey> = {
+  completed: "completed",
+  error: "failed",
+  failed: "failed",
+  pending: "pending",
+  running: "running",
+  accumulating: "running",
+  processing: "running",
+  storing: "running",
+  cancelled: "cancelled",
+  canceled: "cancelled",
+  expired: "expired",
+};
+
+export type ReportStateKey =
+  | "completed"
+  | "failed"
+  | "pending"
+  | "running"
+  | "cancelled"
+  | "expired"
+  | "other";
+
+/** The message key under `reports.state` for a report's state (FR-066). */
+export function reportStateKey(state?: string | null): ReportStateKey {
+  return REPORT_STATES[(state ?? "").toLowerCase()] ?? "other";
+}
+
+/** The learning platform's certificate statuses the SIS names in words (MEM-05, D-100). */
+const CERTIFICATE_STATUSES = [
+  "downloadable",
+  "generating",
+  "regenerating",
+  "notpassing",
+  "audit_passing",
+  "audit_notpassing",
+  "honor_passing",
+  "unverified",
+  "restricted",
+  "unavailable",
+  "invalidated",
+  "error",
+] as const;
+
+export type CertificateStatusKey = (typeof CERTIFICATE_STATUSES)[number] | "other";
+
+/** The message key under `codes.certificate` for a certificate status (FR-066). */
+export function certificateStatusKey(status?: string | null): CertificateStatusKey {
+  const s = (status ?? "").toLowerCase();
+  return (CERTIFICATE_STATUSES as readonly string[]).includes(s)
+    ? (s as CertificateStatusKey)
+    : "other";
+}
+
+/** The learning platform's course task states the SIS names in words (RPT-07, D-100). */
+const TASK_STATES: Record<string, TaskStateKey> = {
+  pending: "pending",
+  queuing: "pending",
+  progress: "running",
+  started: "running",
+  retry: "running",
+  success: "completed",
+  failure: "failed",
+  revoked: "cancelled",
+};
+
+export type TaskStateKey = "pending" | "running" | "completed" | "failed" | "cancelled" | "other";
+
+/** The message key under `codes.task` for a course task's state (FR-066). */
+export function taskStateKey(state?: string | null): TaskStateKey {
+  return TASK_STATES[(state ?? "").toLowerCase()] ?? "other";
+}
+
 /** Each holds white initials at 4.5:1 or more (WCAG 2.1 AA). */
 const AVATAR_PALETTE = [
   "#0058cc",

@@ -9,6 +9,7 @@ import {
   fromSearchCourse,
   joinSections,
   placedUnlisted,
+  placementProblems,
   samePlacement,
   sectionLabel,
   sortSections,
@@ -302,5 +303,23 @@ describe("upsertSection", () => {
     expect(next[0].termId).toBe("t2");
     expect(meta.sections[0].termId).toBe("t1");
     expect(upsertSection(meta.sections, { courseId: "new" })).toHaveLength(3);
+  });
+});
+
+describe("placementProblems", () => {
+  it("keeps 0 and unset, and halves of credits (CRS-41)", () => {
+    expect(placementProblems({})).toEqual({ credits: false, seats: false });
+    expect(placementProblems({ credits: 0, seats: 0 })).toEqual({ credits: false, seats: false });
+    expect(placementProblems({ credits: 1.5, seats: 30 })).toEqual({
+      credits: false,
+      seats: false,
+    });
+  });
+  it("refuses negatives, credits between halves and seats that aren't whole", () => {
+    expect(placementProblems({ credits: -1, seats: -1 })).toEqual({ credits: true, seats: true });
+    expect(placementProblems({ credits: 1.25, seats: 2.5 })).toEqual({
+      credits: true,
+      seats: true,
+    });
   });
 });

@@ -333,19 +333,26 @@ test.describe("sign in and land in the right school", () => {
 
   test("AUTH-12 · /platform/main sends someone holding other platforms to their own and shows a community-only person the sample school", async ({
     page,
+    browser,
   }) => {
     const key = encodeURIComponent(adminPlatform());
     await page.goto(`${appHost}/platform/main`);
     await page.waitForURL((u) => u.pathname.startsWith(`/platform/${key}`), { timeout: 60_000 });
-    // A community-only person, simulated: the memberships read holds the community platform alone
-    // (FR-053), and the sample school answers without the platform.
-    const community = await page.context().newPage();
-    await memberships(community, [COMMUNITY]);
-    await community.goto(`${appHost}/platform/main`);
-    await expect(community.getByTestId("sample-notice")).toContainText("Northbridge Academy", {
-      timeout: 60_000,
-    });
-    await community.close();
+    // The community-only account the seed signed in: a test account, not an operator precondition.
+    const state = path.join(AUTH_DIR, "community-chromium.json");
+    expect(fs.existsSync(state), "the community-only account's sign-in (e2e/auth.setup.ts)").toBe(
+      true,
+    );
+    const context = await browser.newContext({ storageState: state });
+    try {
+      const community = await context.newPage();
+      await community.goto(`${appHost}/platform/main`);
+      await expect(community.getByTestId("sample-notice")).toContainText("Northbridge Academy", {
+        timeout: 60_000,
+      });
+    } finally {
+      await context.close();
+    }
   });
 
   test("AUTH-13 · signed into one of several platforms, a link to another switches the session there and opens that page", async ({
@@ -353,15 +360,18 @@ test.describe("sign in and land in the right school", () => {
   }) => {
     await open(page, "", /^Home\b/);
     const key = platformOf(page);
-    const others = await page.evaluate(
+    const held = await page.evaluate(
       (current) =>
         (JSON.parse(localStorage.getItem("tenants") ?? "[]") as { key: string }[])
           .map((t) => t.key)
           .filter((k) => k !== current && k !== "main"),
       key,
     );
-    skipUnless(others.length, "a second platform the admin holds");
-    const other = encodeURIComponent(others[0]);
+    // The second platform the test admin holds is part of the test accounts (FR-051).
+    const second = process.env.PLAYWRIGHT_SECOND_PLATFORM || held[0];
+    expect(second, "a second platform the admin holds (PLAYWRIGHT_SECOND_PLATFORM)").toBeTruthy();
+    expect(held).toContain(second);
+    const other = encodeURIComponent(second!);
     await page.goto(`${appHost}/platform/${other}/groups`);
     await page.waitForURL(
       (u) => u.href.startsWith(appHost) && u.pathname === `/platform/${other}/groups`,
@@ -821,5 +831,484 @@ test.describe("failures say what happened and offer a way on", () => {
       timeout: 45_000,
     });
     await expect(save).toBeDisabled();
+  });
+});
+
+test.describe("the platform refuses admin writes from a member's token", () => {
+  /** A saved session's DM token, from the app's localStorage in its storage state. */
+  function tokenOf(file: string): string {
+    const state = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, file), "utf8"));
+    const items: { name: string; value: string }[] =
+      state.origins.find((o: { origin: string }) => o.origin === new URL(appHost).origin)
+        ?.localStorage ?? [];
+    // The token the app sends the DM; axd_token is refused there whatever the rights.
+    const token = items.find((i) => i.name === "dm_token")?.value;
+    expect(token, `dm_token in ${file}`).toBeTruthy();
+    return token!;
+  }
+
+  test("AUTH-24 · every admin write the SIS makes, sent with the test student's token, is refused, and an allowed one is named", async ({
+    page,
+    playwright,
+  }) => {
+    test.setTimeout(300_000);
+    skipUnless(STUDENT, "the student account (PLAYWRIGHT_MEMBER_*)");
+    const seed = seeded();
+    skipUnless(seed, "the seed (e2e/auth.setup.ts)");
+    const { courseId } = seed!;
+    // The DM's address as the app calls it.
+    const first = page.waitForRequest((r) => PLATFORM_CALL.test(r.url()));
+    await open(page, "", /^Home\b/);
+    const callUrl = (await first).url();
+    const dm = callUrl.slice(0, callUrl.indexOf("/dm/") + 3);
+    const key = platformOf(page);
+    const k = encodeURIComponent(key);
+    const C = courseId;
+    const admin = await playwright.request.newContext({
+      extraHTTPHeaders: { Authorization: `Token ${tokenOf("user-setup-chromium.json")}` },
+    });
+    const student = await playwright.request.newContext({
+      extraHTTPHeaders: { Authorization: `Token ${tokenOf("member-chromium.json")}` },
+    });
+    const json = async (res: Awaited<ReturnType<typeof admin.get>>) => {
+      expect(res.ok(), `${res.status()} ${res.url()} ${res.ok() ? "" : await res.text()}`).toBe(
+        true,
+      );
+      return res.json();
+    };
+    const linkOf = async (username: string) =>
+      (
+        (await json(
+          await admin.get(`${dm}/api/core/users/platforms/?username=${username}&platform_key=${k}`),
+        )) as { user_id: number; username: string; is_admin?: boolean; active?: boolean }[]
+      ).find((l) => l.username === username)!;
+    const adminLink = await linkOf(ADMIN_EMAIL.split("@")[0]);
+    const studentLink = await linkOf(STUDENT!);
+
+    // What the run makes as the admin, so a write the platform allows lands only there (FR-052);
+    // each undone at the end, a failed run included.
+    const cleanup: (() => Promise<unknown>)[] = [];
+    try {
+      const group = (await json(
+        await admin.post(`${dm}/api/core/user-groups/`, {
+          data: { platform_key: key, name: `E2E AUTH-24 ${stamp}`, description: "" },
+        }),
+      )) as { id: number };
+      cleanup.push(() => admin.delete(`${dm}/api/core/user-groups/${group.id}/`));
+      const watched = (await json(
+        await admin.post(`${dm}/api/core/watched-groups/?platform_key=${k}`, {
+          data: {
+            // A watched group is a user group underneath, so its name can't be the group's.
+            name: `E2E AUTH-24 guardians ${stamp}`,
+            watched_users: [adminLink.user_id],
+            watchers: [{ watcher_id: adminLink.user_id, events: [] }],
+          },
+        }),
+      )) as { id: number; watchers?: { id: number }[] };
+      cleanup.push(() =>
+        admin.delete(`${dm}/api/core/watched-groups/${watched.id}/?platform_key=${k}`),
+      );
+      const field = `e2e_auth24_${stamp}`;
+      await json(
+        await admin.post(`${dm}/api/core/platforms/${k}/demographics/fields/`, {
+          data: { name: `E2E AUTH-24 ${stamp}`, slug: field, field_type: "text", required: false },
+        }),
+      );
+      cleanup.push(() =>
+        admin.delete(`${dm}/api/core/platforms/${k}/demographics/fields/${field}/`),
+      );
+      // The link's POST answers 201 with no body; its id comes from the group's links (D-109).
+      const linked = await admin.post(`${dm}/api/core/user_groups/link/`, {
+        data: { id: group.id, platform_key: key, user_id: adminLink.user_id },
+      });
+      expect(linked.ok(), `${linked.status()} ${linked.url()}`).toBe(true);
+      const link =
+        (
+          (await json(
+            await admin.get(
+              `${dm}/api/core/user_groups/link/?group_id=${group.id}&platform_key=${k}`,
+            ),
+          )) as { results: { id: number; user_id: number }[] }
+        ).results.find((l) => l.user_id === adminLink.user_id) ?? ({} as { id?: number });
+
+      // What the platform already holds, read as the admin and sent back unchanged.
+      const adminRecord = await admin.get(
+        `${dm}/api/core/platforms/${k}/${encodeURIComponent(adminLink.username)}/demographics/`,
+      );
+      const metadata = (await json(await admin.get(`${dm}/api/core/orgs/${k}/metadata/`))) as {
+        metadata?: Record<string, unknown>;
+      };
+      const exported = await (
+        await admin.get(
+          `${dm}/api/core/platforms/${k}/demographics/fields/export/?export_format=csv`,
+        )
+      ).text();
+      const credentials = (await json(
+        await admin.get(
+          `${dm}/api/credentials/orgs/${k}/users/${encodeURIComponent(adminLink.username)}/?page=1&page_size=1`,
+        ),
+      )) as { data?: { entityId: string }[]; result?: { data?: { entityId: string }[] } };
+      const credential = (credentials.result?.data ?? credentials.data ?? [])[0];
+      const assertions = (await json(
+        await admin.get(
+          `${dm}/api/credentials/orgs/${k}/users/${encodeURIComponent(STUDENT!)}/assertions/?include_revoked=true&include_expired=true&page=1&page_size=1`,
+        ),
+      )) as { data?: { entityId: string; revoked?: boolean }[] };
+      const assertion = (assertions.data ?? [])[0];
+      const reports = (await json(await admin.get(`${dm}/api/reports/platforms/${k}/`))) as {
+        data?: { report_name: string }[];
+      };
+      const details = await admin.get(`${dm}/v1/studio/api/contentstore/v1/course_details/${C}`);
+      const grading = await admin.get(`${dm}/v1/studio/api/contentstore/v1/course_grading/${C}`);
+      const context = (await json(
+        await admin.get(`${dm}/api/notification/v1/orgs/${k}/notification-builder/context/`),
+      )) as { data?: { channels?: { id: number; name: string }[] } };
+      const inApp = context.data?.channels?.find((c) => c.name === "push_notification")?.id;
+      const built = inApp
+        ? await admin.post(`${dm}/api/notification/v1/orgs/${k}/notification-builder/preview/`, {
+            data: {
+              channels: [inApp],
+              sources: [{ type: "usergroup", data: group.id }],
+              template_data: { message_title: `E2E AUTH-24 ${stamp}`, message_body: "E2E" },
+            },
+          })
+        : null;
+      // Custom announcement text is an operator setting (MSG-16); with it off there is no build to send.
+      const textOff =
+        built?.status() === 403 && /not enabled/i.test(await built.text().catch(() => ""));
+      if (!inApp || textOff)
+        test.info().annotations.push({
+          type: "skipped write",
+          description: `an announcement's Send: ${inApp ? "custom announcement text is off on this platform" : "no in-app channel"}`,
+        });
+      const preview = built && !textOff ? ((await json(built)) as { build_id: string }) : null;
+      const instructor = (action: string) => `${dm}/v1/lms/courses/${C}/instructor/api/${action}`;
+
+      // Every admin write, as the student; `own` marks the write Waiting on the Platform lists.
+      type Res = Awaited<ReturnType<typeof student.get>>;
+      type Write = {
+        name: string;
+        send: () => Promise<Res>;
+        own?: boolean;
+        /** Undoes, as the admin, what an allowed write made. */
+        undo?: (res: Res) => Promise<unknown>;
+      };
+      const writes: Write[] = [
+        {
+          name: "Deactivate or Reactivate (another member's link)",
+          send: () =>
+            student.post(`${dm}/api/core/users/platforms/`, {
+              data: { user_id: adminLink.user_id, platform_key: key, active: true },
+            }),
+        },
+        {
+          name: "Make Admin or Remove Admin",
+          send: () =>
+            student.post(`${dm}/api/core/users/platforms/`, {
+              data: {
+                user_id: adminLink.user_id,
+                platform_key: key,
+                is_admin: !!adminLink.is_admin,
+              },
+            }),
+        },
+        ...(adminRecord.ok()
+          ? [
+              {
+                name: "another member's school record",
+                send: async () =>
+                  student.put(
+                    `${dm}/api/core/platforms/${k}/${encodeURIComponent(adminLink.username)}/demographics/`,
+                    { data: await adminRecord.json() },
+                  ),
+              },
+            ]
+          : []),
+        {
+          name: "the student's own school record",
+          own: true,
+          send: async () => {
+            const mine = await admin.get(
+              `${dm}/api/core/platforms/${k}/${encodeURIComponent(STUDENT!)}/demographics/`,
+            );
+            return student.put(
+              `${dm}/api/core/platforms/${k}/${encodeURIComponent(STUDENT!)}/demographics/`,
+              { data: await mine.json() },
+            );
+          },
+        },
+        {
+          name: "Add Field",
+          send: () =>
+            student.post(`${dm}/api/core/platforms/${k}/demographics/fields/`, {
+              data: {
+                name: `E2E AUTH-24 ${stamp}`,
+                slug: field,
+                field_type: "text",
+                required: false,
+              },
+            }),
+        },
+        {
+          name: "a field's Required and Active",
+          send: () =>
+            student.patch(`${dm}/api/core/platforms/${k}/demographics/fields/${field}/`, {
+              data: { required: false, active: true },
+            }),
+        },
+        {
+          name: "Import fields",
+          send: () =>
+            student.post(`${dm}/api/core/platforms/${k}/demographics/fields/import/`, {
+              multipart: {
+                file: { name: "fields.csv", mimeType: "text/csv", buffer: Buffer.from(exported) },
+              },
+            }),
+        },
+        {
+          name: "Delete a field",
+          send: () => student.delete(`${dm}/api/core/platforms/${k}/demographics/fields/${field}/`),
+        },
+        {
+          name: "the school data",
+          send: () =>
+            student.patch(`${dm}/api/core/orgs/${k}/metadata/`, {
+              data: { metadata: metadata.metadata ?? {} },
+            }),
+        },
+        {
+          name: "New Group",
+          send: () =>
+            student.post(`${dm}/api/core/user-groups/`, {
+              data: { platform_key: key, name: `E2E AUTH-24 student ${stamp}`, description: "" },
+            }),
+          undo: async (res) =>
+            admin.delete(
+              `${dm}/api/core/user-groups/${((await res.json()) as { id: number }).id}/`,
+            ),
+        },
+        {
+          name: "rename a group",
+          send: () =>
+            student.patch(`${dm}/api/core/user-groups/${group.id}/`, {
+              data: { name: `E2E AUTH-24 ${stamp}`, description: "" },
+            }),
+        },
+        {
+          name: "a group's members",
+          send: () =>
+            student.patch(`${dm}/api/core/user-groups/${group.id}/`, {
+              data: { users_to_set: [adminLink.user_id] },
+            }),
+        },
+        {
+          name: "a cohort move's new link",
+          send: () =>
+            student.post(`${dm}/api/core/user_groups/link/`, {
+              data: { id: group.id, platform_key: key, user_id: adminLink.user_id },
+            }),
+        },
+        ...(link.id
+          ? [
+              {
+                name: "a cohort move's old link",
+                send: () =>
+                  student.delete(
+                    `${dm}/api/core/user_groups/link/?id=${link.id}&platform_key=${k}`,
+                  ),
+              },
+            ]
+          : []),
+        {
+          name: "Enroll (a course invitation)",
+          send: () =>
+            student.post(`${dm}/api/catalog/invitations/course/?platform_key=${k}`, {
+              data: { course_id: C, username: adminLink.username },
+            }),
+        },
+        {
+          name: "Add Guardian (a new guardian group)",
+          send: () =>
+            student.post(`${dm}/api/core/watched-groups/?platform_key=${k}`, {
+              data: {
+                name: `E2E AUTH-24 student guardians ${stamp}`,
+                watched_users: [adminLink.user_id],
+              },
+            }),
+          undo: async (res) =>
+            admin.delete(
+              `${dm}/api/core/watched-groups/${((await res.json()) as { id: number }).id}/?platform_key=${k}`,
+            ),
+        },
+        {
+          name: "Add Guardian (a watcher)",
+          send: () =>
+            student.post(
+              `${dm}/api/core/watched-groups/${watched.id}/watchers/?platform_key=${k}`,
+              {
+                data: { watcher_id: adminLink.user_id, events: [] },
+              },
+            ),
+        },
+        ...(watched.watchers?.[0]
+          ? [
+              {
+                name: "a guardian's events",
+                send: () =>
+                  student.patch(
+                    `${dm}/api/core/watched-groups/${watched.id}/watchers/${watched.watchers![0].id}/?platform_key=${k}`,
+                    { data: { events: [] } },
+                  ),
+              },
+              {
+                name: "Remove Guardian",
+                send: () =>
+                  student.delete(
+                    `${dm}/api/core/watched-groups/${watched.id}/watchers/${watched.watchers![0].id}/?platform_key=${k}`,
+                  ),
+              },
+            ]
+          : []),
+        ...(credential
+          ? [
+              {
+                name: "Issue",
+                send: () =>
+                  student.post(
+                    `${dm}/api/credentials/orgs/${k}/users/${encodeURIComponent(STUDENT!)}/${encodeURIComponent(credential.entityId)}/assertions/`,
+                    { data: { recipient: { identity: STUDENT }, course: C } },
+                  ),
+              },
+            ]
+          : []),
+        ...(assertion
+          ? [
+              {
+                name: "Revoke",
+                send: () =>
+                  student.put(
+                    `${dm}/api/credentials/orgs/${k}/users/${encodeURIComponent(STUDENT!)}/assertions/${encodeURIComponent(assertion.entityId)}`,
+                    { data: { revoked: !!assertion.revoked, revocationReason: "" } },
+                  ),
+              },
+            ]
+          : []),
+        ...(reports.data?.[0]
+          ? [
+              {
+                name: "Run a report",
+                send: () =>
+                  student.post(`${dm}/api/reports/platforms/${k}/new`, {
+                    data: { report_name: reports.data![0].report_name },
+                  }),
+              },
+            ]
+          : []),
+        ...(preview
+          ? [
+              {
+                name: "an announcement's Send (to the run's empty group)",
+                send: () =>
+                  student.post(`${dm}/api/notification/v1/orgs/${k}/notification-builder/send/`, {
+                    data: { build_id: preview.build_id },
+                  }),
+              },
+            ]
+          : []),
+        {
+          name: "Request Roster CSV",
+          send: () => student.post(`${instructor("get_students_features")}/csv`),
+        },
+        {
+          name: "Import (into the seeded course)",
+          send: () =>
+            student.post(instructor("register_and_enroll_students"), {
+              multipart: {
+                students_list: {
+                  name: "students.csv",
+                  mimeType: "text/csv",
+                  buffer: Buffer.from(""),
+                },
+              },
+            }),
+        },
+        {
+          name: "Remove Teacher (a role the student doesn't hold)",
+          send: () =>
+            student.post(instructor("modify_access"), {
+              form: {
+                unique_student_identifier: STUDENT!,
+                rolename: "instructor",
+                action: "revoke",
+              },
+            }),
+        },
+        {
+          name: "Course Email (to Myself)",
+          send: () =>
+            student.post(instructor("send_email"), {
+              form: {
+                send_to: JSON.stringify(["myself"]),
+                subject: `E2E AUTH-24 ${stamp}`,
+                message: "E2E",
+              },
+            }),
+        },
+        {
+          name: "Generate Certificates",
+          send: () => student.post(instructor("start_certificate_generation")),
+        },
+        {
+          name: "a grade override (none)",
+          send: () =>
+            student.post(`${dm}/v1/lms/api/grades/v1/gradebook/${C}/bulk-update`, { data: [] }),
+        },
+        ...(details.ok()
+          ? [
+              {
+                name: "Term and Dates",
+                send: async () =>
+                  student.put(`${dm}/v1/studio/api/contentstore/v1/course_details/${C}`, {
+                    data: await details.json(),
+                  }),
+              },
+            ]
+          : []),
+        ...(grading.ok()
+          ? [
+              {
+                name: "the Grading Policy",
+                send: async () =>
+                  student.post(`${dm}/v1/studio/api/contentstore/v1/course_grading/${C}`, {
+                    data: await grading.json(),
+                  }),
+              },
+            ]
+          : []),
+      ];
+
+      const allowed: string[] = [];
+      try {
+        for (const write of writes) {
+          const res = await write.send();
+          const refused = [401, 403, 404].includes(res.status());
+          if (refused) continue;
+          allowed.push(`${write.name}: ${res.status()}${write.own ? " (Waiting)" : ""}`);
+          if (res.ok()) await write.undo?.(res);
+        }
+      } finally {
+        // Undo what the run made as the admin; a write the student was allowed lands only there.
+        for (const undo of cleanup.reverse()) await undo();
+        cleanup.length = 0;
+      }
+      // The run names every write the platform allowed; only Waiting on the Platform's may be.
+      test.info().annotations.push({ type: "allowed", description: allowed.join("; ") || "none" });
+      expect(allowed.filter((a) => !a.endsWith("(Waiting)"))).toEqual([]);
+      expect(studentLink.is_admin ?? false).toBe(false);
+    } finally {
+      for (const undo of cleanup.reverse()) await undo().catch(() => undefined);
+      await admin.dispose();
+      await student.dispose();
+    }
   });
 });

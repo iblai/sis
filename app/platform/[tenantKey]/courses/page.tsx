@@ -180,7 +180,7 @@ function CoursesView() {
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden tabular-nums md:table-cell">
                     {r.section?.credits ?? "—"}
-                    {r.section?.seats ? ` · ${t("seats", { count: r.section.seats })}` : ""}
+                    {r.section?.seats != null ? ` · ${t("seats", { count: r.section.seats })}` : ""}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">
                     {r.course.pacing === "self"

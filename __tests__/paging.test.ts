@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dataPage, readAll, resultsPage } from "../lib/sis/paging";
+import { dataPage, readAll, resultsPage, unseenRows } from "../lib/sis/paging";
 
 describe("readAll", () => {
   it("reads every page until one says there is no more (D-25)", async () => {
@@ -64,5 +64,16 @@ describe("readAll", () => {
   it("reads pages that say nothing as empty", () => {
     expect(dataPage(undefined)).toEqual({ rows: [], more: false });
     expect(resultsPage(null)).toEqual({ rows: [], more: false });
+  });
+});
+
+describe("unseenRows", () => {
+  it("drops a row an earlier page showed, and keeps a page read again whole", () => {
+    const shown = new Map<number, Set<unknown>>();
+    const id = (r: { id: number }) => r.id;
+    expect(unseenRows(shown, 1, [{ id: 1 }, { id: 2 }], id)).toEqual([{ id: 1 }, { id: 2 }]);
+    expect(unseenRows(shown, 2, [{ id: 2 }, { id: 3 }], id)).toEqual([{ id: 3 }]);
+    expect(unseenRows(shown, 1, [{ id: 1 }, { id: 3 }], id)).toEqual([{ id: 1 }, { id: 3 }]);
+    expect(unseenRows(shown, 2, [{ id: 2 }, { id: 3 }], id)).toEqual([{ id: 2 }]);
   });
 });

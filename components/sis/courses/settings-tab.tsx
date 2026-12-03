@@ -18,7 +18,7 @@ import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { WhereTip, type WhereKey } from "@/components/sis/where-tip";
 import { useGateLoading } from "@/components/sis/page-gate";
 import { StillWaiting } from "@/components/sis/still-waiting";
-import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
+import { useLeaveGuard, useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { MetadataConflictError, useSisMetadata } from "@/hooks/use-sis-metadata";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
@@ -32,7 +32,7 @@ import {
 import { gradingPolicyProblems, weightsTotal, type PolicyError } from "@/lib/sis/grades";
 import { focusAfterRemove } from "@/components/sis/row-focus";
 import { WEEKDAYS, type Section, type SisMetadata, type Weekday } from "@/lib/sis/metadata";
-import { samePlacement } from "@/lib/sis/sections";
+import { placementProblems, samePlacement } from "@/lib/sis/sections";
 import type { CourseGrading, CourseRole, PlatformUser, StudioCourseDetails } from "@/lib/sis/types";
 
 const Card = ({
@@ -282,16 +282,11 @@ function SectionForm({
     }
   }
   useUnsavedChanges(isLiveAdmin && dirty);
-  // 0 is kept; a negative, credits between halves or seats that aren't whole are refused (CRS-41).
+  const guard = useLeaveGuard();
+  const broken = placementProblems(form);
   const problems = {
-    credits:
-      form.credits !== undefined && (form.credits < 0 || !Number.isInteger(form.credits * 2))
-        ? t("sectionErrors.credits")
-        : undefined,
-    seats:
-      form.seats !== undefined && (form.seats < 0 || !Number.isInteger(form.seats))
-        ? t("sectionErrors.seats")
-        : undefined,
+    credits: broken.credits ? t("sectionErrors.credits") : undefined,
+    seats: broken.seats ? t("sectionErrors.seats") : undefined,
   };
   const blocked = !!problems.credits || !!problems.seats;
   const pick = (key: keyof Section, label: string, rows: { id: string; name: string }[]) => (
@@ -393,7 +388,7 @@ function SectionForm({
         <div className="flex justify-end gap-3">
           <StillWaiting busy={isSaving} />
           {stale ? (
-            <Button size="sm" variant="outline" onClick={reload}>
+            <Button size="sm" variant="outline" onClick={() => guard(reload, { discard: true })}>
               {t("reload")}
             </Button>
           ) : null}

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Award, BadgeCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -296,6 +297,7 @@ function BulkIssueDialog({ credential, onClose }: { credential: Credential; onCl
           ) : null}
         </div>
         <DialogFooter>
+          <StillWaiting busy={busy} />
           <Button variant="outline" onClick={onClose}>
             {tc("cancel")}
           </Button>

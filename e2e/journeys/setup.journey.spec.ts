@@ -1300,6 +1300,11 @@ test.describe("set up the school — years, terms, levels, periods, rooms and su
     expect(saves).toEqual([]);
     await expect(cell).toHaveValue(mine);
     await rooms.getByRole("button", { name: "Reload", exact: true }).click();
+    // Reload drops unsaved changes, so it asks first (SHELL-38).
+    await page
+      .getByRole("alertdialog", { name: "Leave without saving?" })
+      .getByRole("button", { name: "Leave", exact: true })
+      .click();
     await expect(rowNamed(page, theirs)).toBeVisible();
     await expect(rowNamed(page, mine)).toHaveCount(0);
   });
@@ -1472,7 +1477,7 @@ test.describe("set up the school — Student Fields", () => {
     }
   });
 
-  test("SET-30 · Delete asks “Delete <name>?” saying stored values stay, keeps the dialog open on a failure, and deletes a default field too", async ({
+  test("SET-30 · Delete asks “Delete <name>?” saying stored values go with it, keeps the dialog open on a failure, and deletes a default field too", async ({
     page,
   }) => {
     const name = `E2E Delete ${stamp}`;

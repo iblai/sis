@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, UserCog } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/sis/page-header";
@@ -97,15 +98,18 @@ export default function StaffMemberPage() {
         description={link?.email ?? username}
         actions={
           isLiveAdmin && link && username !== me ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={linkState.isLoading}
-              onClick={() => setConfirmAdmin(true)}
-            >
-              {linkState.isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
-              {link.is_admin ? t("removeAdmin") : t("makeAdmin")}
-            </Button>
+            <>
+              <StillWaiting busy={linkState.isLoading} />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={linkState.isLoading}
+                onClick={() => setConfirmAdmin(true)}
+              >
+                {linkState.isLoading ? <Spinner size="sm" className="size-4 text-current" /> : null}
+                {link.is_admin ? t("removeAdmin") : t("makeAdmin")}
+              </Button>
+            </>
           ) : null
         }
       />

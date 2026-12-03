@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   credentialStatus,
+  certificateStatusKey,
   enrollmentModeKey,
   nameOf,
+  reportStateKey,
+  taskStateKey,
   avatarColor,
   displayName,
   formatDate,
@@ -132,5 +135,34 @@ describe("credentialStatus", () => {
     expect(credentialStatus({ expires: null }, now)).toBe("valid");
     expect(credentialStatus({ expires: "not a date" }, now)).toBe("valid");
     expect(credentialStatus({})).toBe("valid");
+  });
+});
+
+describe("codes in words (FR-066, D-100)", () => {
+  it("names report states, the running family as Running and error as Failed", () => {
+    expect(reportStateKey("completed")).toBe("completed");
+    expect(reportStateKey("error")).toBe("failed");
+    expect(reportStateKey("Accumulating")).toBe("running");
+    expect(reportStateKey("storing")).toBe("running");
+    expect(reportStateKey("canceled")).toBe("cancelled");
+    expect(reportStateKey("expired")).toBe("expired");
+    expect(reportStateKey("weird")).toBe("other");
+    expect(reportStateKey(null)).toBe("other");
+  });
+
+  it("names certificate statuses, any other as Other", () => {
+    expect(certificateStatusKey("downloadable")).toBe("downloadable");
+    expect(certificateStatusKey("AUDIT_PASSING")).toBe("audit_passing");
+    expect(certificateStatusKey("deleted")).toBe("other");
+    expect(certificateStatusKey(undefined)).toBe("other");
+  });
+
+  it("names course task states from their Celery codes", () => {
+    expect(taskStateKey("SUCCESS")).toBe("completed");
+    expect(taskStateKey("PROGRESS")).toBe("running");
+    expect(taskStateKey("QUEUING")).toBe("pending");
+    expect(taskStateKey("FAILURE")).toBe("failed");
+    expect(taskStateKey("REVOKED")).toBe("cancelled");
+    expect(taskStateKey("")).toBe("other");
   });
 });

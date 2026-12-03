@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { FileChartColumn, GraduationCap } from "lucide-react";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -76,19 +77,22 @@ export default function GradesPage() {
         description={t("description")}
         actions={
           isLiveAdmin ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={reportState.isLoading}
-              onClick={() => void runReport()}
-            >
-              {reportState.isLoading ? (
-                <Spinner size="sm" className="size-4 text-current" />
-              ) : (
-                <FileChartColumn data-icon="inline-start" />
-              )}
-              {t("runReport")}
-            </Button>
+            <>
+              <StillWaiting busy={reportState.isLoading} />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={reportState.isLoading}
+                onClick={() => void runReport()}
+              >
+                {reportState.isLoading ? (
+                  <Spinner size="sm" className="size-4 text-current" />
+                ) : (
+                  <FileChartColumn data-icon="inline-start" />
+                )}
+                {t("runReport")}
+              </Button>
+            </>
           ) : null
         }
         toolbar={

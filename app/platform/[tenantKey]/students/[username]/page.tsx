@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Award, BookOpen, GraduationCap, IdCard, LayoutGrid, User, UsersRound } from "lucide-react";
 import { toast } from "sonner";
+import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/sis/page-header";
@@ -161,14 +162,17 @@ function StudentView() {
         description={link?.email ?? username}
         actions={
           isLiveAdmin && link ? (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={linkState.isLoading}
-              onClick={() => (link.active === false ? void toggleActive() : setConfirmOpen(true))}
-            >
-              {link.active === false ? t("reactivate") : t("deactivate")}
-            </Button>
+            <>
+              <StillWaiting busy={linkState.isLoading} />
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={linkState.isLoading}
+                onClick={() => (link.active === false ? void toggleActive() : setConfirmOpen(true))}
+              >
+                {link.active === false ? t("reactivate") : t("deactivate")}
+              </Button>
+            </>
           ) : null
         }
       />

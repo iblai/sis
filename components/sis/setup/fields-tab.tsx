@@ -77,8 +77,16 @@ export function FieldsTab() {
         : rows.some((f) => f.name.trim().toLowerCase() === draft.name.trim().toLowerCase())
           ? t("nameTaken", { name: draft.name.trim() })
           : null;
-  // A toggle waits while its own save is in flight, so a second click sends nothing (FR-063).
-  const [toggling, setToggling] = useState<string | null>(null);
+  // A toggle waits while its own save is in flight, so a second click sends nothing (FR-063);
+  // the saved value shows until the list is read again.
+  const [toggling, setToggling] = useState<ReadonlySet<string>>(new Set());
+  const [saved, setSaved] = useState<Record<string, Partial<FieldDefinition>>>({});
+  const [seenData, setSeenData] = useState(fields.data);
+  if (seenData !== fields.data) {
+    setSeenData(fields.data);
+    setSaved({});
+  }
+  const shown = (f: FieldDefinition) => (isSeedSlug(f.slug) ? tf(f.slug) : f.name);
   const typeLabel = (type: string) =>
     (TYPES as readonly string[]).includes(type)
       ? t(`types.${type as (typeof TYPES)[number]}`)
@@ -106,7 +114,7 @@ export function FieldsTab() {
           active: true,
         },
       }).unwrap();
-      toast.success(t("added", { name: draft.name }));
+      toast.success(t("added", { name: draft.name.trim() }));
       setDraft({ name: "", slug: "", field_type: "text", required: false, choices: "" });
     } catch (err) {
       toastError(err);
@@ -125,14 +133,19 @@ export function FieldsTab() {
     }
   };
   const toggle = async (f: FieldDefinition, patch: Partial<FieldDefinition>) => {
-    setToggling(f.slug);
+    setToggling((s) => new Set(s).add(f.slug));
     try {
       await update({ platformKey: tenantKey, slug: f.slug, body: patch }).unwrap();
+      setSaved((s) => ({ ...s, [f.slug]: { ...s[f.slug], ...patch } }));
     } catch (err) {
       // The box stays as the platform holds it; the reason says why (FR-021).
       toastError(err);
     } finally {
-      setToggling(null);
+      setToggling((s) => {
+        const next = new Set(s);
+        next.delete(f.slug);
+        return next;
+      });
     }
   };
   const confirmDelete = async () => {
@@ -227,44 +240,47 @@ export function FieldsTab() {
                   </td>
                 </tr>
               ) : (
-                rows.map((f) => (
-                  <tr key={f.slug}>
-                    <td className="px-3 py-2 font-medium text-gray-900">
-                      {isSeedSlug(f.slug) ? tf(f.slug) : f.name}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 font-mono text-xs">{f.slug}</td>
-                    <td className="text-muted-foreground px-3 py-2">{typeLabel(f.field_type)}</td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
-                      <div className="max-w-48 truncate">{f.choices?.join(", ") || "—"}</div>
-                    </td>
-                    <td className="px-3 py-2">
-                      <Checkbox
-                        checked={!!f.required}
-                        disabled={toggling === f.slug}
-                        onCheckedChange={(v) => void toggle(f, { required: Boolean(v) })}
-                        aria-label={`${t("required")} · ${f.name}`}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <Checkbox
-                        checked={f.active !== false}
-                        disabled={toggling === f.slug}
-                        onCheckedChange={(v) => void toggle(f, { active: Boolean(v) })}
-                        aria-label={`${t("active")} · ${f.name}`}
-                      />
-                    </td>
-                    <td className="px-2 py-2">
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        onClick={() => setDeleting(f)}
-                        aria-label={tc("delete")}
-                      >
-                        <X />
-                      </Button>
-                    </td>
-                  </tr>
-                ))
+                rows.map((stored) => {
+                  const f = { ...stored, ...saved[stored.slug] };
+                  return (
+                    <tr key={f.slug}>
+                      <td className="px-3 py-2 font-medium text-gray-900">{shown(f)}</td>
+                      <td className="text-muted-foreground px-3 py-2 font-mono text-xs">
+                        {f.slug}
+                      </td>
+                      <td className="text-muted-foreground px-3 py-2">{typeLabel(f.field_type)}</td>
+                      <td className="text-muted-foreground px-3 py-2 text-xs">
+                        <div className="max-w-48 truncate">{f.choices?.join(", ") || "—"}</div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <Checkbox
+                          checked={!!f.required}
+                          disabled={toggling.has(f.slug)}
+                          onCheckedChange={(v) => void toggle(f, { required: Boolean(v) })}
+                          aria-label={`${t("required")} · ${shown(f)}`}
+                        />
+                      </td>
+                      <td className="px-3 py-2">
+                        <Checkbox
+                          checked={f.active !== false}
+                          disabled={toggling.has(f.slug)}
+                          onCheckedChange={(v) => void toggle(f, { active: Boolean(v) })}
+                          aria-label={`${t("active")} · ${shown(f)}`}
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          onClick={() => setDeleting(f)}
+                          aria-label={`${tc("delete")} ${shown(f)}`}
+                        >
+                          <X />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -330,7 +346,7 @@ export function FieldsTab() {
       <ConfirmDialog
         open={!!deleting}
         onOpenChange={(o) => (o ? null : setDeleting(null))}
-        title={t("deleteTitle", { name: deleting?.name ?? "" })}
+        title={t("deleteTitle", { name: deleting ? shown(deleting) : "" })}
         description={t("deleteBody")}
         confirmLabel={tc("delete")}
         destructive

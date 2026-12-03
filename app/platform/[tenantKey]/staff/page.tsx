@@ -30,6 +30,7 @@ import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { usePlatformUsersQuery } from "@/lib/sis/api";
 import { displayName, formatDate, roleOf } from "@/lib/sis/format";
+import { unseenRows } from "@/lib/sis/paging";
 
 const PAGE_SIZE = 25;
 
@@ -57,14 +58,22 @@ function StaffView() {
   const [page, setPage] = useState(1);
   const q = useDebounced(query.trim(), 300);
   useBreadcrumbs([{ label: tn("staff"), href: href("/staff") }]);
-  const { data, isLoading, isFetching, error } = usePlatformUsersQuery({
+  const { data, currentData, isLoading, isFetching, error } = usePlatformUsersQuery({
     platformKey: tenantKey,
     query: q,
     page,
     page_size: PAGE_SIZE,
   });
   // The directory has no role filter yet: the page keeps the members with a flag.
-  const rows = (data?.results ?? []).filter((u) => roleOf(u) !== "student");
+  // The directory pages in no fixed order: a member an earlier page showed isn't shown again (List order).
+  const [shownByList] = useState(() => new Map<string, Map<number, Set<unknown>>>());
+  const listKey = `${tenantKey}\n${q}`;
+  if (!shownByList.has(listKey)) shownByList.set(listKey, new Map());
+  const shown = shownByList.get(listKey)!;
+  const pageRows = currentData
+    ? unseenRows(shown, page, currentData.results ?? [], (u) => u.user_id)
+    : (data?.results ?? []);
+  const rows = pageRows.filter((u) => roleOf(u) !== "student");
   const inviteOpen = searchParams.get("invite") === "1";
   // On a single page the rows kept are the whole list; across pages the server counts every member.
   const onePage = !!data && !data.next_page && !data.previous_page;
