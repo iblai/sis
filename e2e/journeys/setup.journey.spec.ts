@@ -167,6 +167,8 @@ async function addField(page: Page, name: string) {
 
 /** Deletes the field listed as `name`, if it still is (FR-052). */
 async function deleteField(page: Page, name: string) {
+  // A test's held route would hold the delete too.
+  await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.goto(`${appHost}/setup?tab=fields`);
   await ready(page, /^Setup\b/);
   const row = fieldRow(page, name);

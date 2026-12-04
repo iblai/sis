@@ -1,5 +1,5 @@
 # The Vercel CLI reads this file, not .gitignore: keep secrets, test sessions,
-# local state and the native shell off an upload (a Git deploy never has them).
+# and local state off an upload (a Git deploy never has them).
 .env
 .env.*
 !.env.example
@@ -9,6 +9,5 @@ playwright/
 playwright-report/
 test-results/
 coverage/
-src-tauri/
 .claude/
 CLAUDE.local.md

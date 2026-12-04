@@ -20,20 +20,12 @@ Students, staff, courses, grades, credentials, reports and messages — for ever
 ### ⬇️ Get ibl.ai/sis
 
 <img src="https://img.shields.io/badge/Web-sis.ibl.ai_(coming_soon)-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Web — sis.ibl.ai, coming soon" height="42">
-&nbsp;
-<img src="https://img.shields.io/badge/macOS-(coming_soon)-000000?style=for-the-badge&logo=apple&logoColor=white" alt="macOS — coming soon" height="42">
-&nbsp;
-<img src="https://img.shields.io/badge/Windows-(coming_soon)-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows — coming soon" height="42">
 
-<a href="docs/development.md#native-shell"><img src="https://img.shields.io/badge/iOS-App_Store_(coming_soon)-000000?style=for-the-badge&logo=apple&logoColor=white" alt="iOS — coming soon" height="42"></a>
-&nbsp;
-<a href="docs/development.md#native-shell"><img src="https://img.shields.io/badge/Android-Google_Play_(coming_soon)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android — coming soon" height="42"></a>
-
-<sub>Hosted web app and published builds coming soon · today: [run it locally](#quick-start) or [deploy it yourself](#deployment) · [how builds are made](docs/development.md#native-shell)</sub>
+<sub>Hosted web app coming soon · today: [run it locally](#quick-start) or [deploy it yourself](#deployment)</sub>
 
 <br>
 
-[Working from the spec](#working-from-the-spec) · [Why ibl.ai/sis](#why-iblaisis) · [Every platform](#every-platform-one-codebase) · [Features](#features) · [Case studies](#case-studies) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Deployment](#deployment) · [Architecture](#architecture)
+[Working from the spec](#working-from-the-spec) · [Why ibl.ai/sis](#why-iblaisis) · [In the browser](#in-the-browser) · [Features](#features) · [Case studies](#case-studies) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Deployment](#deployment) · [Architecture](#architecture)
 
 </div>
 
@@ -97,24 +89,9 @@ The spec decides what the SIS does, and the code follows it. Every change starts
 
 ---
 
-## Every platform, one codebase
+## In the browser
 
-ibl.ai/sis meets your school wherever it is — the same product, native everywhere.
-
-<div align="center">
-
-| Platform    |     | Status                                                                                                                                                     |
-| ----------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Web**     | 🌐  | Coming soon at **sis.ibl.ai** — today, [run it locally](#quick-start) or [deploy it yourself](#deployment)                                                 |
-| **macOS**   | 🍎  | Native app (universal .dmg, Intel + Apple Silicon) — built by the [release workflow](.github/workflows/tauri-release-macos-dmg.yml); downloads coming soon |
-| **Windows** | 🪟  | Native app (x64 + ARM64 installer) — built by the [release workflow](.github/workflows/tauri-release-windows.yml); downloads coming soon                   |
-| **Linux**   | 🐧  | Native app (AppImage) — built by the [desktop build workflow](.github/workflows/tauri-build-desktop.yml); downloads coming soon                            |
-| **iOS**     | 📱  | Native app — built by the [iOS workflow](.github/workflows/tauri-build-ios.yml); App Store listing coming soon                                             |
-| **Android** | 🤖  | Native app — built by the [Android workflow](.github/workflows/tauri-build-android.yml); Google Play listing coming soon                                   |
-
-</div>
-
-The native apps are [Tauri 2](https://tauri.app) WebView shells around the hosted app (`src-tauri/`, the URL in `src-tauri/tauri.conf.json`) — point them at your own deployment the same way ([docs/development.md](docs/development.md#native-shell)). They are built like [iblai/os](https://github.com/iblai/os) and [iblai/recruit](https://github.com/iblai/recruit): signed macOS and Windows releases on an `app-v*` tag, unsigned desktop, iOS and Android builds on demand.
+ibl.ai/sis is a web app: it runs in any current desktop or phone browser, and installs from the browser as an app with its own window. It ships no native shell. Coming soon at **sis.ibl.ai** — today, [run it locally](#quick-start) or [deploy it yourself](#deployment).
 
 ---
 
@@ -197,26 +174,22 @@ Node.js 22+ and pnpm 12 (`corepack enable` picks the pinned version up from `pac
 
 ### Scripts
 
-| Command                                                                                | What it does                                                                                                                                                                  |
-| -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                                                             | Dev server on port 3000                                                                                                                                                       |
-| `pnpm build`                                                                           | Production build (standalone output)                                                                                                                                          |
-| `pnpm start`                                                                           | Serve the production build                                                                                                                                                    |
-| `pnpm typecheck`                                                                       | TypeScript 7                                                                                                                                                                  |
-| `pnpm lint`                                                                            | oxlint, zero warnings                                                                                                                                                         |
-| `pnpm format`                                                                          | oxfmt (`pnpm format:check` in CI)                                                                                                                                             |
-| `pnpm i18n:check`                                                                      | The English catalog: no “tenant”, “pupil” or “class period”; no ASCII apostrophe; English labels Title Case                                                                   |
-| `pnpm test`                                                                            | Vitest unit tests (`pnpm test:coverage` in CI: 95 % lines on `lib/`)                                                                                                          |
-| `pnpm test:e2e`                                                                        | Playwright journeys on a throwaway platform, Chromium and the phone project (needs `e2e/.env.development`)                                                                    |
-| `pnpm test:e2e:all`                                                                    | The same journeys in every browser (their builds installed with `pnpm exec playwright install`)                                                                               |
-| `pnpm e2e:accounts`                                                                    | Creates the three Playwright test accounts (an admin, a second admin and a student) in the throwaway platform `iblai.env` names                                               |
-| `pnpm e2e:gate`                                                                        | The journey gate: one test per journey in the spec, every route and query parameter visited, the journeys reaching 95 % of the app's lines                                    |
-| `pnpm probe:lms`                                                                       | Which learning-platform capabilities this platform really exposes ([docs](docs/development.md#the-lms-probe))                                                                 |
-| `pnpm release`                                                                         | release-it: version from the commits, CHANGELOG, tag, GitHub Release (CI runs it on every push to main)                                                                       |
-| `pnpm tauri:dev` / `tauri:build`                                                       | Desktop shell (needs Rust); `pnpm tauri:dev:ios` / `tauri:dev:android` for a simulator or emulator                                                                            |
-| `pnpm shell:smoke` / `shell:smoke:windows`                                             | The shell headless against a local page: the navigation guard and both sign-in returns (CI runs the Linux one on every shell change)                                          |
-| `pnpm shell:touch` / `shell:touch:windows` / `shell:touch:ios` / `shell:touch:android` | The built shell on this machine (Linux, macOS, Windows), on an iOS simulator or on an Android phone, with the touch-test checklist ([docs](docs/development.md#native-shell)) |
-| `pnpm shell:clear` [`android`, `ios`] / `shell:clear:windows`                          | Forgets the shell's cookies, localStorage and caches on this machine, the phone or the simulator, so the next touch test starts signed out                                    |
+| Command             | What it does                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm dev`          | Dev server on port 3000                                                                                                                    |
+| `pnpm build`        | Production build (standalone output)                                                                                                       |
+| `pnpm start`        | Serve the production build                                                                                                                 |
+| `pnpm typecheck`    | TypeScript 7                                                                                                                               |
+| `pnpm lint`         | oxlint, zero warnings                                                                                                                      |
+| `pnpm format`       | oxfmt (`pnpm format:check` in CI)                                                                                                          |
+| `pnpm i18n:check`   | The English catalog: no “tenant”, “pupil” or “class period”; no ASCII apostrophe; English labels Title Case                                |
+| `pnpm test`         | Vitest unit tests (`pnpm test:coverage` in CI: 95 % lines on `lib/`)                                                                       |
+| `pnpm test:e2e`     | Playwright journeys on a throwaway platform, Chromium and the phone project (needs `e2e/.env.development`)                                 |
+| `pnpm test:e2e:all` | The same journeys in every browser (their builds installed with `pnpm exec playwright install`)                                            |
+| `pnpm e2e:accounts` | Creates the three Playwright test accounts (an admin, a second admin and a student) in the throwaway platform `iblai.env` names            |
+| `pnpm e2e:gate`     | The journey gate: one test per journey in the spec, every route and query parameter visited, the journeys reaching 95 % of the app's lines |
+| `pnpm probe:lms`    | Which learning-platform capabilities this platform really exposes ([docs](docs/development.md#the-lms-probe))                              |
+| `pnpm release`      | release-it: version from the commits, CHANGELOG, tag, GitHub Release (CI runs it on every push to main)                                    |
 
 ---
 
@@ -266,7 +239,6 @@ All app config is `NEXT_PUBLIC_*` and optional against hosted `iblai.app`. Defau
 | `NEXT_PUBLIC_MAIN_TENANT_KEY`      | `main`                    | The community platform — the trial-gated shell for a user who belongs to nothing else |
 | `NEXT_PUBLIC_IBL_PLATFORM`         | `mentor`                  | `app=` sent to the Auth SPA (the OS's value, so every platform signs in)              |
 | `NEXT_PUBLIC_ENABLE_RBAC`          | `false`                   | Gate SDK admin surfaces on RBAC policies as well as the admin flag                    |
-| `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME`  | `iblai-sis`               | Deep-link scheme the native shells return through after SSO                           |
 
 ---
 
@@ -294,10 +266,9 @@ sis/
 ├── hooks/                                   # useSession, useSisMetadata, useSections
 ├── lib/sis/                                 # the three RTK Query slices · types · metadata · grades · csv
 ├── lib/iblai/                               # config · platform resolution · auth helpers
-├── i18n/ · messages/                        # next-intl config · en/es/fr/zh catalogs
+├── i18n/ · messages/                        # next-intl config · the English catalog
 ├── providers/iblai-providers.tsx            # Redux > AuthProvider > TenantProvider
-├── scripts/                                 # probe-lms.mjs (the learning-platform contract probe) · mobile-init.sh
-├── src-tauri/                               # Tauri 2 shell (macOS · Windows · Linux · iOS · Android)
+├── scripts/                                 # probe-lms.mjs (the learning-platform contract probe)
 ├── e2e/ · __tests__/                        # Playwright journeys · Vitest
 └── docs/                                    # development guide
 ```
@@ -355,7 +326,6 @@ This project is covered by Vitest unit tests in [`__tests__/`](__tests__/) and P
 | `pnpm test`                                                                      | Vitest — metadata parsing, grades and GPA, CSV, course runs, permissions, platform resolution, SSO landing, config, the journey gate |
 | `pnpm i18n:check`                                                                | The English catalog keeps the house vocabulary                                                                                       |
 | `pnpm test:coverage`                                                             | The unit tests with the coverage gate CI runs                                                                                        |
-| `pnpm shell:smoke`                                                               | The Tauri shell headless (`shell:smoke:windows` on Windows): the navigation guard and both sign-in returns on a local page           |
 | `pnpm e2e:accounts`                                                              | Once: creates the three test accounts (an admin, a second admin and a student) in the throwaway platform `iblai.env` names           |
 | `pnpm test:e2e`                                                                  | Playwright journeys on that platform in Chromium and on a Pixel 7 viewport, signed in as the test accounts                           |
 | `pnpm test:e2e --project=chromium --no-deps e2e/journeys/groups.journey.spec.ts` | One journey on the saved session and seed                                                                                            |

@@ -5,7 +5,7 @@ names a path on a particular machine. Details live in the contracts and the data
 
 ## Prerequisites
 
-- Node.js 26 and pnpm 12; for the native shells, Rust stable and Tauri 2's system prerequisites.
+- Node.js 26 and pnpm 12.
 - A clone of `iblai/sis` (for the import), reachable as `<first-sis>`.
 - A throwaway ibl.ai platform with a token that can create accounts — never a real school; the
   community platform only for the sample school's journeys, which write nothing there.
@@ -64,16 +64,14 @@ the accessibility and alignment checks find nothing (research R20); no page scro
 build, browser, counts — in the hand-over, with the hand-checked steps of AUTH-22 and AUTH-23
 (research R6) before a release.
 
-## 6. Native shell
+## 6. Installable web app
 
 ```bash
-pnpm shell:smoke
+pnpm test:e2e --project=chromium --no-deps -g "NAT-16"
 ```
 
-**Expected**: on Linux, macOS and Windows, the checks named `NAT-…` pass; `pnpm shell:touch` (and
-its iOS, Android and Windows variants) runs the live app and prints the steps a person confirms.
-To work on the web app inside the shell, point the shell's dev URL at the local server for that
-run only.
+**Expected**: the manifest names "SIS", starts at `/` and opens standalone, its icons load, and `/`
+lands on the person's platform. The SIS ships no native shell.
 
 ## 7. Side-by-side walk (SC-004)
 

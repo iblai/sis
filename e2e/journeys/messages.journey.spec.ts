@@ -165,7 +165,7 @@ const ITEMS: Item[] = [
 ];
 
 const bell = (page: Page) =>
-  page.locator("[data-top-bar]").getByRole("button", { name: /^\d+\+? Notifications?$/ });
+  page.locator("header").getByRole("button", { name: /^\d+\+? Notifications?$/ });
 const bellMenu = (page: Page) => page.getByRole("menu", { name: /Notifications?$/ });
 const inboxList = (page: Page) => page.getByRole("navigation", { name: "Notifications list" });
 const details = (page: Page) => page.getByRole("region", { name: "Notification details" });

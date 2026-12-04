@@ -189,6 +189,7 @@ async function indicatorOffset(page: Page, box: string) {
 
 /** Presses Tab until `target` holds focus, failing when it never does. */
 async function tabTo(page: Page, target: Locator, max = 80) {
+  await expect(target, "on the page").toBeAttached({ timeout: 30_000 });
   for (let i = 0; i < max; i++) {
     if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
     await page.keyboard.press("Tab");
@@ -647,5 +648,24 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       await expect(row).toContainText(p.initials);
       expect(await row.textContent()).not.toContain("�");
     }
+  });
+});
+
+/** User Story 16 — install the SIS from the browser. */
+test.describe("install the SIS from the browser", () => {
+  test("NAT-16 · the installable web app is named SIS, starts at / and opens standalone, and / lands on the person's platform", async ({
+    page,
+  }) => {
+    await page.goto(appHost);
+    // The admin holds platforms of their own, so / never lands on the community one (AUTH-12).
+    await page.waitForURL((u) => /^\/platform\/[^/]+\/?$/.test(u.pathname), { timeout: 60_000 });
+    expect(platformOf(page)).not.toBe("main");
+    const href = await page.locator('link[rel="manifest"]').getAttribute("href");
+    const res = await page.request.get(new URL(href!, appHost).href);
+    expect(res.ok()).toBe(true);
+    const manifest = await res.json();
+    expect(manifest).toMatchObject({ short_name: "SIS", start_url: "/", display: "standalone" });
+    for (const icon of manifest.icons as { src: string }[])
+      expect((await page.request.get(new URL(icon.src, appHost).href)).ok(), icon.src).toBe(true);
   });
 });

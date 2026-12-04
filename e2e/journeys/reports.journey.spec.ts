@@ -430,9 +430,12 @@ test.describe("run reports", () => {
     async ({ page }) => {
       await open(page, "/reports", /^Reports\b/);
       const width = page.viewportSize()!.width;
-      const first = await card(page, "User Report").boundingBox();
-      const second = await card(page, "User Metadata Report").boundingBox();
-      expect(second!.y).toBeGreaterThan(first!.y + first!.height - 1);
+      // One above the other, in whichever order the platform lists them.
+      const [first, second] = [
+        (await card(page, "User Report").boundingBox())!,
+        (await card(page, "User Metadata Report").boundingBox())!,
+      ].sort((a, b) => a.y - b.y);
+      expect(second.y).toBeGreaterThan(first.y + first.height - 1);
       const dated = card(page, "Monthly Course Access Report");
       const run = await dated.getByRole("button", { name: "Run", exact: true }).boundingBox();
       expect(run!.x + run!.width).toBeLessThanOrEqual(width);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // pnpm e2e:gate — the journey gate (research R3): every journey in the spec has exactly one test,
-// no test or native check names something else, every page and route is visited by a journey, every
+// no test names something else, every page and route is visited by a journey, every
 // QA finding beside the spec is answered and tagged (/speckit-qa), and
 // the journeys reach THRESHOLD % of the app's lines. Reach is approximate: an app file counts when
 // a journey visits a page (or API route) that imports it. No browser, no instrumentation. The SIS's
@@ -34,8 +34,6 @@ const ANSWER =
 const TEST = /\btest(?:\.fixme|\.skip|\.only)?\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g;
 // A title starts with the journey it proves: "<ID> · …".
 const NAMED = /^([A-Z][A-Z0-9]*-\d+) · /;
-// A native check the shell scripts run or print: "NAT-03 · …".
-const NAT = /\b(NAT-\d+) · /g;
 // The Route Inventory's query parameters: the paragraph after its table.
 const QUERY_PARAGRAPH = /^Query parameters are part of the routes:[\s\S]*?(?=\n\s*\n|(?![\s\S]))/m;
 // A parameter it names, `?tab=` or `/courses?new=1`: the path, when given, and the name.
@@ -154,8 +152,7 @@ export function check(root) {
   const qa = qaCheck(root, text, new Map(found.map((m) => [m[1], m[0]])));
   errors.push(...qa.errors);
 
-  // Where each journey is tested: titled tests in the journey files, and the native checks the
-  // shell scripts name (a check the .sh and the .ps1 both run is one test).
+  // Where each journey is tested: titled tests in the journey files.
   const tests = new Map();
   const add = (id, where) => tests.set(id, [...(tests.get(id) ?? []), where]);
   const specs = walk(at("e2e/journeys"))
@@ -169,13 +166,6 @@ export function check(root) {
       else errors.push(`${f}: test "${m[2]}" names no journey ("<ID> · …")`);
     }
   });
-  const nat = new Map();
-  for (const f of walk(at("scripts"))
-    .map(rel)
-    .filter((f) => /^scripts\/shell-test[^/]*\.(sh|ps1)$/.test(f)))
-    for (const m of readFileSync(at(f), "utf8").matchAll(NAT))
-      nat.set(m[1], [...new Set([...(nat.get(m[1]) ?? []), f])]);
-  for (const [id, files] of nat) add(id, files.join(" + "));
   for (const [id, where] of tests) {
     if (!known.has(id)) errors.push(`${id} (${where.join(", ")}) is not a journey in ${SPEC}`);
     else if (where.length > 1) errors.push(`${id} has ${where.length} tests (${where.join(", ")})`);

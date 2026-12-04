@@ -9,19 +9,18 @@ FR-059).
   `"STU-12 · the pending invitations banner counts a new invitation"`.
 - One file per user story under `e2e/journeys/` (`auth`, `shell`, `home`, `students`, `courses`,
   `setup`, `member`, `devices`, `staff`, `grades`, `groups`, `messages`, `credentials`,
-  `reports`, `house`). Native journeys (NAT) live in the shell scripts (below), except NAT-16, a browser journey.
+  `reports`, `house`); NAT-16, the installable web app, is in `devices`.
 - Shared steps live in `e2e/helpers.ts`; a test opens pages with the helper that records which
   route it visited.
 
 ## The journey gate
 
-`pnpm test` runs it once every story has its tests; until then `pnpm e2e:gate` lists what is
-missing. It reads the journey IDs from `specs/001-port-existing-sis/spec.md`, the
-test titles from `e2e/journeys/**/*.spec.ts` and the NAT check names from the shell scripts, and the
-routes from `app/`, and fails when:
+`pnpm test` runs it (`__tests__/journey-gate.test.ts`), and `pnpm e2e:gate` prints it. It reads
+the journey IDs from `specs/001-port-existing-sis/spec.md`, the test titles from
+`e2e/journeys/**/*.spec.ts` and the routes from `app/`, and fails when:
 
-- a journey has no test, or more than one, except FR-050's native steps, printed as a checklist;
-- a test or check names no journey in the spec;
+- a journey has no test, or more than one;
+- a test names no journey in the spec;
 - a route has no journey that visits it, or a query parameter of the Route Inventory none that names it;
 - the journeys reach under 95 % of the app's lines (the first SIS's measure, kept; constitution VI).
 
@@ -75,16 +74,6 @@ platform (constitution VI).
 Each run prints: the build (commit or snapshot), the browser, journeys passed, skipped (with
 reasons) and failed, the duration, and the page-load summary (research R16). The hand-over names
 that run. Traces, videos and saved sign-ins stay in gitignored folders and are never uploaded.
-
-## Native journeys (NAT)
-
-`pnpm shell:smoke` and the `shell:touch` scripts name their checks `"NAT-xx · …"`. Checks a script
-can assert run unattended; FR-050's steps that need a person at the device — a system security
-prompt, a Google or Apple sign-in sheet, a phone install (NAT-01, NAT-02, NAT-04, NAT-08), a
-signed-in session inside the app (NAT-06, NAT-07, NAT-09, NAT-13), and on iOS and Android new-tab
-links, the save or share sheet, the notch, bounce and back key (NAT-11, NAT-12, NAT-14) — are
-printed as a numbered checklist with the journey ID and recorded in the native release's
-hand-over (research R19).
 
 ## Email journeys (AUTH-22, AUTH-23)
 

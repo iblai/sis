@@ -21,13 +21,12 @@ link (D-21) and the shared-component fixes of D-90 and D-120 to D-123, made in a
 
 ## Technical Context
 
-**Language/Version**: TypeScript 7 on Node.js 26 with pnpm 12 (the first SIS's `.tool-versions`);
-Rust stable for the Tauri 2 shell
+**Language/Version**: TypeScript 7 on Node.js 26 with pnpm 12 (the first SIS's `.tool-versions`)
 
 **Primary Dependencies**: Next.js 16.4.6 (App Router), React 19.3.0, `@iblai/iblai-js` 3.1.0
 exact (web-containers 2.1.0, web-utils 3.0.2, data-layer 2.1.0), Redux Toolkit 2.13 with RTK
 Query, next-intl 4.14, Tailwind CSS 4 with shadcn on Base UI 1.8, lucide-react, recharts 2.15,
-cmdk, date-fns 4, sonner; Tauri 2.12 with the opener and os plugins
+cmdk, date-fns 4, sonner; `@tauri-apps/plugin-os` only because web-utils imports it (T194)
 
 **Storage**: None of its own. The DM (directory, records, field definitions, the `sis` school data
 in platform metadata, groups, invitations, guardians, credentials, reports, notifications,
@@ -37,16 +36,14 @@ browser holds only the SDK's session, the page saved before sign-in, the User-mo
 **Testing**: Vitest 5 with V8 coverage (≥ 95 % lines on every pure module a change touches; pages
 and components are proven by their journeys, constitution VI); Playwright 1.63 journeys (desktop
 Chromium; phone pass at 412 px, and every page and dialog at 320 px too) with axe-core at WCAG 2.1
-AA and the alignment check (R20); the journey gate (R3); `cargo test` and the shell smoke and
-touch scripts; oxlint, oxfmt, `pnpm typecheck` for a missing `en` key and `pnpm i18n:check` for
+AA and the alignment check (R20); the journey gate (R3); oxlint, oxfmt, `pnpm typecheck` for a missing `en` key and `pnpm i18n:check` for
 banned words ("Skills AI" among them), empty values, ASCII apostrophes, labels not in Title Case
 and counts without a plural form
 
-**Target Platform**: Current desktop and phone browsers, installable as a web app; Tauri shells for
-macOS (universal, signed, notarized), Windows (x64 and Arm64 installers, MSIX), Linux (AppImage),
-iOS 15+ and Android 7+
+**Target Platform**: Current desktop and phone browsers, installable as a web app; no native shell
+(removed 2026-12-05)
 
-**Project Type**: Web application with no backend of its own, wrapped by native shells
+**Project Type**: Web application with no backend of its own
 
 **Performance Goals**: In the journey runs, 95 % of pages show their complete first view within 10
 seconds and none takes longer than 30 (SC-009, measured per R16); nothing changes on a page after
@@ -60,8 +57,8 @@ not in CI, and the sample school's journeys on `main`; the school-data format st
 exactly, because the first SIS writes it too during the changeover (data-model.md); every QA finding
 answered in the spec and tagged (FR-070)
 
-**Scale/Scope**: 21 routes; 16 user stories; 380 journeys; 119 deliberate differences; one QA pass of 91 rows; one `en`
-catalog of 714 strings (R14); about 760 KB of first-SIS source to bring over; 5 native targets
+**Scale/Scope**: 21 routes; 16 user stories; 364 journeys; 119 deliberate differences; one QA pass of 91 rows; one `en`
+catalog of 714 strings (R14); about 760 KB of first-SIS source to bring over
 
 ## Constitution Check
 
@@ -74,7 +71,7 @@ _GATE: Must pass before Phase 0 research. Re-check after Phase 1 design._
 | III. Fail Loudly, Never Fake       | The differences that silence failures (D-09, D-22, D-24, D-41, D-49, D-50, D-53) are in scope; the sample school is the one stand-in allowed; the learning-platform probe (`scripts/probe-lms.mjs`) stays for operator settings; errors in the SIS's words (FR-028, ERR-07) and true counts (FR-065), as 7.0.0 adds                                                                                                                                                                                                                                                                                   | Pass            | Pass — where the spec is silent on a failure (`checklists/failure-and-privacy.md` CHK001–CHK009), the build follows this principle                                                                                                                     |
 | IV. Student Records Stay Private   | Sign-in and tokens from the SDK; every write, Setup and Messages need Admin mode, and the other admin pages open read-only in User mode, as 4.0.0 reads it; on the sample school a community-only person acts as its admin, as 6.0.0 allows; nothing copied to storage, logs or third parties; fixtures synthetic; test evidence never published (R18); AUTH-24 shows the platform refusing a member's admin writes, as 7.0.0 adds                                                                                                                                                            | Pass            | Pass — the sign-in landing's weaknesses are SDK follow-ups (`checklists/failure-and-privacy.md` CHK010)                                                                                                                                                |
 | V. English for Now, One Vocabulary | The locale is pinned to `en`, the profile-language sync and the other three catalogs go, and every string stays an `en` key (R14); `pnpm typecheck` fails on a missing `en` key, and `i18n:check` on "tenant", "pupil", "section", "class period", an empty value, an ASCII apostrophe or a label not in Title Case; 7.0.0 adds "Skills AI" and a count without a plural form to `i18n:check`, and codes in words (FR-066)                                                                                                                                                                                               | Pass            | Pass                                                                                                                                                                                                                                                   |
-| VI. Done Means Proven End to End   | The six static gates; ≥ 95 % lines on every pure module a change touches, and pages and components proven by journeys that fail before their task and pass after, with the gate's line reach ≥ 95 %; one journey test per ID passing in a named run against the build that would ship; the hand-checked steps — AUTH-22 and AUTH-23 past the email (R6), the native steps FR-050 names (R19) — recorded in the hand-over; shell smoke before a native release; no `--no-verify`; an SDK upgrade is its own change; each QA pass kept under `qa/`, its findings answered and tagged, and the gate failing otherwise (FR-070, `/speckit-qa`) | Pass            | Pass                                                                                                                                                                                                                                                   |
+| VI. Done Means Proven End to End   | The six static gates; ≥ 95 % lines on every pure module a change touches, and pages and components proven by journeys that fail before their task and pass after, with the gate's line reach ≥ 95 %; one journey test per ID passing in a named run against the build that would ship; the hand-checked steps — AUTH-22 and AUTH-23 past the email (R6) — recorded in the hand-over; no `--no-verify`; an SDK upgrade is its own change; each QA pass kept under `qa/`, its findings answered and tagged, and the gate failing otherwise (FR-070, `/speckit-qa`) | Pass            | Pass                                                                                                                                                                                                                                                   |
 | Platform & Stack Constraints       | Next.js App Router, TypeScript, `@iblai/iblai-js` pinned exactly, next-intl with `en` only, Vitest, Playwright, pnpm; learning platform and Studio only through the DM's edX proxy; the shell loads the live host; dev and e2e on a throwaway platform, and the sample school's journeys on `main` with the sign-up account 4.0.0 allows (R5)                                                                                                                                                                     | Pass            | Pass                                                                                                                                                                                                                                                   |
 | VII. Saves Are Exact               | Added by 7.0.0: input checked before it is sent, saves proven by a reload, unsaved changes kept and asked about before leaving, one write per intent, writes shown at once (FR-060–FR-064; SHELL-38, D-85 through the dropdown's own callbacks (R10), D-93, D-96, D-97, D-109) | — | Pass |
 | Development Workflow               | Spec Kit flow, with `/speckit-qa` before a release; endpoints named in the plan; paired checkouts for SDK changes; every task names what it touches                                                                                                                                                                                                                                                                                                                                                                                                    | Pass            | Pass — the SIS takes the SDK change only in the release that carries it, as its own change                                                                                                                                                             |
@@ -103,8 +100,7 @@ specs/001-port-existing-sis/
 ├── contracts/
 │   ├── routes.md               # the URLs the SIS answers
 │   ├── platform-endpoints.md   # the existing endpoints it uses
-│   ├── journey-tests.md        # test titles, the journey gate, runs
-│   └── native-shell.md         # the Tauri shell's behaviour
+│   └── journey-tests.md        # test titles, the journey gate, runs
 ├── reference/
 │   └── first-sis-uncommitted.diff
 ├── checklists/
@@ -136,8 +132,7 @@ lib/
 providers/  store/  i18n/
 messages/                     # en.json only (R14)
 proxy.ts  next.config.ts
-src-tauri/                    # the shell (gen/android kept; gen/apple regenerated)
-scripts/                      # i18n check, learning-platform probe, shell tests, mobile init
+scripts/                      # i18n check, learning-platform probe, screenshots
 __tests__/                    # Vitest
 e2e/
 ├── journeys/                 # one spec per user story; titles start with the journey ID
@@ -145,10 +140,10 @@ e2e/
 ├── hand-checks.md            # AUTH-22 and AUTH-23 past the email (R6)
 └── gate.mjs                  # the journey gate (R3)
 docs/development.md  README.md  CONTRIBUTING.md  LICENSE
-.github/workflows/            # static gates, release, security, native builds — no e2e workflow
+.github/workflows/            # static gates, release, security — no e2e workflow
 ```
 
-**Structure Decision**: One Next.js application with its Tauri shell, as in the first SIS. Keeping
+**Structure Decision**: One Next.js application, as in the first SIS without its Tauri shell. Keeping
 the layout makes the side-by-side walk (SC-004) and every route's file obvious, and leaves the
 refactor to the code that changes. Not imported: `TODOS.md`, the old coverage ledger, `AGENTS.md`
 and its `CLAUDE.md` link (research R1).

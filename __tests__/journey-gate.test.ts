@@ -6,7 +6,7 @@ import { check, main, MIN_PER_KLOC, SPEC, THRESHOLD } from "../e2e/gate.mjs";
 
 /**
  * e2e/gate.mjs (`pnpm e2e:gate`) is the journey gate: every journey ID in the spec has exactly one
- * test titled "<ID> · …" (or one NAT check in the shell scripts), nothing else is titled, every
+ * test titled "<ID> · …", nothing else is titled, every
  * page and route is visited, every QA finding is answered and tagged, and the journeys reach the
  * threshold. Each case is a fixture tree.
  */
@@ -28,7 +28,7 @@ const journeys = (...ids: string[]) =>
 
 // Two journeys, both tested; a dynamic platform page under a layout, reached through an index file.
 const passing = {
-  [SPEC]: journeys("HOME-01", "NAT-01"),
+  [SPEC]: journeys("HOME-01", "STU-01"),
   "app/page.tsx": 'import { Home } from "@/components/home";\nexport default Home;\n',
   "components/home.tsx": "export const Home = () => null;\n",
   "app/platform/[tenantKey]/layout.tsx": "export default function L() { return null; }\n",
@@ -38,13 +38,12 @@ const passing = {
   "e2e/journeys/home.journey.spec.ts": [
     'test("HOME-01 · home renders", async ({ page }) => {',
     '  await open(page, "");',
+    "});",
+    'test("STU-01 · a record renders", async ({ page }) => {',
     "  await open(page, `/students/${username}`);",
     "});",
     "",
   ].join("\n"),
-  // The same check in the Linux and the Windows script is one test.
-  "scripts/shell-test.sh": 'echo "NAT-01 · the shell launches"\n',
-  "scripts/shell-test.ps1": 'Write-Host "NAT-01 · the shell launches"\n',
 };
 
 const QA = SPEC.replace(/spec\.md$/, "qa");
@@ -54,7 +53,7 @@ const qaPassing = {
   ...passing,
   [SPEC]: [
     "1. **HOME-01** — Given someone, then something happens. _[Q1/SIS-1; Q1/OK-1]_",
-    "2. **NAT-01** — Given someone, then something happens.",
+    "2. **STU-01** — Given someone, then something happens.",
     "- **Logo** — the platform answers its own logo (Q1/SHARED-8).",
     "",
   ].join("\n"),
@@ -79,13 +78,13 @@ describe("pnpm e2e:gate", () => {
   });
 
   it("names a journey with no test", () => {
-    const r = check(tree({ ...passing, [SPEC]: journeys("HOME-01", "NAT-01", "HOME-02") }));
+    const r = check(tree({ ...passing, [SPEC]: journeys("HOME-01", "STU-01", "HOME-02") }));
     expect(r.errors).toEqual(["HOME-02 has no test"]);
   });
 
   it("names each Route Inventory query parameter no journey opens, on its path when given", () => {
     const spec = [
-      journeys("HOME-01", "NAT-01"),
+      journeys("HOME-01", "STU-01"),
       "Query parameters are part of the routes: `?tab=` on a student; `?invite=1` on",
       "Students; `/courses?new=1` opens nothing.",
       "",
@@ -122,18 +121,16 @@ describe("pnpm e2e:gate", () => {
     ]);
   });
 
-  it("refuses a test or a check that names no journey of the spec", () => {
+  it("refuses a test that names no journey of the spec", () => {
     const r = check(
       tree({
         ...passing,
         "e2e/journeys/more.journey.spec.ts":
           "test('HOME-09 · not in the spec', () => {});\ntest(`home renders`, () => {});\n",
-        "scripts/shell-test-ios.sh": 'echo "NAT-99 · not in the spec"\n',
       }),
     );
     expect(r.errors.sort()).toEqual([
       `HOME-09 (e2e/journeys/more.journey.spec.ts) is not a journey in ${SPEC}`,
-      `NAT-99 (scripts/shell-test-ios.sh) is not a journey in ${SPEC}`,
       'e2e/journeys/more.journey.spec.ts: test "home renders" names no journey ("<ID> · …")',
     ]);
   });
@@ -192,7 +189,7 @@ describe("pnpm e2e:gate", () => {
         [`${QA}/Q2-2026-12-02.md`]: [
           "| SIS-1 | High | Code only | No answer yet. | — |",
           "| SIS-2 | Low | Code only | A journey that doesn't exist. | → HOME-09 |",
-          "| SIS-3 | Low | Code only | A journey without the tag. | → NAT-01 |",
+          "| SIS-3 | Low | Code only | A journey without the tag. | → STU-01 |",
           "| SIS-4 | Low | Code only | A decision nobody recorded. | → Intended: kept |",
           "| SIS-4 | Low | Code only | The same finding again. | → Intended: kept |",
         ].join("\n"),
@@ -204,7 +201,7 @@ describe("pnpm e2e:gate", () => {
         `${QA}/notes.md is not a QA pass (Q<n>-<date>.md)`,
         "Q2/SIS-1 has no answer (→ journeys, Waiting:, Follow-up:, Intended: or Gone:)",
         `Q2/SIS-2 answers HOME-09, which is not a journey in ${SPEC}`,
-        "NAT-01 answers Q2/SIS-3 but doesn't carry the tag",
+        "STU-01 answers Q2/SIS-3 but doesn't carry the tag",
         "Q2/SIS-4 is listed twice",
         `Q2/SIS-4 is answered, but ${SPEC} never tags it`,
         `Q2/SIS-9 in ${SPEC} names no QA finding`,
@@ -236,5 +233,9 @@ describe("pnpm e2e:gate", () => {
     );
     log.mockRestore();
     error.mockRestore();
+  });
+
+  it("passes on this repository", () => {
+    expect(check(process.cwd()).errors).toEqual([]);
   });
 });

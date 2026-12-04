@@ -72,8 +72,7 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 - **Decision**: As clarified on 2026-12-01: AUTH-22 (an invited person signs up) and AUTH-23 (a
   password reset) run automatically up to the email — the invitation sent, the reset requested —
   and pass there. The steps in the email and the sign-in app are a numbered list under each ID in
-  `e2e/hand-checks.md`, checked by hand before each release and recorded in its hand-over, as
-  FR-058 does for the native steps. Once the DM's AgentMail API lets a test read the email, both
+  `e2e/hand-checks.md`, checked by hand before each release and recorded in its hand-over. Once the DM's AgentMail API lets a test read the email, both
   run end to end and their lists go.
 - **Rationale**: FR-056 and the clarification of 2026-12-01.
 - **Alternatives**: a catch-all mailbox read over IMAP or a hosted test-mail service (the first
@@ -273,6 +272,7 @@ Paired SDK changes follow from this research and the review of 2026-12-02: `chec
   without the inspector; add the MSIX wide-tile logo.
 - **Rationale**: the shell sets no new-window handler (`git grep on_new_window 42a9317 --
 src-tauri` finds nothing) and treats blob downloads as navigations.
+- **Status**: withdrawn 2026-12-05 — the SIS is web only; the native apps, their journeys and D-74 to D-79 left the spec.
 
 ## R16. Page-load measure (SC-009)
 
@@ -304,7 +304,7 @@ src-tauri` finds nothing) and treats blob downloads as navigations.
 - **Status**: settled — FR-050 names these steps: the device prompts and sheets (NAT-01, NAT-02,
   NAT-04, NAT-08), a signed-in session inside the app (NAT-06, NAT-07, NAT-09, NAT-13), and on iOS
   and Android new-tab links, the save or share sheet, the notch, bounce and back key (NAT-11,
-  NAT-12, NAT-14).
+  NAT-12, NAT-14). Withdrawn 2026-12-05 with the native apps: the SIS is web only.
 
 ## R20. Alignment (constitution I)
 

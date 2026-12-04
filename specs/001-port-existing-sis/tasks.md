@@ -7,7 +7,7 @@ description: "Task list for porting the first SIS"
 **Input**: Design documents from `specs/001-port-existing-sis/`
 
 **Prerequisites**: plan.md, spec.md, research.md (R1–R20), data-model.md, contracts/ (routes,
-platform-endpoints, journey-tests, native-shell), quickstart.md; constitution 6.0.0
+platform-endpoints, journey-tests), quickstart.md; constitution 6.0.0
 
 **Tests**: Required. FR-050 asks for exactly one automated end-to-end test per journey ID (372),
 and constitution VI for ≥ 95 % line coverage on the pure modules a change touches. Each story
@@ -462,28 +462,19 @@ platform neither test account holds.
 
 ---
 
-## Phase 18: User Story 16 - Use the SIS as a native app (Priority: P4)
+## Phase 18: User Story 16 - Install the SIS from the browser (Priority: P4)
 
-**Goal**: The Tauri apps load the live SIS, sign in inside the app, and hand outside links,
-downloads and checkout to the system.
+**Goal**: The SIS installs from the browser as a web app that opens on the person's platform.
 
-**Independent Test**: Install each app on its system, sign in with a password and with Google,
-follow an outside link, export a CSV, sign out; run the shell smoke check on Linux, macOS and
-Windows.
+**Independent Test**: Install the SIS from the browser and open it.
 
 ### Implementation for User Story 16
 
-- [ ] T115 [US16] In `src-tauri/src/lib.rs`: open new-window requests in the system browser (D-74 (inferred), NAT-11); send sites the desktop window refuses to the system browser and never load a host-less address (D-76, NAT-10); land the `/mobile-sso-login` return, like every return the shell accepts on either scheme, on `/sso-login-complete` with its payload (D-78, NAT-07); extend the `cargo test` cases at the end of the file (contracts/native-shell.md Navigation and Sign-in)
-- [ ] T116 [US16] Save downloads in every app — the user's downloads folder on desktop, the system save or share sheet on iOS and Android — in `src-tauri/src/lib.rs`, and in `lib/sis/download.ts` if blob exports need it (D-75 (inferred), NAT-12)
-- [ ] T117 [US16] Bundle an offline page with Retry, shown when the live host can't be reached at launch (D-77, NAT-05), embedded in the shell under `src-tauri/` because `build.frontendDist` is the live host
-- [ ] T118 [US16] Open checkout and "Create Your Own Platform" the same way on every app, in the system browser (D-78, NAT-13), from `components/house/upgrade-modal.tsx` and `components/house/organization-preview.tsx`
-- [ ] T119 [P] [US16] Ship releases without the inspector by dropping the `devtools` feature from `src-tauri/Cargo.toml` (D-79, NAT-15), and give the MSIX package its wide-tile logo in `src-tauri/AppxManifest.xml` and `src-tauri/build-msix.ps1` (D-79, NAT-02)
-- [ ] T120 [P] [US16] Name every native check `"NAT-xx · …"` in `scripts/shell-test.sh`, `scripts/shell-test.ps1`, `scripts/shell-test-ios.sh` and `scripts/shell-test-android.sh`, so each of NAT-01 to NAT-15 and NAT-17 has exactly one: `shell:smoke` asserts unattended what it can (launch on the live host, the navigation table, both sign-in returns, deep links, downloads, the offline page — R19), and the touch scripts print the steps of NAT-01, NAT-02, NAT-04 and NAT-08 as a numbered checklist carrying their IDs (FR-050); a step needing a person that FR-050's list doesn't name goes back to the spec, not into the checklist
-- [ ] T121 [US16] Add NAT-16 to `e2e/journeys/devices.journey.spec.ts`: the web app's manifest from `app/manifest.ts` names "SIS", starts at `/` and opens standalone, and `/` lands on the person's platform
-- [ ] T122 [US16] On macOS, regenerate `src-tauri/gen/apple` with `scripts/mobile-init.sh`; run `pnpm shell:smoke` on Linux, macOS and Windows and the touch scripts per platform; prove the desktop app in a macOS VM (constitution VI); record the checklist's results in the native release's hand-over (FR-058)
+- [X] T121 [US16] Add NAT-16 to `e2e/journeys/devices.journey.spec.ts`: the web app's manifest from `app/manifest.ts` names "SIS", starts at `/` and opens standalone, and `/` lands on the person's platform
 
-**Checkpoint**: `pnpm shell:smoke` passes on Linux, macOS and Windows; `cargo test` passes in
-`src-tauri/`.
+T115–T120, T122 and T168 left with the native apps on 2026-12-05 (T195): the SIS is web only.
+
+**Checkpoint**: NAT-16 passes.
 
 ---
 
@@ -492,11 +483,11 @@ Windows.
 **Purpose**: Hold every future change to the gate, bring the docs in line, and prove the whole
 port.
 
-- [ ] T123 Add the assertion that this repository passes its own gate to `__tests__/journey-gate.test.ts`, so `pnpm test` holds every change to one test per journey from now on (R3); `pnpm e2e:gate` reports nothing missing and no first-SIS journey file is left in `e2e/journeys/`
+- [X] T123 Add the assertion that this repository passes its own gate to `__tests__/journey-gate.test.ts`, so `pnpm test` holds every change to one test per journey from now on (R3); `pnpm e2e:gate` reports nothing missing and no first-SIS journey file is left in `e2e/journeys/`
 - [x] T124 [P] Update `README.md` (keeping its "Working from the spec" section), `docs/development.md` and `CONTRIBUTING.md`: gaps live under Waiting on the Platform in `specs/001-port-existing-sis/spec.md` (no `TODOS.md`), agent guidance in the constitution (no `AGENTS.md`), the journey gate and `pnpm e2e:gate` instead of the coverage ledger, English only, the accounts (the second admin; the community-only account made once through sign-up), `e2e/hand-checks.md`, and journeys run on a developer's machine, never in CI
 - [x] T125 Check SC-011 against Waiting on the Platform in `specs/001-port-existing-sis/spec.md`: nothing it lists as removed, off or never built appears in the app, and each workaround it keeps has a passing journey
 - [x] T126 Run the full suite against the build that would ship on the throwaway platform (quickstart §4–§5: `pnpm e2e:accounts`, the seed project of `e2e/playwright.config.ts`, `pnpm build && pnpm start`, `pnpm test:e2e`) and name the run — build, browser, passed, skipped with reasons, failed, the page-load summary — in the hand-over, with AUTH-22 and AUTH-23's hand checks from `e2e/hand-checks.md` before a release (FR-057, R6)
-- [ ] T127 Run the journeys without a `D-nn` tag against the first SIS's build of `42a9317` plus the snapshot and against this build, on the same throwaway platform, with T013's accessibility and alignment checks off for the first SIS's build, and compare the results (`specs/001-port-existing-sis/quickstart.md` §7; SC-004, SC-012); any difference the Deliberate Differences table doesn't hold is a defect, fixed in the story it belongs to
+- [X] T127 Run the journeys without a `D-nn` tag against the first SIS's build of `42a9317` plus the snapshot and against this build, on the same throwaway platform, with T013's accessibility and alignment checks off for the first SIS's build, and compare the results (`specs/001-port-existing-sis/quickstart.md` §7; SC-004, SC-012); any difference the Deliberate Differences table doesn't hold is a defect, fixed in the story it belongs to
 - [x] T128 Delete `components/ui/skeleton.tsx` once nothing imports it (D-81, constitution I), so `pnpm typecheck` fails on any new skeleton
 
 ---
@@ -531,7 +522,7 @@ port.
 - **US14 (P3)**: none beyond T018.
 - **US15 (P3)**: T109 edits `components/sis/app-sidebar.tsx` after US2's T034 and T035, and the Students and
   Staff pages after T046 and T087; T114 waits on an SDK release carrying T113.
-- **US16 (P4)**: T118 edits files T110 and T111 touch (US15); T121 edits US8's journey file.
+- **US16 (P4)**: T121 edits US8's journey file.
 - **Inferred rows**: every task carrying `(inferred)` waits on T005.
 
 ### Within Each User Story
@@ -581,14 +572,6 @@ Task: "T112 Agent-only onboarding in lib/iblai/house-journeys.ts"
 Task: "T113 checkoutUrl on CreditBalance in the paired SDK checkout"
 ```
 
-## Parallel Example: User Story 16
-
-```bash
-Task: "T119 Drop devtools from src-tauri/Cargo.toml; MSIX wide-tile logo"
-Task: "T120 Name the NAT checks in scripts/shell-test*.sh and scripts/shell-test*.ps1"
-# T115 → T116 → T117 share src-tauri/src/lib.rs and run in order.
-```
-
 The other stories have one [P] task, their journey file; their D-row tasks share a page or
 `messages/en.json` and run in order.
 
@@ -611,7 +594,7 @@ The other stories have one [P] task, their journey file; their D-row tasks share
 2. US5 to US8 (P2): courses, Setup, the student's view, phones and assistive technology.
 3. US9 to US15 (P3): staff, grades, groups, messages, credentials, reports, the sample school and
    onboarding.
-4. US16 (P4): the native apps.
+4. US16 (P4): the installable web app.
 5. Phase 19: the gate joins `pnpm test`, then the named full run and the side-by-side walk.
 
 Each story adds its fixes without breaking the ones before it; every journey file written so far is
@@ -677,7 +660,6 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [ ] T165 [US12] In the paired SDK checkout, show the inbox's loading indicator alone and a failed inbox or bell read with Try Again (D-123), and cut the SDK's initials in whole characters (D-90), for the SIS to take with T114, per NOTIF-01, NOTIF-03, A11Y-06 (missing)
 - [x] T166 Make `e2e/gate.mjs` check each query parameter the Route Inventory names against the journeys that name it (it checks paths only), per FR-050 (partial)
 - [x] T167 Put the second admin's admin flag back in the seed before each run, as `e2e/auth.setup.ts` already reactivates the student, per FR-051, FR-052 (partial)
-- [ ] T168 [US16] Ask "Leave without saving?" before the native window closes or quits with unsaved changes, per NAT-15, D-85 (missing)
 - [x] T169 [US4] CRITICAL: narrow a user's enrollments to this platform where they are read — `userEnrollments` in `lib/sis/lms-api.ts`, the sample school mapped to its own org — so the record's Overview count, Enrollment and Grades list only this platform's courses, as T081 does for a member's home, per D-46, STU-29, STU-40, STU-44, Constitution II (missing; found while building)
 
 ## Phase 21: Convergence
@@ -708,3 +690,6 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [ ] T190 [US12] In the paired SDK checkout, give `NotificationDisplay`'s description its typographic apostrophe ("if you’re an administrator"), for the SIS to take with T114; LANG-08 exempts that sentence alone and says so until then, per LANG-08, FR-002 (found by LANG-08 on 2026-12-04)
 - [ ] T191 [US9] In the paired SDK checkout, let the invitations table's sideways-scrolling frame in `InviteUserDialog` (`profile/invite/users-tab.js`) take keyboard focus with a name, or fit the table at phone width, for the SIS to take with T114; X-01 leaves that frame out of its accessibility check and says so until then, per X-01, A11Y-01, FR-024 (found by X-01 on 2026-12-05)
 - [ ] T192 [US8] In the paired SDK checkout, keep `UserProfileDropdown`'s avatar the same after a profile save: it shows the initials on load, but after a save it shows the Gravatar identicon with the initials still rendered and clipped beside it, for the SIS to take with T114, per LANG-08 (found by LANG-08 on 2026-12-05)
+- [X] T193 Record what T127's side-by-side walk of 2026-12-05 found: tag the 36 untagged journeys the first SIS failed with the row each relies on (D-02, D-08, D-20, D-45, D-73, D-100, D-110) or a new one (D-130 to D-135: Not Found as the page's heading, row-named Remove and field switches, the teacher note in Admin mode only, "—" for an email-less teacher, "All …" on unset course filters, the phone course picker's width); make NOTIF-02 find the bell in the top bar's `header` and RPT-10 take the two user reports in either order, so both stay shared; have `tabTo` fail when its target never appears and `deleteField` drop a test's held routes first. The 131 journeys left untagged pass on both builds
+- [ ] T194 In the paired SDK checkout, have `@iblai/web-utils` load `@tauri-apps/plugin-os` only inside a Tauri app: it declares the package an optional peer yet imports it at the top of `dist/index.esm.js`, so a web-only app can't build without it; the SIS keeps it as a dependency until the release that carries the fix (found removing the native shell on 2026-12-05)
+- [X] T195 Make the SIS web only (rei, 2026-12-05): delete `src-tauri/`, the seven `tauri-*` workflows, the shell test and mobile-init scripts, the `tauri:*` and `shell:*` scripts and the Tauri packages (but T194's), `isTauri`, `isTauriMobile` and the native options of the sign-in redirect, `NEXT_PUBLIC_TAURI_CUSTOM_SCHEME` and the gate's NAT scan; keep NAT-16 as US16; take NAT-01 to NAT-15, NAT-17, D-74 to D-79, FR-040, FR-058 and SC-010 out of the spec, contracts/native-shell.md out of the design and the native passages out of the README, the developer guide, plan, research and quickstart
