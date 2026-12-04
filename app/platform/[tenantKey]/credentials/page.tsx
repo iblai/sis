@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import { useTranslations } from "next-intl";
 import { Award, BadgeCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ import { LoadError } from "@/components/sis/load-error";
 import { SimpleSelect } from "@/components/sis/simple-select";
 import { SectionPicker } from "@/components/sis/section-picker";
 import { UserPicker } from "@/components/sis/user-picker";
+import { GroupPicker } from "@/components/sis/group-picker";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { PageGate } from "@/components/sis/page-gate";
@@ -31,13 +33,16 @@ import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import {
+  sisApi,
+  useAllUserGroupsQuery,
   useCredentialsQuery,
+  useGroupStudentsQuery,
   useIssueAssertionMutation,
-  useUserGroupQuery,
-  useUserGroupsQuery,
 } from "@/lib/sis/api";
 import { useStartCertificateGenerationMutation } from "@/lib/sis/lms-api";
+import { holdsCredential } from "@/lib/sis/credentials";
 import { failureText } from "@/lib/sis/errors";
+import type { IblaiAppDispatch } from "@/store/iblai-store";
 import type { Credential, PlatformUser } from "@/lib/sis/types";
 
 const PAGE_SIZE = 24;
@@ -193,34 +198,58 @@ export default function CredentialsPage() {
   );
 }
 
-/** Issue a credential for a section to one student or to every member of a group. */
+/** Issue a credential for a course to one student or to every student of a group (D-29, D-106). */
 function BulkIssueDialog({ credential, onClose }: { credential: Credential; onClose: () => void }) {
   const t = useTranslations("credentials.bulkIssue");
   const tc = useTranslations("common");
   const { tenantKey, username: me } = useSession();
+  const dispatch = useDispatch<IblaiAppDispatch>();
   const sections = useSections();
-  const groups = useUserGroupsQuery({ platformKey: tenantKey, page_size: 100 });
+  const groups = useAllUserGroupsQuery(tenantKey);
   const [courseId, setCourseId] = useState("");
   const [target, setTarget] = useState<"student" | "group">("student");
   const [student, setStudent] = useState<PlatformUser | null>(null);
   const [groupId, setGroupId] = useState("");
-  const group = useUserGroupQuery(Number(groupId), { skip: !groupId });
+  const students = useGroupStudentsQuery(
+    { platformKey: tenantKey, groupId: Number(groupId) },
+    { skip: !groupId },
+  );
   const [issue] = useIssueAssertionMutation();
   const [busy, setBusy] = useState(false);
+  const [failures, setFailures] = useState<string[]>([]);
+  const words = {
+    network: tc("errorNetworkUnseen"),
+    timeout: tc("errorTimeout"),
+    forbidden: tc("errorForbidden"),
+    generic: tc("errorGeneric"),
+  };
 
   const submit = async () => {
+    // A group issue goes to the students on screen.
     const recipients =
       target === "student"
         ? student
           ? [student.username]
           : []
-        : (group.data?.users ?? []).map((u) => u.username);
+        : (students.data ?? []).map((u) => u.username);
     if (!courseId || !recipients.length) return;
     setBusy(true);
+    setFailures([]);
     let issued = 0;
+    let held = 0;
     const failed: string[] = [];
     for (const identity of recipients) {
       try {
+        const assertions = await dispatch(
+          sisApi.endpoints.allUserAssertions.initiate(
+            { platformKey: tenantKey, username: identity },
+            { forceRefetch: true, subscribe: false },
+          ),
+        ).unwrap();
+        if (holdsCredential(assertions, credential.entityId, courseId)) {
+          held++;
+          continue;
+        }
         await issue({
           platformKey: tenantKey,
           callerUsername: me,
@@ -230,20 +259,22 @@ function BulkIssueDialog({ credential, onClose }: { credential: Credential; onCl
         issued++;
       } catch (err) {
         // An issued credential doesn't show here, so a dropped connection may have sent it (ERR-04).
-        const why = failureText(err, {
-          network: tc("errorNetworkUnseen"),
-          timeout: tc("errorTimeout"),
-          forbidden: tc("errorForbidden"),
-          generic: tc("errorGeneric"),
-        });
-        failed.push(`${identity}: ${why}`);
+        failed.push(t("failure", { name: identity, reason: failureText(err, words) }));
       }
     }
     setBusy(false);
-    if (issued) toast.success(t("done", { count: issued }));
-    if (failed.length) toast.error(failed.slice(0, 3).join(" · "));
+    const said = [
+      issued ? t("done", { count: issued }) : "",
+      held ? t("heldNote", { count: held }) : "",
+    ].filter(Boolean);
+    if (said.length) toast.success(said.join(" · "));
+    setFailures(failed);
     if (!failed.length) onClose();
   };
+
+  const groupFailed = target === "group" && (groups.error || students.error);
+  const ready =
+    !!courseId && (target === "student" ? !!student : !!groupId && !!students.data?.length);
 
   return (
     <Dialog open onOpenChange={(o) => (o ? null : onClose())}>
@@ -277,23 +308,42 @@ function BulkIssueDialog({ credential, onClose }: { credential: Credential; onCl
           </div>
           {target === "student" ? (
             <UserPicker value={student} onChange={setStudent} placeholder={t("pickStudent")} />
+          ) : groups.error ? (
+            <p role="alert" className="text-destructive text-xs">
+              {t("groupsFailed")}
+            </p>
           ) : (
-            <SimpleSelect
+            <GroupPicker
               id="issue-group"
               aria-label={t("pickGroup")}
               value={groupId}
               onChange={setGroupId}
-              options={(groups.data?.results ?? []).map((g) => ({
-                value: String(g.id),
-                label: g.name,
-              }))}
-              placeholder={t("pickGroup")}
+              groups={groups.data ?? []}
+              placeholder={groups.isLoading ? tc("loading") : t("pickGroup")}
             />
           )}
-          {target === "group" && group.data ? (
-            <p className="text-muted-foreground text-xs">
-              {t("groupSize", { count: group.data.users?.length ?? 0 })}
-            </p>
+          {target === "group" && groupId ? (
+            students.error ? (
+              <p role="alert" className="text-destructive text-xs">
+                {t("membersFailed")}
+              </p>
+            ) : students.isFetching ? (
+              <Spinner size="sm" className="text-muted-foreground size-4" />
+            ) : students.data ? (
+              <p className="text-muted-foreground text-xs">
+                {t("groupSize", { count: students.data.length })}
+              </p>
+            ) : null
+          ) : null}
+          {failures.length ? (
+            <div role="alert" className="space-y-1">
+              <p className="text-destructive text-xs font-medium">{t("failedTitle")}</p>
+              <ul className="text-destructive max-h-32 space-y-0.5 overflow-auto text-xs">
+                {failures.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            </div>
           ) : null}
         </div>
         <DialogFooter>
@@ -303,9 +353,7 @@ function BulkIssueDialog({ credential, onClose }: { credential: Credential; onCl
           </Button>
           <Button
             className="ibl-button-primary"
-            disabled={
-              busy || !courseId || (target === "student" ? !student : !group.data?.users?.length)
-            }
+            disabled={busy || !ready || !!groupFailed || students.isFetching}
             onClick={() => void submit()}
           >
             {busy ? <Spinner size="sm" className="size-4 text-current" /> : null}

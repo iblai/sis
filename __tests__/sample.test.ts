@@ -16,8 +16,8 @@ const enc = encodeURIComponent;
 const first = COURSES[0];
 const ava = STUDENTS[0];
 // Parsed back from JSON: every sample answer must survive the wire, and the tests read it loosely.
-const get = (url: string) => {
-  const raw = sampleResponse("GET", url);
+const get = (url: string, me = "") => {
+  const raw = sampleResponse("GET", url, undefined, me);
   return raw === undefined ? undefined : JSON.parse(JSON.stringify(raw));
 };
 
@@ -44,18 +44,28 @@ describe("sampleResponse — the DM reads", () => {
     expect(get(`/api/core/platform/users/?platform_key=${MAIN}&query=ava`).results).toHaveLength(1);
   });
 
-  it("serves a member's link, and shows a visitor as a student of the school", () => {
+  it("serves a member's link, shows the visitor as a student of the school, and no one else", () => {
     const [link] = get(`/api/core/users/platforms/?username=${ava.username}&platform_key=${MAIN}`);
     expect(link).toMatchObject({ username: ava.username, key: MAIN, user_id: ava.id });
-    const [visitor] = get(`/api/core/users/platforms/?username=someone.else&platform_key=${MAIN}`);
-    expect(visitor).toMatchObject({ username: "someone.else", user_id: ava.id });
+    const visitorLinks = `/api/core/users/platforms/?username=someone.else&platform_key=${MAIN}`;
+    expect(get(visitorLinks, "someone.else")[0]).toMatchObject({
+      username: "someone.else",
+      user_id: ava.id,
+    });
+    // A link to someone the school doesn't hold is a not-found, never an invented record (D-21).
+    expect(get(visitorLinks, "the.visitor")).toEqual([]);
+    expect(get(`/api/core/platforms/${MAIN}/nobody/demographics/`)).toBeUndefined();
+    expect(get(`/api/credentials/orgs/${MAIN}/users/nobody/assertions/`)).toBeUndefined();
+    expect(get("/api/enrollment/v1/enrollment?user=nobody")).toBeUndefined();
   });
 
   it("serves a record with its custom fields as the DM's list", () => {
     const record = get(`/api/core/platforms/${MAIN}/${ava.username}/demographics/`);
     expect(record.username).toBe(ava.username);
     expect(record.custom_fields).toHaveLength(12);
-    expect(get(`/api/core/platforms/${MAIN}/visitor/demographics/`).username).toBe("visitor");
+    expect(get(`/api/core/platforms/${MAIN}/visitor/demographics/`, "visitor").username).toBe(
+      "visitor",
+    );
     expect(get(`/api/core/platforms/${MAIN}/demographics/fields/`)).toHaveLength(12);
   });
 
@@ -99,7 +109,9 @@ describe("sampleResponse — the DM reads", () => {
     const list = get(`/api/reports/platforms/${MAIN}/`);
     expect(list.data).toHaveLength(3);
     expect(list.data[0].status.state).toBe("completed");
-    expect(get(`/api/reports/platforms/${MAIN}/grades`).data.report_name).toBe("grades");
+    expect(get(`/api/reports/platforms/${MAIN}/course-grade-report`).data.report_name).toBe(
+      "course-grade-report",
+    );
     expect(get(`/api/reports/platforms/${MAIN}/nope`)).toBeUndefined();
   });
 
@@ -194,7 +206,10 @@ describe("sampleResponse — the LMS and Studio reads", () => {
   });
 
   it("serves course email schedules, instructor tasks and downloads", () => {
-    expect(get(`/api/instructor_task/v1/schedules/${first.key}/bulk_email/`)).toHaveLength(1);
+    const scheduled = get(`/api/instructor_task/v1/schedules/${first.key}/bulk_email/?page=1`);
+    expect(scheduled.results).toHaveLength(1);
+    expect(scheduled.results[0].course_email.subject).toBeTruthy();
+    expect(scheduled.results[0].task_due).toMatch(/^\d{4}-/);
     expect(get("/api/instructor_task/v1/schedules/course-v1:X+Y+Z/bulk_email/")).toBeUndefined();
     expect(get(`/api/instructor/v1/tasks/${first.key}`).tasks).toHaveLength(1);
     expect(get(`/api/instructor/v1/reports/${first.key}`).downloads).toEqual([]);
@@ -250,7 +265,7 @@ describe("sampleResponse — what is not a read", () => {
     ["DELETE", "/api/core/user-groups/3/"],
     ["POST", `/courses/${first.key}/instructor/api/modify_access`],
     ["POST", `/api/grades/v1/gradebook/${first.key}/bulk-update`],
-    ["GET", `/api/reports/platforms/${MAIN}/sample-grades/download?format=csv`],
+    ["GET", `/api/reports/platforms/${MAIN}/sample-course-grade-report/download?format=csv`],
     ["GET", "/api/user/v1/me"],
   ])("%s %s is undefined, for the seam to turn into the upgrade dialog", (method, url) => {
     expect(sampleResponse(method, url)).toBeUndefined();

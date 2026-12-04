@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, ChevronsUpDown, X } from "lucide-react";
+import { Spinner } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -27,6 +28,7 @@ export function UserPicker({
   roles,
   exclude,
   placeholder,
+  label,
   disabled,
   size = "default",
   className,
@@ -38,6 +40,8 @@ export function UserPicker({
   /** Usernames never offered (a student as their own guardian, D-60). */
   exclude?: string[];
   placeholder?: string;
+  /** The picker's name for assistive technology, before and after a pick (D-110); the placeholder without it. */
+  label?: string;
   disabled?: boolean;
   size?: "sm" | "default";
   className?: string;
@@ -69,6 +73,7 @@ export function UserPicker({
             size={size}
             disabled={disabled}
             aria-expanded={open}
+            aria-label={label ?? placeholder ?? t("user")}
             className={cn("w-full justify-between font-normal", className)}
           />
         }
@@ -89,16 +94,19 @@ export function UserPicker({
             placeholder={t("searchPlaceholder")}
           />
           <CommandList>
-            {results.length === 0 ? (
+            {results.length === 0 && q.length > 0 && isFetching ? (
+              // The indicator alone while it searches (D-81).
+              <output aria-label={t("searching")} className="flex justify-center py-6">
+                <Spinner size="sm" className="size-4" />
+              </output>
+            ) : results.length === 0 ? (
               // Outside CommandEmpty: cmdk hides that while the clear row is mounted.
               <p className="text-muted-foreground px-3 py-6 text-center text-sm">
                 {q.length === 0
                   ? t("typeToSearch")
-                  : isFetching
-                    ? t("searching")
-                    : error
-                      ? errorMessage(error, tc("errorGeneric"))
-                      : t("noMatches")}
+                  : error
+                    ? errorMessage(error, tc("errorGeneric"))
+                    : t("noMatches")}
               </p>
             ) : null}
             {value ? (

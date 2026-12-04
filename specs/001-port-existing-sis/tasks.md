@@ -301,7 +301,7 @@ profile set to another language; run the accessibility check on every page and d
 
 ### Implementation for User Story 8
 
-- [ ] T085 [US8] Fix what T084's journeys find — sideways scrolling, an unnamed control, inputs in repeated rows named alike, a dialog that leaves the page reachable or drops focus on close, an action the keyboard can't reach (X-01, A11Y-02 to A11Y-04) — in the file under `app/` or `components/` that renders it; a fault inside an SDK component goes to the paired SDK checkout, never a fork (constitution I); a fix that changes what the first SIS did adds its row to the Deliberate Differences table in spec.md (SC-012)
+- [X] T085 [US8] Fix what T084's journeys find — sideways scrolling, an unnamed control, inputs in repeated rows named alike, a dialog that leaves the page reachable or drops focus on close, an action the keyboard can't reach (X-01, A11Y-02 to A11Y-04) — in the file under `app/` or `components/` that renders it; a fault inside an SDK component goes to the paired SDK checkout, never a fork (constitution I); a fix that changes what the first SIS did adds its row to the Deliberate Differences table in spec.md (SC-012)
 
 **Checkpoint**: `pnpm test:e2e devices.journey` passes on both projects.
 
@@ -317,12 +317,12 @@ demote it again, and check the courses a teacher holds.
 
 ### Tests for User Story 9
 
-- [ ] T086 [P] [US9] Rewrite `e2e/journeys/staff.journey.spec.ts` in place for STF-01 to STF-16; STF-09 and STF-10 act on the second admin and restore its admin flag in an `afterEach` (data-model.md Membership.is_admin); STF-06 and STF-16 carry `@phone`
+- [X] T086 [P] [US9] Rewrite `e2e/journeys/staff.journey.spec.ts` in place for STF-01 to STF-16; STF-09 and STF-10 act on the second admin and restore its admin flag in an `afterEach` (data-model.md Membership.is_admin); STF-06 and STF-16 carry `@phone`
 
 ### Implementation for User Story 9
 
-- [ ] T087 [US9] Offer Invite Staff and `?invite=1` only in Admin mode (D-14, STF-05) in `app/platform/[tenantKey]/staff/page.tsx`
-- [ ] T088 [US9] In `app/platform/[tenantKey]/staff/[username]/page.tsx`, say the teacher role can't be changed here, in the `where.staffMember` tip too (D-61, STF-08), and give Courses Taught the loading indicator in place of its `Skeleton`, "Teaches no course" and an error, across current courses and those placed in past terms (D-61, D-36, D-81, STF-11; data-model.md Course role)
+- [X] T087 [US9] Offer Invite Staff and `?invite=1` only in Admin mode (D-14, STF-05) in `app/platform/[tenantKey]/staff/page.tsx`
+- [X] T088 [US9] In `app/platform/[tenantKey]/staff/[username]/page.tsx`, say the teacher role can't be changed here, in the `where.staffMember` tip too (D-61, STF-08), and give Courses Taught the loading indicator in place of its `Skeleton`, "Teaches no course" and an error, across current courses and those placed in past terms (D-61, D-36, D-81, STF-11; data-model.md Course role)
 
 **Checkpoint**: `pnpm test:e2e staff.journey` passes.
 
@@ -337,11 +337,11 @@ for a grade level.
 
 ### Tests for User Story 10
 
-- [ ] T089 [P] [US10] Rewrite `e2e/journeys/grades.journey.spec.ts` in place for GRD-01 to GRD-13, with T014's current and past terms for GRD-02 and GRD-05 and an empty, deleted or unreadable cohort group simulated for GRD-10; GRD-04 takes T014's slow answer after a term change (D-81); GRD-13 carries `@phone`
+- [X] T089 [P] [US10] Rewrite `e2e/journeys/grades.journey.spec.ts` in place for GRD-01 to GRD-13, with T014's current and past terms for GRD-02 and GRD-05 and an empty, deleted or unreadable cohort group simulated for GRD-10; GRD-04 takes T014's slow answer after a term change (D-81); GRD-13 carries `@phone`
 
 ### Implementation for User Story 10
 
-- [ ] T090 [US10] In `app/platform/[tenantKey]/grades/page.tsx`: students' names in the term report, a heading on the refresh column, "No courses." under All Terms, a link to Reports after "Course Grade Report", and a hint naming a level without a cohort group (D-47; GRD-03, GRD-05 to GRD-07, GRD-09); past terms keep their placed courses (D-36, GRD-05); an empty, deleted or unreadable cohort group says which (D-19, GRD-10); the GPA stays `lib/sis/grades.ts`'s (data-model.md Term GPA); after a term change, hold the loading indicator until every average has answered and drop the row `Skeleton` (D-81, GRD-04), and show the term report behind the loading indicator alone until its group and every cell have answered, dropping their `Skeleton`s (D-81, GRD-07)
+- [X] T090 [US10] In `app/platform/[tenantKey]/grades/page.tsx`: students' names in the term report, a heading on the refresh column, "No courses." under All Terms, a link to Reports after "Course Grade Report", and a hint naming a level without a cohort group (D-47; GRD-03, GRD-05 to GRD-07, GRD-09); past terms keep their placed courses (D-36, GRD-05); an empty, deleted or unreadable cohort group says which (D-19, GRD-10); the GPA stays `lib/sis/grades.ts`'s (data-model.md Term GPA); after a term change, hold the loading indicator until every average has answered and drop the row `Skeleton` (D-81, GRD-04), and show the term report behind the loading indicator alone until its group and every cell have answered, dropping their `Skeleton`s (D-81, GRD-07)
 
 **Checkpoint**: `pnpm test:e2e grades.journey` passes.
 
@@ -355,15 +355,15 @@ for a grade level.
 
 ### Tests for User Story 11
 
-- [ ] T091 [P] [US11] Rewrite `e2e/journeys/groups.journey.spec.ts` in place for GRP-01 to GRP-12 (the list and New Group); each group a test creates is deleted in an `afterEach`
-- [ ] T092 [US11] Add GRP-13 to GRP-26 (a group's page, members, Add Many, Edit, Announce, Delete) to `e2e/journeys/groups.journey.spec.ts`, with unreadable members simulated for GRP-17 and the refusal naming a departed member simulated for GRP-26; GRP-25 carries `@phone`, and GRP-13 sets the phone width inside the test for its phone clause
+- [X] T091 [P] [US11] Rewrite `e2e/journeys/groups.journey.spec.ts` in place for GRP-01 to GRP-12 (the list and New Group); each group a test creates is deleted in an `afterEach`
+- [X] T092 [US11] Add GRP-13 to GRP-26 (a group's page, members, Add Many, Edit, Announce, Delete) to `e2e/journeys/groups.journey.spec.ts`, with unreadable members simulated for GRP-17 and the refusal naming a departed member simulated for GRP-26; GRP-25 carries `@phone`, and GRP-13 sets the phone width inside the test for its phone clause
 
 ### Implementation for User Story 11
 
-- [ ] T093 [US11] On `app/platform/[tenantKey]/groups/page.tsx`, open no dialog for `?new=1` in User mode (D-14, GRP-11), and read "1 group" for one (D-20, GRP-03)
-- [ ] T094 [US11] Open Edit Group on the stored name and description (D-15, GRP-21; data-model.md Group.name: 1–255 characters) in `components/sis/groups/group-dialog.tsx`
-- [ ] T095 [P] [US11] Move Add Many's matching out of `app/platform/[tenantKey]/groups/[id]/page.tsx` into a new `lib/sis/groups.ts` with `__tests__/groups.test.ts` and its coverage entry (D-17, GRP-20): split on lines, spaces, commas and semicolons; match exactly by username, or by email ignoring case, at any rank; return who joins, who was already in and who wasn't found
-- [ ] T096 [US11] On `app/platform/[tenantKey]/groups/[id]/page.tsx` with `components/sis/user-picker.tsx`: keep the pick after a failed Add and report someone already in (D-16, GRP-18); save Add All only when someone was found and keep the list when the change fails (D-17, GRP-20); offer no Add or Add All while the members can't be read, and never show the group as empty then (D-18 (inferred), GRP-17; data-model.md Group.members, written whole); warn before deleting a grade level's cohort group (D-19, GRP-23); name the member who has left the platform when the DM refuses a change because of them, the id read by `blockingUserId` in `lib/sis/errors.ts` (D-82, GRP-26); and in `components/sis/user-picker.tsx` show the loading indicator, named "Searching…" for assistive technology, instead of the "Searching…" text — the credentials, roster, Teachers and guardians pickers share it (D-81, GRP-18)
+- [X] T093 [US11] On `app/platform/[tenantKey]/groups/page.tsx`, open no dialog for `?new=1` in User mode (D-14, GRP-11), and read "1 group" for one (D-20, GRP-03)
+- [X] T094 [US11] Open Edit Group on the stored name and description (D-15, GRP-21; data-model.md Group.name: 1–255 characters) in `components/sis/groups/group-dialog.tsx`
+- [X] T095 [P] [US11] Move Add Many's matching out of `app/platform/[tenantKey]/groups/[id]/page.tsx` into a new `lib/sis/groups.ts` with `__tests__/groups.test.ts` and its coverage entry (D-17, GRP-20): split on lines, spaces, commas and semicolons; match exactly by username, or by email ignoring case, at any rank; return who joins, who was already in and who wasn't found
+- [X] T096 [US11] On `app/platform/[tenantKey]/groups/[id]/page.tsx` with `components/sis/user-picker.tsx`: keep the pick after a failed Add and report someone already in (D-16, GRP-18); save Add All only when someone was found and keep the list when the change fails (D-17, GRP-20); offer no Add or Add All while the members can't be read, and never show the group as empty then (D-18 (inferred), GRP-17; data-model.md Group.members, written whole); warn before deleting a grade level's cohort group (D-19, GRP-23); name the member who has left the platform when the DM refuses a change because of them, the id read by `blockingUserId` in `lib/sis/errors.ts` (D-82, GRP-26); and in `components/sis/user-picker.tsx` show the loading indicator, named "Searching…" for assistive technology, instead of the "Searching…" text — the credentials, roster, Teachers and guardians pickers share it (D-81, GRP-18)
 
 **Checkpoint**: `pnpm test:e2e groups.journey` passes.
 
@@ -379,14 +379,14 @@ the test student; as the test student, read it in the inbox.
 
 ### Tests for User Story 12
 
-- [ ] T097 [P] [US12] Rewrite `e2e/journeys/messages.journey.spec.ts` in place for MSG-01 to MSG-20, emailing Myself only, with course email and custom announcement text turned off simulated; MSG-20 carries `@phone`
-- [ ] T098 [US12] Move the first SIS's N* checks from `e2e/journeys/notifications.journey.spec.ts` into `e2e/journeys/messages.journey.spec.ts` as NOTIF-01 to NOTIF-07, then delete `e2e/journeys/notifications.journey.spec.ts`; NOTIF-04's phone step sets the phone width inside the test
+- [X] T097 [P] [US12] Rewrite `e2e/journeys/messages.journey.spec.ts` in place for MSG-01 to MSG-20, emailing Myself only, with course email and custom announcement text turned off simulated; MSG-20 carries `@phone`
+- [X] T098 [US12] Move the first SIS's N* checks from `e2e/journeys/notifications.journey.spec.ts` into `e2e/journeys/messages.journey.spec.ts` as NOTIF-01 to NOTIF-07, then delete `e2e/journeys/notifications.journey.spec.ts`; NOTIF-04's phone step sets the phone width inside the test
 
 ### Implementation for User Story 12
 
-- [ ] T099 [US12] Course Email in `app/platform/[tenantKey]/messages/page.tsx` and `components/sis/section-picker.tsx`: T018's courses, a course from the address arriving picked (an unknown one showing its id), and an unreadable list saying so (D-22, D-36, MSG-03); a hint while no audience is ticked (D-28, MSG-04; data-model.md Course email.audience, Course email.subject); "course email isn't enabled" instead of a permission error (D-24, MSG-09)
-- [ ] T100 [US12] Read scheduled emails in the Open edX shape — `course_email.subject` and `task_due` — for the picked course only, clearing the rows on a course change (D-23 (inferred), R11, MSG-08; data-model.md Scheduled email), in `lib/sis/lms-api.ts`, `lib/sis/types.ts` and `app/platform/[tenantKey]/messages/page.tsx`, and let `lib/sis/sample/respond.ts` answer in that shape, with `__tests__/sample.test.ts`; while a newly picked course's list loads, show the loading indicator instead of its `Skeleton` (D-81, MSG-08)
-- [ ] T101 [US12] Announcement in `app/platform/[tenantKey]/messages/page.tsx`: every group of the platform, read to the last page (D-25, MSG-13); only the channels the platform offers (D-26, MSG-15; data-model.md Announcement.channels); no Send for a preview that reaches nobody (D-27, MSG-18; data-model.md Announcement.preview); custom text the platform doesn't allow named as such (D-24, MSG-16)
+- [X] T099 [US12] Course Email in `app/platform/[tenantKey]/messages/page.tsx` and `components/sis/section-picker.tsx`: T018's courses, a course from the address arriving picked (an unknown one showing its id), and an unreadable list saying so (D-22, D-36, MSG-03); a hint while no audience is ticked (D-28, MSG-04; data-model.md Course email.audience, Course email.subject); "course email isn't enabled" instead of a permission error (D-24, MSG-09)
+- [X] T100 [US12] Read scheduled emails in the Open edX shape — `course_email.subject` and `task_due` — for the picked course only, clearing the rows on a course change (D-23 (inferred), R11, MSG-08; data-model.md Scheduled email), in `lib/sis/lms-api.ts`, `lib/sis/types.ts` and `app/platform/[tenantKey]/messages/page.tsx`, and let `lib/sis/sample/respond.ts` answer in that shape, with `__tests__/sample.test.ts`; while a newly picked course's list loads, show the loading indicator instead of its `Skeleton` (D-81, MSG-08)
+- [X] T101 [US12] Announcement in `app/platform/[tenantKey]/messages/page.tsx`: every group of the platform, read to the last page (D-25, MSG-13); only the channels the platform offers (D-26, MSG-15; data-model.md Announcement.channels); no Send for a preview that reaches nobody (D-27, MSG-18; data-model.md Announcement.preview); custom text the platform doesn't allow named as such (D-24, MSG-16)
 
 - [ ] T129 [P] [US12] In the paired SDK checkout (`sdk/001-port-existing-sis`), start `NotificationDisplay`'s inbox list on the page's content line in its two-pane layout — a member's inbox, an admin's in User mode, and an admin's with notifications in it — where it now paints from the main column's edge, 24 px left of the title (found by SHELL-17 and SHELL-14 on 2026-12-02; research R20); the SIS takes it with T114's release, and the NOTIF journeys' alignment check holds until then
 
@@ -404,11 +404,11 @@ course, then revoke it.
 
 ### Tests for User Story 13
 
-- [ ] T102 [P] [US13] Rewrite `e2e/journeys/credentials.journey.spec.ts` in place for CRD-01 to CRD-08, skipping by name where the platform defines no credential; what CRD-05 issues stays on the throwaway platform (FR-052); CRD-08 carries `@phone`
+- [X] T102 [P] [US13] Rewrite `e2e/journeys/credentials.journey.spec.ts` in place for CRD-01 to CRD-08, skipping by name where the platform defines no credential; what CRD-05 issues stays on the throwaway platform (FR-052); CRD-08 carries `@phone`
 
 ### Implementation for User Story 13
 
-- [ ] T103 [US13] In `app/platform/[tenantKey]/credentials/page.tsx`: the pager never claims none under an error (D-20, CRD-03); the Issue dialog offers every group, read to the last page, and says when a group or its members can't be read (D-25, D-29 (inferred), CRD-04); issuing skips and counts those who already hold the credential, names every failure in the SIS's own words, closes only when nothing failed, and issues to the group on screen (D-29 (inferred), CRD-05; data-model.md Issued credential)
+- [X] T103 [US13] In `app/platform/[tenantKey]/credentials/page.tsx`: the pager never claims none under an error (D-20, CRD-03); the Issue dialog offers every group, read to the last page, and says when a group or its members can't be read (D-25, D-29 (inferred), CRD-04); issuing skips and counts those who already hold the credential, names every failure in the SIS's own words, closes only when nothing failed, and issues to the group on screen (D-29 (inferred), CRD-05; data-model.md Issued credential)
 
 **Checkpoint**: `pnpm test:e2e credentials.journey` passes.
 
@@ -424,12 +424,12 @@ request the seeded course's roster.
 
 ### Tests for User Story 14
 
-- [ ] T104 [P] [US14] Rewrite `e2e/journeys/reports.journey.spec.ts` in place for RPT-01 to RPT-10, skipping by name where no report has completed; RPT-10 carries `@phone`
+- [X] T104 [P] [US14] Rewrite `e2e/journeys/reports.journey.spec.ts` in place for RPT-01 to RPT-10, skipping by name where no report has completed; RPT-10 carries `@phone`
 
 ### Implementation for User Story 14
 
-- [ ] T105 [US14] Follow a running report by its own status until it ends, driving its pill and Run from that status and stopping when the page closes (D-31 (inferred), R12, RPT-03; data-model.md Report.state), in `app/platform/[tenantKey]/reports/page.tsx`
-- [ ] T106 [US14] In `app/platform/[tenantKey]/reports/page.tsx`: say why a download failed and offer none for an expired report (D-32, RPT-04; data-model.md Report.download); label From and To visibly and refuse From after To (D-33; RPT-01, RPT-03); name course tasks in words, and bring in new downloads and task states on Refresh (D-34; RPT-07, RPT-08; data-model.md Course report); show the loading indicator in place of the downloads' and tasks' `Skeleton`s while a picked course loads (D-81, RPT-07)
+- [X] T105 [US14] Follow a running report by its own status until it ends, driving its pill and Run from that status and stopping when the page closes (D-31 (inferred), R12, RPT-03; data-model.md Report.state), in `app/platform/[tenantKey]/reports/page.tsx`
+- [X] T106 [US14] In `app/platform/[tenantKey]/reports/page.tsx`: say why a download failed and offer none for an expired report (D-32, RPT-04; data-model.md Report.download); label From and To visibly and refuse From after To (D-33; RPT-01, RPT-03); name course tasks in words, and bring in new downloads and task states on Refresh (D-34; RPT-07, RPT-08; data-model.md Course report); show the loading indicator in place of the downloads' and tasks' `Skeleton`s while a picked course loads (D-81, RPT-07)
 
 **Checkpoint**: `pnpm test:e2e reports.journey` passes.
 
@@ -446,15 +446,15 @@ platform neither test account holds.
 
 ### Tests for User Story 15
 
-- [ ] T107 [P] [US15] Rewrite `e2e/journeys/house.journey.spec.ts` in place for HOUSE-01 to HOUSE-12 as the community-only account on `/platform/main` (R5), writing nothing there; HOUSE-03 tries an invitation (Invite Student and `?invite=1`) and the invitations banner, and expects the upgrade dialog, nothing sent; HOUSE-09 simulates the return from the $0 checkout instead of completing one, so no platform is made per run; HOUSE-10 and HOUSE-11 use the preview membership; HOUSE-12 carries `@phone`
-- [ ] T108 [US15] Add ONB-01 to ONB-10 to `e2e/journeys/house.journey.spec.ts`, with the admin onboarding record, the member form and agent-only onboarding simulated; ONB-10 checks the link T038 copies
+- [X] T107 [P] [US15] Rewrite `e2e/journeys/house.journey.spec.ts` in place for HOUSE-01 to HOUSE-12 as the community-only account on `/platform/main` (R5), writing nothing there; HOUSE-03 tries an invitation (Invite Student and `?invite=1`) and the invitations banner, and expects the upgrade dialog, nothing sent; HOUSE-09 simulates the return from the $0 checkout instead of completing one, so no platform is made per run; HOUSE-10 and HOUSE-11 use the preview membership; HOUSE-12 carries `@phone`
+- [X] T108 [US15] Add ONB-01 to ONB-10 to `e2e/journeys/house.journey.spec.ts`, with the admin onboarding record, the member form and agent-only onboarding simulated; ONB-10 checks the link T038 copies
 
 ### Implementation for User Story 15
 
-- [ ] T109 [US15] On the community platform (D-21; HOUSE-03 to HOUSE-05; data-model.md Sample school): a write opens only the upgrade dialog — no "Something went wrong", nothing sent, changes kept on screen; a sample record that doesn't exist shows its not-found state; footer Notifications opens the visitor's inbox — in `lib/sis/sample/respond.ts` with `__tests__/sample.test.ts`, `lib/sis/base-query.ts` and `components/sis/app-sidebar.tsx`; and `?invite=1` on Students and Staff, where Invite, Invite Staff and the palette's Invite Student and Invite Staff lead, opens the upgrade dialog instead of the SDK's `InviteUserDialog`, on the trial flag `onFooterAction` uses, in `app/platform/[tenantKey]/students/page.tsx` and `app/platform/[tenantKey]/staff/page.tsx`; the pending-invitations banner opens the upgrade dialog too, since the SDK's `InvitedUsersDialog` would read the real `main`
-- [ ] T110 [US15] Open one plan choice from every entry — the notice, the footer, a write, the credit badge — through `components/house/upgrade-modal.tsx` (D-21, HOUSE-06); until T114 lands, the credit badge's Upgrade keeps the SDK's plan list (R10)
-- [ ] T111 [P] [US15] Name a previewed platform by its public name (D-51, HOUSE-10): `components/house/organization-preview.tsx` reads `useGetTenantMetadataQuery([{ org: key }])`, shows the key until the name arrives, and never holds the preview back for it (R10)
-- [ ] T112 [P] [US15] Never send a member back after agent-only onboarding (D-71 (inferred), ONB-07; data-model.md Member onboarding form, Admin onboarding record.completed): `onboardingFlow` and `firstRunTarget` in `lib/iblai/house-journeys.ts` with `__tests__/house-journeys.test.ts`, and `components/house/first-run-gate.tsx`
+- [X] T109 [US15] On the community platform (D-21; HOUSE-03 to HOUSE-05; data-model.md Sample school): a write opens only the upgrade dialog — no "Something went wrong", nothing sent, changes kept on screen; a sample record that doesn't exist shows its not-found state; footer Notifications opens the visitor's inbox — in `lib/sis/sample/respond.ts` with `__tests__/sample.test.ts`, `lib/sis/base-query.ts` and `components/sis/app-sidebar.tsx`; and `?invite=1` on Students and Staff, where Invite, Invite Staff and the palette's Invite Student and Invite Staff lead, opens the upgrade dialog instead of the SDK's `InviteUserDialog`, on the trial flag `onFooterAction` uses, in `app/platform/[tenantKey]/students/page.tsx` and `app/platform/[tenantKey]/staff/page.tsx`; the pending-invitations banner opens the upgrade dialog too, since the SDK's `InvitedUsersDialog` would read the real `main`
+- [X] T110 [US15] Open one plan choice from every entry — the notice, the footer, a write, the credit badge — through `components/house/upgrade-modal.tsx` (D-21, HOUSE-06); until T114 lands, the credit badge's Upgrade keeps the SDK's plan list (R10)
+- [X] T111 [P] [US15] Name a previewed platform by its public name (D-51, HOUSE-10): `components/house/organization-preview.tsx` reads `useGetTenantMetadataQuery([{ org: key }])`, shows the key until the name arrives, and never holds the preview back for it (R10)
+- [X] T112 [P] [US15] Never send a member back after agent-only onboarding (D-71 (inferred), ONB-07; data-model.md Member onboarding form, Admin onboarding record.completed): `onboardingFlow` and `firstRunTarget` in `lib/iblai/house-journeys.ts` with `__tests__/house-journeys.test.ts`, and `components/house/first-run-gate.tsx`
 - [ ] T113 [P] [US15] In the paired SDK checkout named for this feature (`sdk/001-port-existing-sis` in the workspace), add an optional `checkoutUrl` to `CreditBalance`, forwarded for a trial's Upgrade only, and to the navbar's credit-badge settings (R10 cites `web-containers/src/components/credit-balance.tsx`), with the SDK's own tests and coverage gate
 - [ ] T114 [US15] Once an `@iblai/iblai-js` release carries T113, take it as a change of its own (constitution VI, R2): pin it exactly in `package.json` and `pnpm-lock.yaml`, pass the upgrade's `checkoutUrl` from `components/house/credit-badge.tsx` so HOUSE-06's badge step opens the same plan choice, and re-run every journey
 
@@ -493,11 +493,11 @@ Windows.
 port.
 
 - [ ] T123 Add the assertion that this repository passes its own gate to `__tests__/journey-gate.test.ts`, so `pnpm test` holds every change to one test per journey from now on (R3); `pnpm e2e:gate` reports nothing missing and no first-SIS journey file is left in `e2e/journeys/`
-- [ ] T124 [P] Update `README.md` (keeping its "Working from the spec" section), `docs/development.md` and `CONTRIBUTING.md`: gaps live under Waiting on the Platform in `specs/001-port-existing-sis/spec.md` (no `TODOS.md`), agent guidance in the constitution (no `AGENTS.md`), the journey gate and `pnpm e2e:gate` instead of the coverage ledger, English only, the accounts (the second admin; the community-only account made once through sign-up), `e2e/hand-checks.md`, and journeys run on a developer's machine, never in CI
+- [X] T124 [P] Update `README.md` (keeping its "Working from the spec" section), `docs/development.md` and `CONTRIBUTING.md`: gaps live under Waiting on the Platform in `specs/001-port-existing-sis/spec.md` (no `TODOS.md`), agent guidance in the constitution (no `AGENTS.md`), the journey gate and `pnpm e2e:gate` instead of the coverage ledger, English only, the accounts (the second admin; the community-only account made once through sign-up), `e2e/hand-checks.md`, and journeys run on a developer's machine, never in CI
 - [ ] T125 Check SC-011 against Waiting on the Platform in `specs/001-port-existing-sis/spec.md`: nothing it lists as removed, off or never built appears in the app, and each workaround it keeps has a passing journey
-- [ ] T126 Run the full suite against the build that would ship on the throwaway platform (quickstart §4–§5: `pnpm e2e:accounts`, the seed project of `e2e/playwright.config.ts`, `pnpm build && pnpm start`, `pnpm test:e2e`) and name the run — build, browser, passed, skipped with reasons, failed, the page-load summary — in the hand-over, with AUTH-22 and AUTH-23's hand checks from `e2e/hand-checks.md` before a release (FR-057, R6)
+- [X] T126 Run the full suite against the build that would ship on the throwaway platform (quickstart §4–§5: `pnpm e2e:accounts`, the seed project of `e2e/playwright.config.ts`, `pnpm build && pnpm start`, `pnpm test:e2e`) and name the run — build, browser, passed, skipped with reasons, failed, the page-load summary — in the hand-over, with AUTH-22 and AUTH-23's hand checks from `e2e/hand-checks.md` before a release (FR-057, R6)
 - [ ] T127 Run the journeys without a `D-nn` tag against the first SIS's build of `42a9317` plus the snapshot and against this build, on the same throwaway platform, with T013's accessibility and alignment checks off for the first SIS's build, and compare the results (`specs/001-port-existing-sis/quickstart.md` §7; SC-004, SC-012); any difference the Deliberate Differences table doesn't hold is a defect, fixed in the story it belongs to
-- [ ] T128 Delete `components/ui/skeleton.tsx` once nothing imports it (D-81, constitution I), so `pnpm typecheck` fails on any new skeleton
+- [X] T128 Delete `components/ui/skeleton.tsx` once nothing imports it (D-81, constitution I), so `pnpm typecheck` fails on any new skeleton
 
 ---
 
@@ -641,7 +641,7 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 
 - [X] T130 [US1] CRITICAL: word every platform refusal in the SIS's own words in `lib/sis/errors.ts` (`detailFromBody` returns the raw `detail`, `details` and `message`): a field key becomes its label ("Name: up to 255 characters."), the platform's reason shows only as a sentence meant for people, anything else reads "Something went wrong" beside the control, which stays available; extend `__tests__/errors.test.ts` and add ERR-07 to `e2e/journeys/auth.journey.spec.ts`, each refusal shape simulated, per ERR-07, FR-028, D-88, Constitution III (contradicts)
 - [X] T131 [US8] CRITICAL: make `scripts/validate-i18n.mjs` fail on "Skills AI" and on a count without a plural form, then reword the eight `messages/en.json` tips that name Skills AI ("on the platform") and give "{count} seats" and "{credits} credits counted" plural forms, per LANG-08, D-107, D-101, Constitution V (contradicts)
-- [ ] T132 [US4] CRITICAL: show every code the platform returns as words from one list, "Other" for a code it lacks — enrollment modes (STU-40, CRS-18), certificate statuses (MEM-05), report and course-task states (RPT-02, RPT-07) — through message keys and a helper in `lib/sis/format.ts` with `__tests__/format.test.ts`, per FR-066, D-100, Constitution V (missing)
+- [X] T132 [US4] CRITICAL: show every code the platform returns as words from one list, "Other" for a code it lacks — enrollment modes (STU-40, CRS-18), certificate statuses (MEM-05), report and course-task states (RPT-02, RPT-07) — through message keys and a helper in `lib/sis/format.ts` with `__tests__/format.test.ts`, per FR-066, D-100, Constitution V (missing)
 - [X] T133 [US8] CRITICAL: title every page "{page} · ibl.ai/sis" from its heading as shown — a record's, course's or group's name, a not-found heading, the platform's name on the preview, the onboarding step, the section's name while a name loads, "Error {code}" on an error page — and add A11Y-05's test, per A11Y-05, D-89, FR-029, Constitution I (missing)
 - [X] T134 [US8] CRITICAL: make the SIS's own initials whole characters (`initials` in `lib/sis/format.ts` cuts UTF-16 units) with `__tests__/format.test.ts` and A11Y-06's test, per A11Y-06, D-90, Constitution I (missing)
 - [X] T135 [US1] CRITICAL: add AUTH-24 to `e2e/journeys/auth.journey.spec.ts`: send each admin write the SIS makes (contracts/platform-endpoints.md) with the test student's token, each sending what the platform already holds or naming what the run made as the admin, and expect a refusal, naming the student's own record as the write Waiting on the Platform lists, per AUTH-24, FR-014, FR-052, Constitution IV (missing)
@@ -661,12 +661,12 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [X] T149 [US5] Write a roster CSV cell starting with =, +, -, @, a tab or a return with a leading ' (D-117, CRS-20); refuse credits between halves and seats that aren't whole with a reason (CRS-41); name Meeting Days as a group (D-110, CRS-40), per CRS-20, CRS-40, CRS-41 (missing)
 - [X] T150 [US6] In Setup, trim every cell and refuse a name used twice in its list ignoring case (a term's across every year) or longer than 100 characters (D-93, SET-24), and list grade levels by Order in every choice (D-94, SET-21), per SET-21, SET-24, FR-060 (missing)
 - [X] T151 [US6] Drop accents from a field's key and refuse a taken key or name before sending (D-95; SET-31, SET-32); head each Setup column once and span an empty list's row across the table (D-112; SET-07, SET-18) (missing)
-- [ ] T152 [US11] Refuse a group name another group has, ignoring case, before sending in New and Edit Group (D-114; GRP-08, GRP-21), and replace `/groups?new=1` with the new group's page (D-97, GRP-10) (missing)
-- [ ] T153 [US11] Read a group's members again before each Add, Add All and ✕ and change only that member (D-119; GRP-18 to GRP-20), keep only the names not found in Add Many (D-98, GRP-20), and name the pickers and Add Many by purpose (D-110) (missing)
-- [ ] T154 [US14] List only the twelve school reports, kept by `report_name` (data-model.md Report), per RPT-01, D-87 (missing)
-- [ ] T155 [US13] Issue a group's credential to its students only — its members without the admin or staff flag — and count them so, per CRD-04, CRD-05, D-106 (missing)
-- [ ] T156 [US10] Name each course the term report's GPA leaves out and why, matching letters to the GPA scale ignoring case, per GRD-08, D-102 (missing)
-- [ ] T157 [US9] Say Invite Staff's invitee joins as a member, made an admin from their staff page, per STF-07, D-105 (missing)
+- [X] T152 [US11] Refuse a group name another group has, ignoring case, before sending in New and Edit Group (D-114; GRP-08, GRP-21), and replace `/groups?new=1` with the new group's page (D-97, GRP-10) (missing)
+- [X] T153 [US11] Read a group's members again before each Add, Add All and ✕ and change only that member (D-119; GRP-18 to GRP-20), keep only the names not found in Add Many (D-98, GRP-20), and name the pickers and Add Many by purpose (D-110) (missing)
+- [X] T154 [US14] List only the twelve school reports, kept by `report_name` (data-model.md Report), per RPT-01, D-87 (missing)
+- [X] T155 [US13] Issue a group's credential to its students only — its members without the admin or staff flag — and count them so, per CRD-04, CRD-05, D-106 (missing)
+- [X] T156 [US10] Name each course the term report's GPA leaves out and why, matching letters to the GPA scale ignoring case, per GRD-08, D-102 (missing)
+- [X] T157 [US9] Say Invite Staff's invitee joins as a member, made an admin from their staff page, per STF-07, D-105 (missing)
 - [X] T158 [US2] Clear the palette on every close (Escape, a click outside, ⌘K), not only after a pick, in `components/sis/command-palette.tsx`, per SHELL-26, D-86 (partial)
 - [X] T159 [US2] Open Support at the documentation's final address, not one that redirects (`lib/iblai/config.ts` defaults to `https://ibl.ai/docs`), per SHELL-05, D-108 (missing)
 - [X] T160 [US1] Add "It may have been sent: check before sending again." to a send whose connection drops, per ERR-04, D-53 (partial)
@@ -675,8 +675,8 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [X] T163 [US8] Send focus to the page's heading when a dialog's action removed its opener or left the page, per A11Y-03, D-116 (missing)
 - [ ] T164 [US2] In the paired SDK checkout (`sdk/001-port-existing-sis`), name the avatar menu's button "Account" (D-120), the account window's info buttons, Management's cells and its controls for what they are (D-121), and the phone sheet "Navigation" (D-122), for the SIS to take with T114, per SHELL-05, SHELL-07, SHELL-29 (missing)
 - [ ] T165 [US12] In the paired SDK checkout, show the inbox's loading indicator alone and a failed inbox or bell read with Try Again (D-123), and cut the SDK's initials in whole characters (D-90), for the SIS to take with T114, per NOTIF-01, NOTIF-03, A11Y-06 (missing)
-- [ ] T166 Make `e2e/gate.mjs` check each query parameter the Route Inventory names against the journeys that name it (it checks paths only), per FR-050 (partial)
-- [ ] T167 Put the second admin's admin flag back in the seed before each run, as `e2e/auth.setup.ts` already reactivates the student, per FR-051, FR-052 (partial)
+- [X] T166 Make `e2e/gate.mjs` check each query parameter the Route Inventory names against the journeys that name it (it checks paths only), per FR-050 (partial)
+- [X] T167 Put the second admin's admin flag back in the seed before each run, as `e2e/auth.setup.ts` already reactivates the student, per FR-051, FR-052 (partial)
 - [ ] T168 [US16] Ask "Leave without saving?" before the native window closes or quits with unsaved changes, per NAT-15, D-85 (missing)
 - [X] T169 [US4] CRITICAL: narrow a user's enrollments to this platform where they are read — `userEnrollments` in `lib/sis/lms-api.ts`, the sample school mapped to its own org — so the record's Overview count, Enrollment and Grades list only this platform's courses, as T081 does for a member's home, per D-46, STU-29, STU-40, STU-44, Constitution II (missing; found while building)
 
@@ -704,4 +704,6 @@ page (US3, US6, US7), the sidebar (US2, US15), the house components (US15, US16)
 - [X] T186 [US1] Add "It may have been sent: check before sending again." to every write whose effect the page doesn't show yet when its connection drops — an email, an announcement, Issue, Import, a new group or cohort group, Run, Request Roster CSV, Generate Certificates — beyond T160's sends, per ERR-04, D-53 (partial)
 - [ ] T187 [US2] In the paired SDK checkout, name the avatar menu's button "Account menu" (not T164's "Account"), give D-121's controls their words — "About {the setting beside it}", Management's cells left to their content and column, "Select role for" and "Toggle user status for" with the name, else the username — and drop the phone sheet's description, per SHELL-29, D-120, D-121, D-122 (partial)
 - [X] T188 [US8] Send focus to the page's heading as soon as it shows when a dialog's action left the page, and from a control that removed its own row without a dialog to the same control on the next row, else the previous one, else the list's heading, beyond T163, per A11Y-03, D-116 (partial)
-- [ ] T189 Leave pages held by ERR-03's waits out of SC-009's page-load report in `e2e/run-report.ts`, per SC-009 (partial)
+- [X] T189 Leave pages held by ERR-03's waits out of SC-009's page-load report in `e2e/run-report.ts`, per SC-009 (partial)
+- [ ] T190 [US12] In the paired SDK checkout, give `NotificationDisplay`'s description its typographic apostrophe ("if you’re an administrator"), for the SIS to take with T114; LANG-08 exempts that sentence alone and says so until then, per LANG-08, FR-002 (found by LANG-08 on 2026-12-04)
+- [ ] T191 [US9] In the paired SDK checkout, let the invitations table's sideways-scrolling frame in `InviteUserDialog` (`profile/invite/users-tab.js`) take keyboard focus with a name, or fit the table at phone width, for the SIS to take with T114; X-01 leaves that frame out of its accessibility check and says so until then, per X-01, A11Y-01, FR-024 (found by X-01 on 2026-12-05)

@@ -114,6 +114,13 @@ export function importRefusal(err: unknown): "nonMember" | "importOff" | null {
   return /not on this platform/i.test(rawDetail(err)) ? "nonMember" : "importOff";
 }
 
+/** A refusal because the platform turned the feature off (D-24): a 403 saying "… not enabled …". */
+export function featureOff(err: unknown): boolean {
+  if (errorStatus(err) !== 403) return false;
+  const data = (err as Partial<SisApiError> | undefined)?.data;
+  return /\bnot enabled\b/i.test(`${rawDetail(err)} ${typeof data === "string" ? data : ""}`);
+}
+
 /** A failed read's or write's words (D-53): no connection, no answer in time, a refusal, else the platform's reason, else the fallback. */
 export function failureText(
   err: unknown,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useDispatch } from "react-redux";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
@@ -20,36 +20,63 @@ import { Label } from "@/components/ui/label";
 import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
-import { useCreateUserGroupMutation, useUpdateUserGroupMutation } from "@/lib/sis/api";
+import { sisApi, useCreateUserGroupMutation, useUpdateUserGroupMutation } from "@/lib/sis/api";
+import { nameTaken } from "@/lib/sis/groups";
+import type { IblaiAppDispatch } from "@/store/iblai-store";
 import type { UserGroup } from "@/lib/sis/types";
 
 /** Create a group, or rename one when `group` is given. */
 export function GroupDialog({
   open,
   onOpenChange,
+  onCreated,
   group,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Opens the new group, closing the dialog. */
+  onCreated?: (id: number) => void;
   group?: UserGroup;
 }) {
   const t = useTranslations("groups.dialog");
   const tc = useTranslations("common");
-  const router = useRouter();
-  const { tenantKey, href } = useSession();
+  const { tenantKey } = useSession();
   const toastError = useToastError();
+  const dispatch = useDispatch<IblaiAppDispatch>();
   const [name, setName] = useState(group?.name ?? "");
   const [description, setDescription] = useState(group?.description ?? "");
+  // Edit opens on the stored values each time; New keeps what was typed (D-15, GRP-09).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open && group) {
+      setName(group.name);
+      setDescription(group.description ?? "");
+    }
+  }
   useUnsavedChanges(
     open && (name !== (group?.name ?? "") || description !== (group?.description ?? "")),
   );
   const [create, createState] = useCreateUserGroupMutation();
   const [update, updateState] = useUpdateUserGroupMutation();
-  const busy = createState.isLoading || updateState.isLoading;
+  const [checking, setChecking] = useState(false);
+  const busy = checking || createState.isLoading || updateState.isLoading;
 
   const submit = async () => {
-    if (!name.trim()) return;
+    if (!name.trim() || busy) return;
+    setChecking(true);
     try {
+      // A name another group has is refused before anything is sent (D-114).
+      const found = await dispatch(
+        sisApi.endpoints.userGroups.initiate(
+          { platformKey: tenantKey, name: name.trim(), page_size: 100 },
+          { forceRefetch: true, subscribe: false },
+        ),
+      ).unwrap();
+      if (nameTaken(found.results, name, group?.id)) {
+        toast.error(t("taken", { name: name.trim() }));
+        return;
+      }
       if (group) {
         await update({
           id: group.id,
@@ -64,13 +91,13 @@ export function GroupDialog({
           description: description.trim(),
         }).unwrap();
         toast.success(t("created", { name: created.name }));
-        // Close first: the list answers a close with router.replace, which would cancel a push already pending.
-        onOpenChange(false);
-        router.push(href(`/groups/${created.id}`));
+        onCreated?.(created.id);
       }
     } catch (err) {
       // Only a new group may have been made unseen; a rename shows on the page (ERR-04).
       toastError(err, { unseen: !group });
+    } finally {
+      setChecking(false);
     }
   };
 

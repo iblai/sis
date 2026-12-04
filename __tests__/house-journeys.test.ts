@@ -3,6 +3,7 @@ import config from "../lib/iblai/config";
 import {
   createOrganizationUrl,
   firstRunTarget,
+  formAsks,
   isSampleOrg,
   isTrialUser,
   loginReturnUrl,
@@ -63,23 +64,34 @@ describe("onboardingFlow", () => {
 
 describe("firstRunTarget", () => {
   it("sends an admin until the setup flow is completed", () => {
+    expect(firstRunTarget({ isAdmin: true, completed: false, asks: false, submitted: false })).toBe(
+      "admin",
+    );
     expect(
-      firstRunTarget({ isAdmin: true, completed: false, formReady: false, submitted: false }),
-    ).toBe("admin");
-    expect(
-      firstRunTarget({ isAdmin: true, completed: true, formReady: true, submitted: false }),
+      firstRunTarget({ isAdmin: true, completed: true, asks: true, submitted: false }),
     ).toBeNull();
   });
   it("sends a member while the organization's form waits for their answers", () => {
+    expect(firstRunTarget({ isAdmin: false, completed: false, asks: true, submitted: false })).toBe(
+      "user",
+    );
     expect(
-      firstRunTarget({ isAdmin: false, completed: false, formReady: true, submitted: false }),
-    ).toBe("user");
-    expect(
-      firstRunTarget({ isAdmin: false, completed: false, formReady: true, submitted: true }),
+      firstRunTarget({ isAdmin: false, completed: false, asks: true, submitted: true }),
     ).toBeNull();
     expect(
-      firstRunTarget({ isAdmin: false, completed: false, formReady: false, submitted: false }),
+      firstRunTarget({ isAdmin: false, completed: false, asks: false, submitted: false }),
     ).toBeNull();
+  });
+});
+
+describe("formAsks", () => {
+  const question = { fields: [{ key: "role" }] };
+  it("asks only when the form is on and a section holds a question", () => {
+    expect(formAsks({ enabled: true, sections: [{ fields: [] }, question] })).toBe(true);
+    expect(formAsks({ enabled: false, sections: [question] })).toBe(false);
+    // Agents alone: the flow saves nothing, so the gate must not send (D-71).
+    expect(formAsks({ enabled: true, sections: [] })).toBe(false);
+    expect(formAsks({ enabled: true, sections: [{ fields: null }, {}] })).toBe(false);
   });
 });
 

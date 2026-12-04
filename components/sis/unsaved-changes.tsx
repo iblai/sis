@@ -23,6 +23,8 @@ interface UnsavedChanges {
   setDirty: (id: string, dirty: boolean) => void;
   /** Run `go` at once, or after "Leave without saving?" when the page holds unsaved changes. */
   guard: (go: () => void, opts?: { discard?: boolean }) => void;
+  /** Resolves once the extra Back entry of saved or discarded changes is gone. */
+  settled: () => Promise<void>;
 }
 
 const UnsavedContext = createContext<UnsavedChanges | null>(null);
@@ -56,6 +58,15 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const held = useRef(false);
   // The address to keep when dropping the extra entry: the page may have replaced it meanwhile.
   const skipPop = useRef<string | null>(null);
+  const waiters = useRef<(() => void)[]>([]);
+  const settled = useCallback(
+    () =>
+      new Promise<void>((resolve) => {
+        if (skipPop.current === null) resolve();
+        else waiters.current.push(resolve);
+      }),
+    [],
+  );
   const hold = () => {
     if (held.current) return;
     window.history.pushState(window.history.state, "", window.location.href);
@@ -109,6 +120,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
           setTimeout(() =>
             router.replace(`${keep.pathname}${keep.search}${keep.hash}`, { scroll: false }),
           );
+        for (const resolve of waiters.current.splice(0)) resolve();
         return;
       }
       if (!held.current) return;
@@ -181,7 +193,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     return () => types.forEach((type) => window.removeEventListener(type, block, true));
   }, [forced]);
 
-  const value = useMemo(() => ({ setDirty, guard }), [setDirty, guard]);
+  const value = useMemo(() => ({ setDirty, guard, settled }), [setDirty, guard, settled]);
   return (
     <UnsavedContext.Provider value={value}>
       {/* On the body, above any open dialog, which stays open beneath it. */}
@@ -245,6 +257,11 @@ export function useUnsavedChanges(dirty: boolean) {
     ctx?.setDirty(id, dirty);
     return () => ctx?.setDirty(id, false);
   }, [ctx, id, dirty]);
+}
+
+/** Waits until the history holds no extra entry for changes just saved or discarded. */
+export function useHistorySettled(): () => Promise<void> {
+  return useContext(UnsavedContext)?.settled ?? (() => Promise.resolve());
 }
 
 /** Runs a navigation at once, or after "Leave without saving?" when the page holds unsaved changes. */

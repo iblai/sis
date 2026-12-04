@@ -382,6 +382,24 @@
       "other": "Other",
       "pending": "Pending",
       "running": "Running"
+    },
+    "taskType": {
+      "roster": "Roster CSV",
+      "mayEnroll": "Invited Students CSV",
+      "grades": "Grade Report",
+      "problemGrades": "Problem Grade Report",
+      "enrollments": "Enrollment Report",
+      "summary": "Summary Report",
+      "survey": "Survey Report",
+      "proctoring": "Proctored Exam Results",
+      "openResponses": "Open Response Data",
+      "certificates": "Certificate Generation",
+      "email": "Course Email",
+      "rescore": "Rescore",
+      "resetAttempts": "Reset Attempts",
+      "cohorts": "Cohort Assignment",
+      "anonymousIds": "Anonymous IDs",
+      "other": "Other"
     }
   },
   "enrollment": {
@@ -455,19 +473,23 @@
         "gpa": "GPA",
         "section": "Course",
         "student": "Student",
-        "term": "Term"
+        "term": "Term",
+        "refresh": "Updated"
       },
       "description": "Class averages per course, and a term report per grade level",
       "level": "Grade Level",
       "noMembers": "The cohort group has no members.",
       "noSections": "No courses in this term.",
       "pickLevel": "Term report for…",
-      "reportStarted": "The course grade report is running — find it under Reports",
+      "reportStarted": "The course grade report is running — find it under <link>Reports</link>",
       "runReport": "Course Grade Report",
       "sections": "Courses",
       "term": "Term",
       "termReport": "Term Report · {group} ({count, plural, one {# Student} other {# Students}})",
-      "termReportHint": "Pick a term and a grade level with a cohort group to see every student’s letters and GPA."
+      "termReportHint": "Pick a term and a grade level with a cohort group to see every student’s letters and GPA.",
+      "noCourses": "No courses.",
+      "levelNoGroup": "{level} has no cohort group: create it under <link>Setup › Grade Levels</link> to see every student’s letters and GPA.",
+      "groupGone": "The cohort group no longer exists: pick another under Setup › Grade Levels."
     },
     "passing": "Passing",
     "term": "Term",
@@ -478,7 +500,7 @@
       "course": "For Course",
       "description": "The credential is issued to each recipient for the course; already-issued ones are skipped.",
       "done": "{count, plural, one {# credential issued} other {# credentials issued}}",
-      "groupSize": "{count, plural, one {# member} other {# members}}",
+      "groupSize": "{count, plural, one {# student} other {# students}}",
       "oneStudent": "One Student",
       "pickCourse": "Pick a course",
       "pickGroup": "Pick a group",
@@ -486,7 +508,12 @@
       "submit": "Issue",
       "title": "Issue “{name}”",
       "to": "To",
-      "wholeGroup": "Every Member of a Group"
+      "wholeGroup": "Every Student of a Group",
+      "heldNote": "{count} already held it",
+      "failure": "{name}: {reason}",
+      "failedTitle": "Not issued:",
+      "groupsFailed": "Couldn’t load the groups.",
+      "membersFailed": "Couldn’t read this group’s members."
     },
     "columns": {
       "course": "Course",
@@ -747,21 +774,27 @@
       "confirmMakeAdmin": "Make {name} a platform admin?",
       "confirmRemoveAdmin": "Remove {name} as a platform admin?",
       "roleRemoveBody": "They keep their account; only the role goes.",
-      "teacherUnavailable": "The teacher role can’t be changed here yet."
+      "teacherUnavailable": "The teacher role can’t be changed here yet.",
+      "noCoursesTaught": "Teaches no course"
     },
     "roles": {
       "admin": "Admin",
       "teacher": "Teacher"
     },
-    "searchPlaceholder": "Search by username or email…"
+    "searchPlaceholder": "Search by username or email…",
+    "inviteNote": "They join as a member; once they have, make them an admin from their staff page."
   },
   "groups": {
-    "countLabel": "groups",
+    "countLabel": "{count, plural, one {group} other {groups}}",
     "description": "Homerooms, cohorts and any other set of students",
     "detail": {
       "add": "Add",
       "addMember": "Add a Member",
       "added": "{name} added",
+      "alreadyAdded": "{name} is already a member",
+      "bulkAlreadyAdded": "Already in: {names}",
+      "cohortWarning": "{name} loses its cohort group.",
+      "membersFailed": "Couldn’t load the members",
       "memberLeft": "{name} is no longer on this platform. Remove them from the group, then try again.",
       "announce": "Announce",
       "bulkAdd": "Add All",
@@ -780,6 +813,7 @@
     },
     "dialog": {
       "created": "Group “{name}” created",
+      "taken": "A group named “{name}” already exists.",
       "description": "A group of platform users — a homeroom, a cohort, a club.",
       "editTitle": "Edit Group",
       "title": "New Group",
@@ -805,7 +839,8 @@
       "rosterCsv": "Request Roster CSV",
       "rosterRequested": "The roster CSV is being generated",
       "tasks": "Recent Tasks",
-      "title": "Course Reports"
+      "title": "Course Reports",
+      "refresh": "Refresh"
     },
     "none": "No reports available.",
     "run": "Run",
@@ -819,7 +854,9 @@
       "cancelled": "Cancelled",
       "other": "Other"
     },
-    "to": "To"
+    "to": "To",
+    "datesReversed": "From must be on or before To.",
+    "downloadGone": "The report’s file is no longer there. Run it again."
   },
   "messages": {
     "announcement": {
@@ -827,25 +864,32 @@
       "body": "Message",
       "channelEmail": "Email",
       "channelInApp": "In-App",
+      "channels": "Channels",
       "description": "Preview counts the recipients; sending goes through the platform’s notifications.",
       "everyone": "Everyone on the Platform",
       "group": "A Group",
       "hint": "A platform announcement: everyone, a group, or named users — by email and in the app.",
+      "noGroups": "No groups on this platform.",
+      "nobody": "No one would receive this, so it can’t be sent.",
       "pickGroup": "Pick a group",
       "preview": "Preview",
       "previewCount": "{count, plural, one {# recipient} other {# recipients}}",
       "send": "Send",
       "sent": "{count, plural, one {# notification sent} other {# notifications sent}}",
       "subject": "Title",
+      "textOff": "This platform doesn’t allow custom announcement text.",
       "title": "Announcement",
       "usernames": "Named Users"
     },
     "description": "Email a course through the learning platform, or announce to the platform",
     "email": {
+      "coursesFailed": "Couldn’t load the courses.",
       "hint": "Sent by the learning platform to the course’s learners or staff.",
       "learners": "Learners",
       "message": "Message",
       "myself": "Myself",
+      "noAudience": "Tick Learners, Staff or Myself to send.",
+      "off": "Course email isn’t enabled for this course on the learning platform.",
       "pickSection": "Pick a course",
       "schedule": "Schedule For",
       "scheduleSend": "Schedule",

@@ -6,6 +6,7 @@ import {
   errorMessage,
   errorStatus,
   failureText,
+  featureOff,
   fieldErrors,
   importRefusal,
   peopleWords,
@@ -61,6 +62,18 @@ describe("importRefusal", () => {
     expect(importRefusal({ status: 403, detail: "You do not have permission." })).toBe("importOff");
     expect(importRefusal({ status: 500, detail: "User not on this platform." })).toBeNull();
     expect(importRefusal(undefined)).toBeNull();
+  });
+});
+
+describe("featureOff", () => {
+  it("names a feature the platform turned off, from a JSON detail or a text body (D-24)", () => {
+    const template = "Notification template editing is not enabled for this platform.";
+    expect(featureOff({ status: 403, detail: template })).toBe(true);
+    const email = "Email is not enabled for this course.";
+    expect(featureOff({ status: 403, detail: "", data: email })).toBe(true);
+    expect(featureOff({ status: 403, detail: "You do not have permission." })).toBe(false);
+    expect(featureOff({ status: 400, detail: template })).toBe(false);
+    expect(featureOff(undefined)).toBe(false);
   });
 });
 

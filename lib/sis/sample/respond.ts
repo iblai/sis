@@ -5,7 +5,7 @@
  * not a sample read, which the seam turns into the upgrade dialog. Shapes
  * follow `lib/sis/types.ts`; every value derives from `./school.ts`.
  */
-import { mainOrg } from "@/lib/iblai/house-journeys";
+import { mainOrg, readUsername } from "@/lib/iblai/house-journeys";
 import { isoDay } from "../dates";
 import { DEFAULT_GPA_SCALE, SIS_METADATA_VERSION, type SisMetadata } from "../metadata";
 import type {
@@ -84,8 +84,12 @@ const mean = (xs: number[]) =>
   xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : 0;
 const num = (v: string | null, fallback: number) => (v && Number(v) > 0 ? Number(v) : fallback);
 
-/** The person a username names; a visitor from outside the school is shown as a student of it. */
-const resolve = (username: string) => byUsername(username) ?? personaFor(username);
+/** The signed-in visitor, set per request: shown as a student of the school. */
+let visitor = "";
+
+/** The person a username names, the visitor as a student; anyone else isn't in the school (D-21). */
+const resolve = (username: string): SamplePerson | undefined =>
+  byUsername(username) ?? (username && username === visitor ? personaFor(username) : undefined);
 
 // ------------------------------------------------------------------ people
 
@@ -131,6 +135,7 @@ function directory(q: URLSearchParams) {
 
 function links(username: string): UserPlatformLink[] {
   const p = resolve(username);
+  if (!p) return [];
   const main = mainOrg();
   return [
     {
@@ -195,8 +200,9 @@ const fieldDefinitions = (): FieldDefinition[] =>
     updated_at: "2024-07-01T09:00:00Z",
   }));
 
-function demographics(username: string): DemographicsResponse {
+function demographics(username: string): DemographicsResponse | undefined {
   const p = resolve(username);
+  if (!p) return undefined;
   const h = hash(p.username);
   const grade = p.grade ?? 9;
   const lastName = p.last.replace(/[’']/g, "");
@@ -340,25 +346,25 @@ function watchedGroup(id: number): WatchedGroup | undefined {
 
 const REPORTS: ReportInfo[] = [
   {
-    report_name: "enrollments",
-    display_name: "Enrollments",
-    description: "Every enrollment on the platform, with its course and dates.",
+    report_name: "learner-metrics-report",
+    display_name: "Learner Metrics Report",
+    description: "Sign-ins, time spent and progress, per learner.",
     extra_query_params: ["start_date", "end_date"],
+    result_columns: ["username", "sign_ins", "time_spent"],
+  },
+  {
+    report_name: "course-enrollment-report",
+    display_name: "Course Enrollment Report",
+    description: "Every enrollment on the platform, with its course and dates.",
+    extra_query_params: [],
     result_columns: ["username", "course_id", "created"],
   },
   {
-    report_name: "grades",
-    display_name: "Course Grades",
+    report_name: "course-grade-report",
+    display_name: "Course Grade Report",
     description: "Each student’s current grade in each course.",
     extra_query_params: [],
     result_columns: ["username", "course_id", "percent", "letter_grade"],
-  },
-  {
-    report_name: "activity",
-    display_name: "Learner Activity",
-    description: "Sign-ins and time spent, per learner.",
-    extra_query_params: ["start_date", "end_date"],
-    result_columns: ["username", "sign_ins", "time_spent"],
   },
 ];
 
@@ -396,8 +402,9 @@ const CREDENTIALS: Credential[] = [
   },
 ];
 
-function assertions(username: string): Assertion[] {
+function assertions(username: string): Assertion[] | undefined {
   const p = resolve(username);
+  if (!p) return undefined;
   const out: Assertion[] = [];
   const earned = (c: Credential, course: SampleCourse | null, daysAgo: number): Assertion => ({
     entityId: `assert-${c.entityId}-${p.id}`,
@@ -558,22 +565,27 @@ function roleMembers(c: SampleCourse, rolename: string) {
   return { course_id: c.key, [rolename]: users };
 }
 
-const enrollments = (username: string): LmsEnrollment[] =>
-  coursesOf(resolve(username)).map((c) => ({
-    created: `${termOf(c).start}T09:00:00Z`,
-    mode: "audit",
-    is_active: true,
-    user: username,
-    course_details: {
-      course_id: c.key,
-      course_name: c.name,
-      enrollment_start: `${termOf(c).start}T00:00:00Z`,
-      enrollment_end: null,
-      course_start: `${termOf(c).start}T08:00:00Z`,
-      course_end: `${termOf(c).end}T23:59:00Z`,
-      invite_only: false,
-    },
-  }));
+const enrollments = (username: string): LmsEnrollment[] | undefined => {
+  const p = resolve(username);
+  return (
+    p &&
+    coursesOf(p).map((c) => ({
+      created: `${termOf(c).start}T09:00:00Z`,
+      mode: "audit",
+      is_active: true,
+      user: username,
+      course_details: {
+        course_id: c.key,
+        course_name: c.name,
+        enrollment_start: `${termOf(c).start}T00:00:00Z`,
+        enrollment_end: null,
+        course_start: `${termOf(c).start}T08:00:00Z`,
+        course_end: `${termOf(c).end}T23:59:00Z`,
+        invite_only: false,
+      },
+    }))
+  );
+};
 
 function progress(s: SamplePerson, c: SampleCourse): Progress {
   const pct = gradeOf(s, c);
@@ -759,7 +771,14 @@ const courseIn = (segment: string) => courseByKey(dec(segment));
  * The sample school's answer to a request, or `undefined` when it is not a
  * sample read (a write, a download, an unknown route).
  */
-export function sampleResponse(method: string, url: string, body?: unknown): unknown {
+export function sampleResponse(
+  method: string,
+  url: string,
+  body?: unknown,
+  /** The signed-in visitor's username. */
+  me = readUsername(),
+): unknown {
+  visitor = me;
   const verb = method.toUpperCase();
   const u = new URL(url, "http://sample.invalid");
   const path = u.pathname;
@@ -802,8 +821,10 @@ export function sampleResponse(method: string, url: string, body?: unknown): unk
       return r && { data: report(r) };
     }
     if (/^\/api\/credentials\/orgs\/[^/]+\/users\/[^/]+\/$/.test(path)) return page(CREDENTIALS);
-    if ((m = path.match(/^\/api\/credentials\/orgs\/[^/]+\/users\/([^/]+)\/assertions\/$/)))
-      return page(assertions(dec(m[1])));
+    if ((m = path.match(/^\/api\/credentials\/orgs\/[^/]+\/users\/([^/]+)\/assertions\/$/))) {
+      const held = assertions(dec(m[1]));
+      return held && page(held);
+    }
     if (/^\/api\/notification\/v1\/orgs\/[^/]+\/notification-builder\/context\/$/.test(path)) {
       return {
         data: {
@@ -853,7 +874,7 @@ export function sampleResponse(method: string, url: string, body?: unknown): unk
     if (path === "/api/enrollment/v1/enrollment") return enrollments(q.get("user") ?? "");
     if ((m = path.match(/^\/api\/course_home\/v1\/progress\/(.+?)(?:\/(\d+))?$/))) {
       const c = courseIn(m[1]);
-      const s = m[2] ? byId(Number(m[2])) : personaFor("");
+      const s = m[2] ? byId(Number(m[2])) : personaFor(visitor);
       return c && s && progress(s, c);
     }
     if ((m = path.match(/^\/api\/grades\/v1\/gradebook\/(.+)\/grading-info$/))) {
@@ -867,15 +888,20 @@ export function sampleResponse(method: string, url: string, body?: unknown): unk
     if ((m = path.match(/^\/api\/grades\/v1\/subsection\/(.+)\/$/)))
       return subsectionHistory(dec(m[1]), Number(q.get("user_id")));
     if ((m = path.match(/^\/api\/instructor_task\/v1\/schedules\/(.+)\/bulk_email\/$/))) {
+      // The Open edX schedule shape (R11).
       return courseIn(m[1])
-        ? [
-            {
-              id: 1,
-              schedule: at(3, 17),
-              task: { task_type: "bulk_course_email", task_state: "SCHEDULED" },
-              courseEmail: { subject: "Parent–teacher conferences next week" },
-            },
-          ]
+        ? {
+            count: 1,
+            next: null,
+            previous: null,
+            results: [
+              {
+                id: 1,
+                course_email: { subject: "Parent–teacher conferences next week" },
+                task_due: at(3, 17),
+              },
+            ],
+          }
         : undefined;
     }
     if ((m = path.match(/^\/api\/instructor\/v1\/tasks\/(.+)$/))) {

@@ -83,6 +83,33 @@ describe("pnpm e2e:gate", () => {
     expect(r.errors).toEqual(["HOME-02 has no test"]);
   });
 
+  it("names each Route Inventory query parameter no journey opens, on its path when given", () => {
+    const spec = [
+      journeys("HOME-01", "NAT-01"),
+      "Query parameters are part of the routes: `?tab=` on a student; `?invite=1` on",
+      "Students; `/courses?new=1` opens nothing.",
+      "",
+      "Later text: `?ignored=1`.\n",
+    ].join("\n");
+    const opens = (paths: string[]) =>
+      paths.map((p, i) => `test("HOME-0${i + 2} · x", async () => open(page, "${p}"));`).join("\n");
+    const withTests = (paths: string[]) => ({
+      ...passing,
+      [SPEC]: spec + journeys("HOME-02", "HOME-03", "HOME-04"),
+      "e2e/journeys/q.journey.spec.ts": opens(paths),
+    });
+    expect(
+      check(tree(withTests(["/students/x?tab=record", "/students?a=1&invite=1", "/courses?new=1"])))
+        .errors,
+    ).toEqual([]);
+    expect(
+      check(tree(withTests(["/students/x?tabs=1", "/staff?invite=1", "/groups?new=1"]))).errors,
+    ).toEqual([
+      "?tab= (the Route Inventory) is named by no journey",
+      "/courses?new= (the Route Inventory) is named by no journey",
+    ]);
+  });
+
   it("refuses a journey with two tests", () => {
     const r = check(
       tree({

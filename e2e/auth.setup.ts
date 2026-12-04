@@ -229,6 +229,8 @@ setup("seed the school", async ({ browser }) => {
     }
     // The level's cohort group: its link (/groups/<id>) once D-69 lands, its "Group #id" until then.
     const link = level.locator('a[href*="/groups/"]');
+    // The group's name loads after the row: wait for either form before reading it.
+    await expect(link.or(level.getByText(/Group #\d+/)).first()).toBeVisible({ timeout: 30_000 });
     const cohortGroupId = Number(
       (await link.count())
         ? (await link.first().getAttribute("href"))!.match(/\/groups\/(\d+)/)![1]
@@ -241,6 +243,21 @@ setup("seed the school", async ({ browser }) => {
     await open(page, "/setup?tab=fields", /^Setup\b/);
     await page.getByRole("button", { name: "Seed Defaults" }).click();
     await toast(page, /field(s)? added|already exists/);
+
+    // 3b. The second admin holds the admin flag, as STF-09 and STF-10 expect (FR-051).
+    const admin2 = (process.env.PLAYWRIGHT_ADMIN2_USERNAME || "").split("@")[0];
+    if (admin2) {
+      await open(page, `/staff/${encodeURIComponent(admin2)}`);
+      const make = page.getByRole("button", { name: "Make Admin", exact: true });
+      const remove = page.getByRole("button", { name: "Remove Admin", exact: true });
+      await expect(make.or(remove).first()).toBeVisible({ timeout: 30_000 });
+      if (await make.isVisible()) {
+        await make.click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "Make Admin" }).click();
+        await toast(page, "Made a platform admin", 60_000);
+      }
+      await expect(remove).toBeVisible({ timeout: 30_000 });
+    }
 
     let courseId = "";
     let courseName = "";

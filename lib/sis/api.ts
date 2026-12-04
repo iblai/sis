@@ -16,6 +16,8 @@ import { qs } from "./qs";
 import { customFieldNames, customFieldsBySlug } from "./demographics";
 import { dataPage, readAll, resultsPage } from "./paging";
 import { allCatalogCourses } from "./sections";
+import { groupStudents } from "./credentials";
+import type { SisApiError } from "./errors";
 import type {
   Assertion,
   AxdPage,
@@ -29,6 +31,7 @@ import type {
   DmEnrollment,
   FieldDefinition,
   FieldDefinitionWrite,
+  GroupUser,
   NotificationPreview,
   NotificationPreviewRequest,
   OverTime,
@@ -37,6 +40,7 @@ import type {
   PaginatedDrf,
   PlatformInvitation,
   PlatformMetadata,
+  PlatformUser,
   PlatformUsersResponse,
   ReportInfo,
   ReportStatus,
@@ -239,9 +243,53 @@ export const sisApi = createApi({
         `/api/core/user-groups/${qs({ platform_key: platformKey, ...params })}`,
       providesTags: (res) => listTags("UserGroup", res?.results),
     }),
+    /** Every group of the platform, page by page (D-25). */
+    allUserGroups: b.query<UserGroup[], string>({
+      queryFn: (platformKey, _api, _extra, baseQuery) =>
+        readAll(
+          (i) =>
+            baseQuery(
+              `/api/core/user-groups/${qs({ platform_key: platformKey, page: i + 1, page_size: 100 })}`,
+            ),
+          (body) => resultsPage<UserGroup>(body),
+        ),
+      providesTags: (res) => listTags("UserGroup", res),
+    }),
     userGroup: b.query<UserGroup, number>({
       query: (id) => `/api/core/user-groups/${id}/?include_users=true`,
       providesTags: (_r, _e, id) => [{ type: "UserGroup", id }],
+    }),
+    /** A group's students: its members with neither flag in the directory (D-106). */
+    groupStudents: b.query<GroupUser[], { platformKey: string; groupId: number }>({
+      queryFn: async ({ platformKey, groupId }, _api, _extra, baseQuery) => {
+        const group = await baseQuery(`/api/core/user-groups/${groupId}/?include_users=true`);
+        if (group.error) return { error: group.error as SisApiError };
+        const members = (group.data as UserGroup).users ?? [];
+        const directory = new Map<string, PlatformUser | undefined>();
+        // A few at a time, so a large group isn't throttled.
+        for (let i = 0; i < members.length; i += 4) {
+          const reads = await Promise.all(
+            members
+              .slice(i, i + 4)
+              .map((m) =>
+                baseQuery(
+                  `/api/core/platform/users/${qs({ platform_key: platformKey, query: m.username, page_size: 20 })}`,
+                ),
+              ),
+          );
+          for (const [j, read] of reads.entries()) {
+            if (read.error) return { error: read.error as SisApiError };
+            const name = members[i + j].username;
+            const rows = (read.data as PlatformUsersResponse).results ?? [];
+            directory.set(
+              name,
+              rows.find((r) => r.username === name),
+            );
+          }
+        }
+        return { data: groupStudents(members, directory) };
+      },
+      providesTags: (_r, _e, a) => [{ type: "UserGroup", id: a.groupId }, "Directory"],
     }),
     createUserGroup: b.mutation<
       UserGroup,
@@ -480,7 +528,16 @@ export const sisApi = createApi({
     >({
       query: ({ platformKey, taskId, format = "csv" }) => ({
         url: `/api/reports/platforms/${enc(platformKey)}/${enc(taskId)}/download${qs({ format })}`,
-        responseHandler: (res) => res.blob(),
+        // A refusal keeps its words, so the page can say why (D-32).
+        responseHandler: async (res) => {
+          if (res.ok) return res.blob();
+          const text = await res.text();
+          try {
+            return JSON.parse(text);
+          } catch {
+            return text;
+          }
+        },
       }),
     }),
 
@@ -677,7 +734,9 @@ export const {
   useUpdatePlatformMetadataMutation,
   useCatalogCoursesQuery,
   useUserGroupsQuery,
+  useAllUserGroupsQuery,
   useUserGroupQuery,
+  useGroupStudentsQuery,
   useCreateUserGroupMutation,
   useUpdateUserGroupMutation,
   useAddGroupLinkMutation,

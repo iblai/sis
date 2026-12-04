@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { UpgradePackageModal } from "@iblai/iblai-js/web-containers";
 import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
@@ -35,4 +36,20 @@ export function UpgradeModal({ org, app = "mentor" }: { org: string; app?: strin
       currentUserEmail={readUserEmail()}
     />
   );
+}
+
+/** Opens the upgrade dialog: what an invitation is on the sample school (D-21). */
+export function useOpenUpgrade() {
+  const dispatch = useDispatch();
+  return () => dispatch(setOpenPricingModal(true));
+}
+
+/** While `asked`, opens the upgrade dialog instead and clears what asked (an address flag). */
+export function useUpgradeInstead(asked: boolean, clear: () => void) {
+  const upgrade = useOpenUpgrade();
+  useEffect(() => {
+    if (!asked) return;
+    upgrade();
+    clear();
+  });
 }

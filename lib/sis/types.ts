@@ -611,6 +611,14 @@ export interface SendEmailResponse {
   success: boolean;
 }
 
+/** A scheduled course email, in the Open edX schedule shape (R11). */
+export interface ScheduledEmail {
+  id: number;
+  course_email?: { subject?: string | null } | null;
+  /** When it sends, ISO. */
+  task_due?: string | null;
+}
+
 export interface LmsAccount {
   username: string;
   name?: string | null;

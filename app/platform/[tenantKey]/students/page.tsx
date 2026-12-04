@@ -28,6 +28,8 @@ import { ImportDialog } from "@/components/sis/students/import-dialog";
 import { OnceShown, PageGate } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
+import { isSampleOrg } from "@/lib/iblai/house-journeys";
+import { useOpenUpgrade, useUpgradeInstead } from "@/components/house/upgrade-modal";
 import { usePlatformInvitationsQuery, usePlatformUsersQuery } from "@/lib/sis/api";
 import { displayName, formatDate, roleOf } from "@/lib/sis/format";
 import { unseenRows } from "@/lib/sis/paging";
@@ -80,7 +82,10 @@ function StudentsView() {
   const pendingRows = (pending.data?.results ?? []).filter((i) => !i.started);
 
   // The flags open nothing in User mode and wait in the address for Admin mode (D-14).
-  const inviteOpen = isLiveAdmin && searchParams.get("invite") === "1";
+  // On the sample school an invitation is the upgrade, never the SDK's dialog for the real platform (D-21).
+  const sample = isSampleOrg(tenantKey);
+  const inviteAsked = isLiveAdmin && searchParams.get("invite") === "1";
+  const inviteOpen = inviteAsked && !sample;
   const importOpen = isLiveAdmin && searchParams.get("import") === "1";
   // The flags change the address in place: a navigation would mount the page, and its gate, again.
   const setFlag = (search: string) =>
@@ -90,6 +95,8 @@ function StudentsView() {
     // A new invitation counts at once (D-56).
     if (isLiveAdmin) void pending.refetch();
   };
+  const upgrade = useOpenUpgrade();
+  useUpgradeInstead(inviteAsked && sample, () => setFlag(""));
   // On a single page the rows kept are the whole list; across pages the server counts every member (D-20).
   const onePage = !!data && !data.next_page && !data.previous_page;
   const count = onePage ? rows.length : (data?.count ?? 0);
@@ -144,7 +151,8 @@ function StudentsView() {
         ) : isLiveAdmin && pendingRows.length ? (
           <button
             type="button"
-            onClick={() => setShowPending(true)}
+            // The SDK's list would read the real platform's invitations.
+            onClick={() => (sample ? upgrade() : setShowPending(true))}
             className="flex w-full items-center gap-2 border-b border-amber-100 bg-amber-50/60 px-4 py-2 text-left text-xs text-amber-900 hover:bg-amber-50 md:px-6"
           >
             <Mail className="size-3.5" />

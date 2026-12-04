@@ -84,7 +84,7 @@ changed meanwhile (last writer wins otherwise).
   teachers, import, email and Studio calls all pass on that.
 - A **teacher** in this version is a platform admin. The LMS `org-staff` role
   (`POST /api/ibl/users/manage/roles/`), which the next version will use as the
-  Teacher role, has no route through the DM's edX proxy yet (`TODOS.md`): the
+  Teacher role, has no route through the DM's edX proxy yet (Waiting on the Platform): the
   Staff page shows it and cannot change it.
 - A **student** opens home, their own record (`/students/<self>`, "Details" in the
   sidebar, read-only), courses and notifications; everything else redirects home
@@ -99,7 +99,7 @@ is an operator question, not something the code can assume. Before trusting a
 feature on a platform:
 
 ```bash
-pnpm e2e:accounts   # once, creates the admin and the student test accounts in the platform iblai.env names
+pnpm e2e:accounts   # once, creates the admin, second admin and student test accounts in the platform iblai.env names
 pnpm exec playwright test --config e2e/playwright.config.ts --project=setup-chromium   # once, saves the session, walks the admin's setup flow and seeds the school
 pnpm probe:lms --org <the platform's edX org> [--platform <its key>] [--course <course-v1:…>]
 ```
@@ -131,8 +131,8 @@ authenticates but never exempts CSRF.
 One DM fact the app is built around: the users search under `/api/search/users/`
 is a résumé search and returns no user rows outside department mode, so the
 directory is `GET /api/core/platform/users/` (no role filter yet: the pages keep
-the rows with the right flags). Everything that waits for a backend change is in
-`TODOS.md`.
+the rows with the right flags). Everything that waits for a backend change is under
+Waiting on the Platform in `specs/001-port-existing-sis/spec.md`.
 
 ## Project layout
 
@@ -143,15 +143,21 @@ status pill, user picker); area components under
 
 ## Languages
 
-The UI is in English, Spanish, French and Chinese. The active language comes from
-the profile's `public_metadata.language` (applied on load by
-`components/language-preference-sync.tsx`), then the shared
-`openedx-language-preference` cookie, then this app's `NEXT_LOCALE` cookie, then
-English. The user chooses it in the profile menu's Profile dialog (Language, which
-lists English, Spanish and French).
-Strings live in `messages/{en,es,fr,zh}.json`; `pnpm i18n:check` fails when the four
-files disagree, when a value says "tenant", "pupil" or "class period", or when it
-uses an ASCII apostrophe instead of `’`.
+The SIS is English only for now (D-80): every page is in English whatever language
+the browser, the shared `openedx-language-preference` cookie or the profile names.
+Strings live in `messages/en.json`; `pnpm i18n:check` fails when a value says
+"tenant", "pupil", "class period" or "Skills AI", uses an ASCII apostrophe instead
+of `’`, or gives a count no plural form.
+
+## Running the journeys
+
+The journeys run on a developer's machine against a throwaway platform, never in CI:
+`pnpm e2e:accounts` once, the setup project once (above), then `pnpm build && pnpm start`
+and `pnpm test:e2e`. The test accounts are the admin, the second admin and the student
+`pnpm e2e:accounts` makes, and a community-only account made once by password sign-up on
+the sign-in app (`PLAYWRIGHT_COMMUNITY_*`). `pnpm e2e:gate` checks that each journey in the
+spec has exactly one test. The steps of AUTH-22 and AUTH-23 that pass through an email are
+checked by hand before a release, from `e2e/hand-checks.md`.
 
 ## Verify a change
 

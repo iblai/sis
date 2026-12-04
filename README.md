@@ -77,7 +77,7 @@ The spec decides what the SIS does, and the code follows it. Every change starts
 
 | Check                        | What it holds every change to                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm e2e:gate` (task T009)  | One test per journey ID; no test naming no journey; every route visited by a journey; the journeys reaching 95 % of the app's lines. |
+| `pnpm e2e:gate`              | One test per journey ID; no test naming no journey; every route visited by a journey; the journeys reaching 95 % of the app's lines. |
 | `pnpm test` (from task T123) | Runs the journey gate on every change.                                                                                               |
 | `/speckit-implement`         | Stops and asks while a checklist item is open.                                                                                       |
 | Review                       | Checks the change against the constitution and ends with a verdict.                                                                  |
@@ -92,7 +92,7 @@ The spec decides what the SIS does, and the code follows it. Every change starts
 | 🏫 **One platform per school**  | Sign in once with ibl.ai SSO and switch between every school platform you belong to, exactly like [os.ibl.ai](https://os.ibl.ai). Each platform gets its own students, courses, terms and roles.                   |
 | 📚 **A course is a course run** | Every course here is an Open edX course run for a term: the roster, the gradebook, the teachers and the course email are the learning platform's own; the school adds the term, subject, room, period and credits. |
 | 🧭 **The openSIS shape**        | Students and staff, school setup (years, terms, grade levels, periods, rooms, subjects), scheduling, grades and GPA, credentials and certificates, reports, messaging, bulk import — on ibl.ai.                    |
-| 🌍 **Four languages**           | English, Spanish, French and Chinese, following the language you chose in any other ibl.ai app.                                                                                                                    |
+| 🌍 **English, for now**         | Every page is in English whatever language the browser or profile names; Spanish, French and Chinese come back in a later spec.                                                                                    |
 | 🔐 **Enterprise-ready**         | SSO (OAuth / OIDC / SAML via the platform), platform roles, notifications, invitations that make a learner a platform user.                                                                                        |
 
 ---
@@ -187,7 +187,7 @@ pnpm install --ignore-scripts
 pnpm dev
 ```
 
-**Using [Claude Code](https://claude.ai/claude-code)?** Read [`AGENTS.md`](AGENTS.md) first.
+**Using [Claude Code](https://claude.ai/claude-code)?** Read the [constitution](.specify/memory/constitution.md) first.
 
 No configuration is required against hosted `iblai.app`: the service URLs default in [`lib/iblai/config.ts`](lib/iblai/config.ts). Copy `.env.example` to `.env.local` only to point at a self-hosted platform.
 
@@ -205,12 +205,12 @@ Node.js 22+ and pnpm 12 (`corepack enable` picks the pinned version up from `pac
 | `pnpm typecheck`                                                                       | TypeScript 7                                                                                                                                                                  |
 | `pnpm lint`                                                                            | oxlint, zero warnings                                                                                                                                                         |
 | `pnpm format`                                                                          | oxfmt (`pnpm format:check` in CI)                                                                                                                                             |
-| `pnpm i18n:check`                                                                      | Same keys in the four catalogs; no “tenant”, “pupil” or “class period”; no ASCII apostrophe; English labels Title Case                                                        |
+| `pnpm i18n:check`                                                                      | The English catalog: no “tenant”, “pupil” or “class period”; no ASCII apostrophe; English labels Title Case                                                                   |
 | `pnpm test`                                                                            | Vitest unit tests (`pnpm test:coverage` in CI: 95 % lines on `lib/`)                                                                                                          |
 | `pnpm test:e2e`                                                                        | Playwright journeys on a throwaway platform, Chromium and the phone project (needs `e2e/.env.development`)                                                                    |
 | `pnpm test:e2e:all`                                                                    | The same journeys in every browser (their builds installed with `pnpm exec playwright install`)                                                                               |
-| `pnpm e2e:accounts`                                                                    | Creates the two Playwright test accounts (a platform admin and a student) in the throwaway platform `iblai.env` names                                                         |
-| `pnpm e2e:coverage`                                                                    | The checkpoint ledger's gate: ids ↔ titles, every page visited, the journeys reaching 95 % of the app's lines (`pnpm test` runs it too)                                       |
+| `pnpm e2e:accounts`                                                                    | Creates the three Playwright test accounts (an admin, a second admin and a student) in the throwaway platform `iblai.env` names                                               |
+| `pnpm e2e:gate`                                                                        | The journey gate: one test per journey in the spec, every route and query parameter visited, the journeys reaching 95 % of the app's lines                                    |
 | `pnpm probe:lms`                                                                       | Which learning-platform capabilities this platform really exposes ([docs](docs/development.md#the-lms-probe))                                                                 |
 | `pnpm release`                                                                         | release-it: version from the commits, CHANGELOG, tag, GitHub Release (CI runs it on every push to main)                                                                       |
 | `pnpm tauri:dev` / `tauri:build`                                                       | Desktop shell (needs Rust); `pnpm tauri:dev:ios` / `tauri:dev:android` for a simulator or emulator                                                                            |
@@ -323,7 +323,7 @@ Existing endpoints only, as they are:
 
 - **Data Manager** (ibl-dm-pro 4.416.0+): the platform users list (the directory) and user links, demographics and field definitions, platform metadata (`/api/core/orgs/{key}/metadata/`, where the school's own data lives under `sis`), the course search (`/api/search/global/?content=courses`, the course list: it leaves out ended runs, runs outside their enrollment window, hidden runs and runs not in the DM catalog), user groups, platform and course invitations, watched groups, credentials, reports, the notification builder, and the analytics families (`overview`, `platform`, `audience`, `engagement`, `perlearner`, `performance`).
 - **Open edX Sumac with the ibl plugins** (iblai-edx-pro 2.62+), through the DM's edX proxy (`<dmUrl>/v1/lms`) with the `dm_token`: the DRF instructor API (`get_students_features`, `list_course_role_members`, `modify_access`, `register_and_enroll_students`, `send_email`, `start_certificate_generation`, `change_due_date`), `enrollment/v1` (read), `course_home/v1/progress`, `grades/v1/gradebook` (+ `bulk-update`, `grading-info`, `subsection`), `instructor/v1/{tasks,reports}`, `instructor_task/v1/schedules`, `user/v1/accounts`, `course_home/v1/course_metadata`. Not `courses/v1/courses`: the edge in front of the LMS answers 403 to every caller on that path, preflights included.
-- **Studio**, through the same proxy (`<dmUrl>/v1/studio`): `contentstore/v1/course_details`, `contentstore/v1/course_grading`. The proxy blocks the `api/ibl/*` routes (the rerun and the platform-wide teacher role): see `TODOS.md`.
+- **Studio**, through the same proxy (`<dmUrl>/v1/studio`): `contentstore/v1/course_details`, `contentstore/v1/course_grading`. The proxy blocks the `api/ibl/*` routes (the rerun and the platform-wide teacher role): see Waiting on the Platform in the spec.
 
 A platform admin passes the course-staff checks through ibl's implied org-instructor rights. Some capabilities are operator settings per platform — the gradebook API flag, automated sign-ups on import, course email, the JWT lifetime — and `pnpm probe:lms` tells you which ones yours has before the app relies on them.
 
@@ -331,7 +331,7 @@ A platform admin passes the course-staff checks through ibl's implied org-instru
 
 ## What the platform would need
 
-ibl.ai/sis writes no endpoint of its own. The features that wait for a change in the Data Manager or the learning platform, and the change each needs, are in [`TODOS.md`](TODOS.md): what the app does today, what it needs, and the pull request when one carries it, pinned to `iblai-dm-pro@4a53a0663` and `iblai-edx-pro@ae705e8`.
+ibl.ai/sis writes no endpoint of its own. The features that wait for a change in the Data Manager or the learning platform, and the change each needs, are under Waiting on the Platform in [`spec.md`](specs/001-port-existing-sis/spec.md): what the app does today, what it needs, and the pull request when one carries it, pinned to `iblai-dm-pro@4a53a0663` and `iblai-edx-pro@ae705e8`.
 
 **Settings per platform, not code**
 
@@ -346,29 +346,29 @@ ibl.ai/sis writes no endpoint of its own. The features that wait for a change in
 
 This project is covered by Vitest unit tests in [`__tests__/`](__tests__/) and Playwright end-to-end journeys in [`e2e/`](e2e/). **Run the journeys for any change** so nothing regresses:
 
-| Command                                                                          | What it does                                                                                                                       |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`                                                                      | Vitest — metadata parsing, grades and GPA, CSV, course runs, permissions, platform resolution, SSO landing, config, the e2e ledger |
-| `pnpm i18n:check`                                                                | en / es / fr / zh catalogs carry the same keys and the house vocabulary                                                            |
-| `pnpm test:coverage`                                                             | The unit tests with the coverage gate CI runs                                                                                      |
-| `pnpm shell:smoke`                                                               | The Tauri shell headless (`shell:smoke:windows` on Windows): the navigation guard and both sign-in returns on a local page         |
-| `pnpm e2e:accounts`                                                              | Once: creates the two test accounts (a platform admin and a student) in the throwaway platform `iblai.env` names                   |
-| `pnpm test:e2e`                                                                  | Playwright journeys on that platform in Chromium and on a Pixel 7 viewport, signed in as the test accounts                         |
-| `pnpm test:e2e --project=chromium --no-deps e2e/journeys/groups.journey.spec.ts` | One journey on the saved session and seed                                                                                          |
-| `pnpm test:e2e:all`                                                              | Every browser (their builds installed with `pnpm exec playwright install`)                                                         |
-| `pnpm test:e2e:ui`                                                               | Interactive UI mode                                                                                                                |
-| `pnpm test:e2e:headed`                                                           | Run with a visible browser                                                                                                         |
-| `pnpm e2e:coverage`                                                              | The ledger gate and the approximate reach of the journeys (`pnpm test` runs it too)                                                |
+| Command                                                                          | What it does                                                                                                                         |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm test`                                                                      | Vitest — metadata parsing, grades and GPA, CSV, course runs, permissions, platform resolution, SSO landing, config, the journey gate |
+| `pnpm i18n:check`                                                                | The English catalog keeps the house vocabulary                                                                                       |
+| `pnpm test:coverage`                                                             | The unit tests with the coverage gate CI runs                                                                                        |
+| `pnpm shell:smoke`                                                               | The Tauri shell headless (`shell:smoke:windows` on Windows): the navigation guard and both sign-in returns on a local page           |
+| `pnpm e2e:accounts`                                                              | Once: creates the three test accounts (an admin, a second admin and a student) in the throwaway platform `iblai.env` names           |
+| `pnpm test:e2e`                                                                  | Playwright journeys on that platform in Chromium and on a Pixel 7 viewport, signed in as the test accounts                           |
+| `pnpm test:e2e --project=chromium --no-deps e2e/journeys/groups.journey.spec.ts` | One journey on the saved session and seed                                                                                            |
+| `pnpm test:e2e:all`                                                              | Every browser (their builds installed with `pnpm exec playwright install`)                                                           |
+| `pnpm test:e2e:ui`                                                               | Interactive UI mode                                                                                                                  |
+| `pnpm test:e2e:headed`                                                           | Run with a visible browser                                                                                                           |
+| `pnpm e2e:gate`                                                                  | The journey gate and the approximate reach of the journeys                                                                           |
 
-See [e2e/COVERAGE.md](e2e/COVERAGE.md) for current coverage. Coverage must not regress — add or update a journey whenever you change user-facing behavior.
+Every journey in the spec has exactly one test, titled with its ID; a change in behaviour edits its journey in the spec, then its test. The journeys run on a developer's machine against the throwaway platform, never in CI. The steps of AUTH-22 and AUTH-23 that pass through an email are checked by hand before a release, from [`e2e/hand-checks.md`](e2e/hand-checks.md).
 
-The Playwright suite signs in through the real Auth SPA (`e2e/auth.setup.ts`, which finds the login page by its structure, not its copy) as two test accounts that `pnpm e2e:accounts` creates once — a platform admin and a student in the throwaway platform `iblai.env` names (`PLATFORM`), made with its Platform API Token (`TOKEN`) once the platform confirms the two belong together — and saves in the gitignored `e2e/.env.development`. The setup project then walks the admin's first run (the SDK setup flow) once and seeds the school once — a 2099 year and term, a grade level with its cohort group, the default student fields, the student's required record values and one enrollment — and writes the ids to `playwright/.auth/seed.json`. The journeys write to that platform and undo what they can; an invitation, an imported account, a course run and the learning platform's tasks stay behind, so they never run against a real school. The member journeys (M\*) run as the student and skip until that pair exists. `e2e/coverage.json` lists every checkpoint, and `pnpm e2e:coverage` (`pnpm test` runs it too) refuses an id without its titled test, a titled test outside the ledger, a page no journey visits, a summary that does not add up, or journeys that reach under 95 % of the app's lines; `a11y.journey.spec.ts` runs axe-core at WCAG 2.1 AA. `/iblai-vibe-connect` writes `iblai.env`; run it from an empty directory and move the file here — from this root it would make the picked platform the community one (`NEXT_PUBLIC_MAIN_TENANT_KEY`).
+The Playwright suite signs in through the real Auth SPA (`e2e/auth.setup.ts`, which finds the login page by its structure, not its copy) as the test accounts that `pnpm e2e:accounts` creates once — an admin, a second admin (the target of Make Admin and Remove Admin) and a student in the throwaway platform `iblai.env` names (`PLATFORM`), made with its Platform API Token (`TOKEN`) once the platform confirms they belong together — and saves in the gitignored `e2e/.env.development`. The community-only account is made once by hand, by password sign-up on the sign-in app (research R5), and saved there as `PLAYWRIGHT_COMMUNITY_*`; `PLAYWRIGHT_SECOND_PLATFORM` names another platform the admin holds. The setup project then walks the admin's first run (the SDK setup flow) once and seeds the school once — a 2099 year and term, a grade level with its cohort group, the default student fields, the student's required record values and one enrollment — and writes the ids to `playwright/.auth/seed.json`. The journeys write to that platform and undo what they can; an invitation, an imported account, a course run and the learning platform's tasks stay behind, so they never run against a real school. The member journeys (MEM-\*) run as the student. `pnpm e2e:gate` refuses a journey without its test, a test naming no journey, a route or query parameter no journey opens, or journeys that reach under 95 % of the app's lines; every page a journey opens is checked with axe-core at WCAG 2.1 AA. `/iblai-vibe-connect` writes `iblai.env`; run it from an empty directory and move the file here — from this root it would make the picked platform the community one (`NEXT_PUBLIC_MAIN_TENANT_KEY`).
 
 ---
 
 ## Contributing
 
-We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md). If you use AI-assisted tooling, read [AGENTS.md](AGENTS.md) first — it explains the SDK-first component rule, the multi-platform model, the three backends and how to verify a change.
+We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md). If you use AI-assisted tooling, read the [constitution](.specify/memory/constitution.md) first — it holds the SDK-first component rule, the multi-platform model, the three backends and how to verify a change.
 
 ---
 

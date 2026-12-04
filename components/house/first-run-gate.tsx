@@ -4,13 +4,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useGetUserPlatformMetadataQuery } from "@iblai/iblai-js/data-layer";
 import {
-  hasOnboardingContent,
   readUserOnboardingForm,
   readUserOnboardingSubmission,
 } from "@iblai/iblai-js/web-containers";
 import { useTenantMetadata } from "@iblai/iblai-js/web-utils";
 import { LoadingScreen } from "@/components/loading-screen";
-import { firstRunTarget, mainOrg, readUsername } from "@/lib/iblai/house-journeys";
+import { firstRunTarget, formAsks, mainOrg, readUsername } from "@/lib/iblai/house-journeys";
 
 /** The platform an admin was sent to setup for, or finished it on, this session. */
 export const SETUP_SENT = "house_setup_sent";
@@ -18,7 +17,7 @@ export const SETUP_SENT = "house_setup_sent";
 /**
  * First run. An admin who has not finished the SDK setup flow is sent to
  * `<onboardingPath>?flow=admin` once per session; a member is sent to
- * `<onboardingPath>` while the organization's form waits for their answers.
+ * `<onboardingPath>` while the organization's form has questions they haven't answered.
  * Wraps the platform page tree; the onboarding route and the community
  * organization pass through, and so does a failed read.
  */
@@ -55,7 +54,7 @@ export function FirstRunGate({
         : firstRunTarget({
             isAdmin,
             completed: onboarding?.completed === true,
-            formReady: false,
+            asks: false,
             submitted: false,
           });
     } else {
@@ -65,7 +64,7 @@ export function FirstRunGate({
         : firstRunTarget({
             isAdmin,
             completed: true,
-            formReady: form.enabled && hasOnboardingContent(form),
+            asks: formAsks(form),
             submitted: !!readUserOnboardingSubmission(organization.metadata, username),
           });
     }

@@ -68,12 +68,15 @@ export function seeded(): {
 
 /** Responses ≥ 400 seen on a page since `open()`, for the error a missing toast throws. */
 const refused = new WeakMap<Page, string[]>();
+/** 429s each page has met, simulated or the platform's own: a load that met one waited on ERR-03's retries. */
+const throttled = new WeakMap<Page, number>();
 function watchRefused(page: Page) {
   if (refused.has(page)) return;
   const list: string[] = [];
   refused.set(page, list);
   page.on("response", (res) => {
     if (res.status() < 400) return;
+    if (res.status() === 429) throttled.set(page, (throttled.get(page) ?? 0) + 1);
     void res
       .text()
       .catch(() => "")
@@ -110,9 +113,10 @@ export async function open(
   path = "",
   waitFor: RegExp | string | { dialog: RegExp | string } = /./,
   /** A known gap the paired SDK release fixes: alignment isn't checked meanwhile, and the run says so (FR-002). */
-  { sdkGap }: { sdkGap?: string } = {},
+  { sdkGap, axeExclude }: { sdkGap?: string; axeExclude?: string } = {},
 ) {
   watchRefused(page);
+  const throttledBefore = throttled.get(page) ?? 0;
   const started = Date.now();
   await page.goto(`${appHost}${path}`);
   if (!OUTSIDE_PLATFORM.test(path))
@@ -130,20 +134,20 @@ export async function open(
   // "<path landed on> <ms> <path asked for>[ slowed]", read by e2e/run-report.ts.
   info.annotations.push({
     type: "page-load",
-    description: `${new URL(page.url()).pathname} ${Date.now() - started} ${path.split(/[?#]/)[0] || "/"}${slowed.has(page) ? " slowed" : ""}`,
+    description: `${new URL(page.url()).pathname} ${Date.now() - started} ${path.split(/[?#]/)[0] || "/"}${slowed.has(page) || (throttled.get(page) ?? 0) > throttledBefore ? " slowed" : ""}`,
   });
   await watchGate(page);
   if (info.project.name.startsWith("setup")) return;
   if (PAGE_CHECKS) {
-    await expectAccessible(page);
+    await expectAccessible(page, axeExclude);
     if (sdkGap) test.info().annotations.push({ type: "sdk-gap", description: sdkGap });
     else if (!dialog) expect(await alignmentMisses(page), "off the content line (R20)").toEqual([]);
   }
   if ((page.viewportSize()?.width ?? 1280) < 768) await expectNoSidewaysScroll(page);
 }
 
-/** No WCAG 2.1 AA violation on the page as it stands, an open dialog included; nothing excluded. */
-export async function expectAccessible(page: Page) {
+/** No WCAG 2.1 AA violation on the page as it stands, an open dialog included; `exclude` only for a named SDK gap. */
+export async function expectAccessible(page: Page, exclude?: string) {
   // A dialog still fading in is measured against its half-drawn overlay: let it finish first.
   await page.evaluate(() =>
     Promise.all(
@@ -153,9 +157,8 @@ export async function expectAccessible(page: Page) {
         .map((a) => a.finished.catch(() => {})),
     ),
   );
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-    .analyze();
+  const axe = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
+  const { violations } = await (exclude ? axe.exclude(exclude) : axe).analyze();
   expect(
     violations.flatMap((v) =>
       v.nodes.map(
@@ -566,6 +569,8 @@ export async function changedMeanwhile(
   await page.route(match, async (route) => {
     if (!armed || route.request().method() !== "GET") return route.fallback();
     const res = await route.fetch();
+    // A refusal (the platform's throttle) passes as is: the app's retry meets the edited read.
+    if (!res.ok()) return route.fulfill({ response: res });
     await route.fulfill({ response: res, json: edit(await res.json()) });
   });
   return {
@@ -582,6 +587,7 @@ export async function editSchoolData(page: Page, edit: (sis: Sis) => Sis) {
   await page.route(SCHOOL_DATA, async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     const res = await route.fetch();
+    if (!res.ok()) return route.fulfill({ response: res });
     const body = (await res.json()) as { metadata?: Record<string, unknown> | null };
     const metadata = body.metadata ?? {};
     await route.fulfill({

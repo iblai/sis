@@ -147,11 +147,9 @@ export function AppSidebar() {
   // The SDK closes the sheet only for its own navigation; dialogs opened from here must close it first.
   const onFooterAction = (id: PlatformSidebarFooterActionId) => {
     if (isMobile) setOpenMobile(false);
-    if (trial) {
-      dispatch(setOpenPricingModal(true));
-      return;
-    }
+    // A trial keeps its own inbox; every other row is the upgrade (D-21).
     if (id === "notifications") go("/notifications");
+    else if (trial) dispatch(setOpenPricingModal(true));
     else if (id === "invites") openInvite();
     else openTab(id);
   };

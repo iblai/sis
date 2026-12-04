@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -25,6 +25,7 @@ import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { GroupDialog } from "@/components/sis/groups/group-dialog";
 import { OnceShown, PageGate } from "@/components/sis/page-gate";
+import { useHistorySettled } from "@/components/sis/unsaved-changes";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
 import { useUserGroupsQuery } from "@/lib/sis/api";
@@ -60,7 +61,18 @@ function GroupsView() {
   });
   const rows = data?.results ?? [];
   const count = data?.count ?? 0;
-  const newOpen = searchParams.get("new") === "1";
+  const settled = useHistorySettled();
+  // Closed, with where to go once the leave guard's extra entry is gone: the list, or the new group.
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const flag = searchParams.get("new") === "1";
+  // In User mode the flag waits for Admin mode (D-14).
+  const newOpen = isLiveAdmin && flag && !leaving;
+  useEffect(() => {
+    if (!leaving) return;
+    // The new group's page replaces `?new=1`, so Back returns to the list (D-97).
+    void settled().then(() => router.replace(leaving));
+  }, [leaving, settled, router]);
+  if (leaving && !flag) setLeaving(null);
 
   return (
     <PageGate loading={isLoading}>
@@ -75,7 +87,7 @@ function GroupsView() {
             <Button
               size="sm"
               className="ibl-button-primary"
-              onClick={() => router.replace(href("/groups?new=1"))}
+              onClick={() => router.push(href("/groups?new=1"))}
             >
               <Plus data-icon="inline-start" /> {t("new")}
             </Button>
@@ -147,12 +159,13 @@ function GroupsView() {
         page={page}
         pageSize={PAGE_SIZE}
         onPageChange={setPage}
-        label={t("countLabel")}
+        label={t("countLabel", { count })}
       />
       <OnceShown>
         <GroupDialog
           open={newOpen}
-          onOpenChange={(o) => (o ? null : router.replace(href("/groups")))}
+          onOpenChange={(o) => (o ? null : setLeaving(href("/groups")))}
+          onCreated={(id) => setLeaving(href(`/groups/${id}`))}
         />
       </OnceShown>
     </PageGate>

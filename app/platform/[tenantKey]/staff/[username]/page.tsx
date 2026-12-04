@@ -9,7 +9,6 @@ import { toast } from "sonner";
 import { Spinner } from "@iblai/iblai-js/web-containers";
 import { StillWaiting } from "@/components/sis/still-waiting";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/sis/page-header";
 import { ConfirmDialog } from "@/components/sis/confirm-dialog";
 import { LoadError } from "@/components/sis/load-error";
@@ -24,7 +23,7 @@ import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { useToastError } from "@/hooks/use-toast-error";
 import { usePlatformUsersQuery, useSetUserLinkMutation, useUserLinksQuery } from "@/lib/sis/api";
-import { useRoleMembersQuery } from "@/lib/sis/lms-api";
+import { useCoursesTaughtQuery } from "@/lib/sis/lms-api";
 import { displayName, formatDate } from "@/lib/sis/format";
 
 /** One staff member: the platform link (admin / staff flags) and the sections they teach. */
@@ -50,6 +49,10 @@ export default function StaffMemberPage() {
   const [showSections, setShowSections] = useState(false);
   const [confirmAdmin, setConfirmAdmin] = useState(false);
   const sections = useSections({ skip: !showSections });
+  const taught = useCoursesTaughtQuery(
+    { courseIds: sections.rows.map((r) => r.course.id), username },
+    { skip: !showSections || sections.isLoading || !!sections.error },
+  );
   const name = displayName(member ?? link ?? { username });
   const base = href(`/staff/${encodeURIComponent(username)}`);
   useBreadcrumbs([
@@ -154,9 +157,11 @@ export default function StaffMemberPage() {
               </FieldRow>
               <FieldRow label={t("joined")}>{formatDate(link?.added_on, locale)}</FieldRow>
             </dl>
-            <p className="text-muted-foreground mt-3 text-xs">{t("v1Note")}</p>
             {isLiveAdmin ? (
-              <p className="text-muted-foreground mt-1 text-xs">{t("teacherUnavailable")}</p>
+              <>
+                <p className="text-muted-foreground mt-3 text-xs">{t("v1Note")}</p>
+                <p className="text-muted-foreground mt-1 text-xs">{t("teacherUnavailable")}</p>
+              </>
             ) : null}
           </section>
           <section className="rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
@@ -174,56 +179,34 @@ export default function StaffMemberPage() {
               >
                 <BookOpen data-icon="inline-start" /> {t("checkSections")}
               </Button>
-            ) : sections.error ? (
-              <LoadError error={sections.error} />
-            ) : sections.isLoading ? (
-              <Skeleton className="mt-2 h-24" />
             ) : (
-              <ul className="mt-2 divide-y divide-gray-100 text-sm">
-                {sections.rows.map((r) => (
-                  <TaughtRow
-                    key={r.course.id}
-                    courseId={r.course.id}
-                    name={r.course.name}
-                    username={username}
-                    href={href(`/courses/${encodeURIComponent(r.course.id)}`)}
-                  />
-                ))}
-              </ul>
+              <PageGate inline loading={sections.isLoading || taught.isLoading}>
+                {sections.error || taught.error ? (
+                  <LoadError error={sections.error ?? taught.error} className="mt-2" />
+                ) : !taught.data?.length ? (
+                  <p className="text-muted-foreground mt-2 text-sm">{t("noCoursesTaught")}</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-gray-100 text-sm">
+                    {taught.data.map(({ courseId, role }) => (
+                      <li key={courseId} className="flex items-center justify-between gap-2 py-2">
+                        <Link
+                          href={href(`/courses/${encodeURIComponent(courseId)}`)}
+                          className="font-medium text-gray-900 hover:underline"
+                        >
+                          {sections.byCourseId.get(courseId)?.course.name ?? courseId}
+                        </Link>
+                        <span className="text-muted-foreground text-xs">
+                          {role === "instructor" ? t("courseInstructor") : t("courseStaff")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </PageGate>
             )}
           </section>
         </div>
       </div>
     </PageGate>
-  );
-}
-
-/** Renders the section only when the user holds a course role in it. */
-function TaughtRow({
-  courseId,
-  name,
-  username,
-  href,
-}: {
-  courseId: string;
-  name: string;
-  username: string;
-  href: string;
-}) {
-  const t = useTranslations("staff.member");
-  const staff = useRoleMembersQuery({ courseId, rolename: "staff" });
-  const instructors = useRoleMembersQuery({ courseId, rolename: "instructor" });
-  const isStaff = staff.data?.users.some((u) => u.username === username);
-  const isInstructor = instructors.data?.users.some((u) => u.username === username);
-  if (!isStaff && !isInstructor) return null;
-  return (
-    <li className="flex items-center justify-between gap-2 py-2">
-      <Link href={href} className="font-medium text-gray-900 hover:underline">
-        {name}
-      </Link>
-      <span className="text-muted-foreground text-xs">
-        {isInstructor ? t("courseInstructor") : t("courseStaff")}
-      </span>
-    </li>
   );
 }

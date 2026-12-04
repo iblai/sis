@@ -11,13 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/sis/page-header";
 import { LoadError } from "@/components/sis/load-error";
 import { LoadingScreen } from "@/components/loading-screen";
 import { SimpleSelect } from "@/components/sis/simple-select";
 import { SectionPicker } from "@/components/sis/section-picker";
+import { GroupPicker } from "@/components/sis/group-picker";
 import { useBreadcrumbs } from "@/components/sis/breadcrumbs";
 import { WhereTip } from "@/components/sis/where-tip";
 import { useUnsavedChanges } from "@/components/sis/unsaved-changes";
@@ -28,10 +28,11 @@ import { useToastError } from "@/hooks/use-toast-error";
 import {
   useNotificationContextQuery,
   usePreviewNotificationMutation,
+  useAllUserGroupsQuery,
   useSendNotificationMutation,
-  useUserGroupsQuery,
 } from "@/lib/sis/api";
 import { useEmailSchedulesQuery, useSendEmailMutation } from "@/lib/sis/lms-api";
+import { featureOff } from "@/lib/sis/errors";
 import { formatDateTime } from "@/lib/sis/format";
 import type { NotificationPreview, NotificationSourceType } from "@/lib/sis/types";
 
@@ -83,7 +84,13 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
   useUnsavedChanges(!!(subject.trim() || message.trim()));
   const [send, { isLoading }] = useSendEmailMutation();
   const schedules = useEmailSchedulesQuery(courseId, { skip: !courseId });
-  useGateLoading(sections.isLoading || schedules.isLoading);
+  // The page waits for the address's course only; a course picked later loads in place.
+  useGateLoading(
+    sections.isLoading ||
+      (!!initialCourseId && courseId === initialCourseId && schedules.isLoading),
+  );
+  // This course's rows only, never the last course's while it loads (D-23).
+  const rows = schedules.currentData;
   const audience = [toMyself && "myself", toStaff && "staff", toLearners && "learners"].filter(
     Boolean,
   ) as string[];
@@ -103,7 +110,8 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
       setMessage("");
       setSchedule("");
     } catch (err) {
-      toastError(err, { unseen: true });
+      if (featureOff(err)) toast.error(t("off"));
+      else toastError(err, { unseen: true });
     }
   };
 
@@ -123,7 +131,9 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
           onChange={setCourseId}
           rows={sections.rows}
           placeholder={t("pickSection")}
+          disabled={!!sections.error}
         />
+        {sections.error ? <p className="text-destructive text-xs">{t("coursesFailed")}</p> : null}
       </div>
       <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-1.5">
@@ -139,6 +149,7 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
           {t("myself")}
         </label>
       </div>
+      {audience.length ? null : <p className="text-muted-foreground text-xs">{t("noAudience")}</p>}
       <div className="space-y-1.5">
         <Label htmlFor="email-subject">{t("subject")}</Label>
         <Input
@@ -187,28 +198,24 @@ function SectionEmail({ initialCourseId }: { initialCourseId: string }) {
       {courseId ? (
         <div>
           <p className="text-muted-foreground text-xs font-medium">{t("scheduledTitle")}</p>
-          {schedules.error ? (
+          {schedules.error && !schedules.isFetching ? (
             <LoadError error={schedules.error} className="py-4" />
-          ) : schedules.isLoading ? (
-            <Skeleton className="mt-1 h-8" />
-          ) : (schedules.data?.length ?? 0) === 0 ? (
+          ) : !rows ? (
+            <LoadingScreen className="min-h-0 bg-transparent py-4" />
+          ) : rows.length === 0 ? (
             <p className="text-muted-foreground mt-1 text-sm">—</p>
           ) : (
             <ul className="mt-1 space-y-1 text-xs">
-              {(schedules.data as Record<string, unknown>[]).map((s, i) => {
-                const task = (s.task as Record<string, unknown> | undefined) ?? {};
-                const email = (s.courseEmail as Record<string, unknown> | undefined) ?? {};
-                return (
-                  <li key={String(s.id ?? i)} className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate">
-                      {String(email.subject ?? task.task_type ?? t("scheduledItem"))}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {formatDateTime(String(s.schedule ?? task.task_state ?? ""), locale)}
-                    </span>
-                  </li>
-                );
-              })}
+              {rows.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate">
+                    {s.course_email?.subject || t("scheduledItem")}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {s.task_due ? formatDateTime(s.task_due, locale) : "—"}
+                  </span>
+                </li>
+              ))}
             </ul>
           )}
         </div>
@@ -221,7 +228,7 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
   const t = useTranslations("messages.announcement");
   const { tenantKey } = useSession();
   const toastError = useToastError();
-  const groups = useUserGroupsQuery({ platformKey: tenantKey, page_size: 100 });
+  const groups = useAllUserGroupsQuery(tenantKey);
   const [audience, setAudience] = useState<"platform" | "usergroup" | "username">(
     initialGroupId ? "usergroup" : "platform",
   );
@@ -238,8 +245,11 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
   const [runSend, sendState] = useSendNotificationMutation();
   const context = useNotificationContextQuery(tenantKey);
   useGateLoading(groups.isLoading || context.isLoading);
+  // Only the channels the platform offers (D-26).
   const channelId = (name: string) => context.data?.channels.find((c) => c.name === name)?.id;
-  const channels = [email && channelId("email"), inApp && channelId("push_notification")].filter(
+  const emailId = channelId("email");
+  const inAppId = channelId("push_notification");
+  const channels = [email && emailId, inApp && inAppId].filter(
     (id): id is number => typeof id === "number",
   );
 
@@ -272,11 +282,12 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
       // `draft` is this render's: what the request above was built from.
       setBuilt({ preview: res, draft });
     } catch (err) {
-      toastError(err);
+      if (featureOff(err)) toast.error(t("textOff"));
+      else toastError(err);
     }
   };
   const doSend = async () => {
-    if (!preview) return;
+    if (!preview?.count) return;
     try {
       const res = await runSend({ platformKey: tenantKey, build_id: preview.build_id }).unwrap();
       toast.success(t("sent", { count: res.notifications_sent }));
@@ -284,7 +295,8 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
       setTitle("");
       setBody("");
     } catch (err) {
-      toastError(err, { unseen: true });
+      if (featureOff(err)) toast.error(t("textOff"));
+      else toastError(err, { unseen: true });
     }
   };
 
@@ -313,16 +325,15 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
       </div>
       {audience === "usergroup" && groups.error ? (
         <LoadError error={groups.error} className="py-4" />
+      ) : audience === "usergroup" && groups.data?.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{t("noGroups")}</p>
       ) : audience === "usergroup" ? (
-        <SimpleSelect
+        <GroupPicker
           id="announce-group"
           aria-label={t("pickGroup")}
           value={groupId}
           onChange={setGroupId}
-          options={(groups.data?.results ?? []).map((g) => ({
-            value: String(g.id),
-            label: g.name,
-          }))}
+          groups={groups.data ?? []}
           placeholder={t("pickGroup")}
         />
       ) : null}
@@ -336,16 +347,25 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
           aria-label={t("usernames")}
         />
       ) : null}
-      <div className="flex flex-wrap gap-4 text-sm">
-        <label className="flex items-center gap-1.5">
-          <Checkbox checked={email} onCheckedChange={(v) => setEmail(Boolean(v))} />{" "}
-          {t("channelEmail")}
-        </label>
-        <label className="flex items-center gap-1.5">
-          <Checkbox checked={inApp} onCheckedChange={(v) => setInApp(Boolean(v))} />{" "}
-          {t("channelInApp")}
-        </label>
-      </div>
+      {emailId === undefined && inAppId === undefined ? null : (
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm leading-none font-medium">{t("channels")}</legend>
+          <div className="flex flex-wrap gap-4 pt-1.5 text-sm">
+            {emailId === undefined ? null : (
+              <label className="flex items-center gap-1.5">
+                <Checkbox checked={email} onCheckedChange={(v) => setEmail(Boolean(v))} />{" "}
+                {t("channelEmail")}
+              </label>
+            )}
+            {inAppId === undefined ? null : (
+              <label className="flex items-center gap-1.5">
+                <Checkbox checked={inApp} onCheckedChange={(v) => setInApp(Boolean(v))} />{" "}
+                {t("channelInApp")}
+              </label>
+            )}
+          </div>
+        </fieldset>
+      )}
       <div className="space-y-1.5">
         <Label htmlFor="announce-title">{t("subject")}</Label>
         <Input id="announce-title" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -361,7 +381,8 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
       </div>
       {preview ? (
         <p className="rounded-lg border border-[#cfe8fa] bg-[#eef6fc] px-3 py-2 text-xs text-gray-800">
-          {t("previewCount", { count: preview.count })}
+          {/* A preview that reaches nobody can't be sent (D-27). */}
+          {preview.count ? t("previewCount", { count: preview.count }) : t("nobody")}
           {preview.warning ? ` · ${preview.warning}` : ""}
         </p>
       ) : null}
@@ -379,7 +400,7 @@ function Announcement({ initialGroupId }: { initialGroupId: string }) {
         </Button>
         <Button
           className="ibl-button-primary"
-          disabled={!preview || sendState.isLoading}
+          disabled={!preview?.count || sendState.isLoading}
           onClick={() => void doSend()}
         >
           {sendState.isLoading ? (

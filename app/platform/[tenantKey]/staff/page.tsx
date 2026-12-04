@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Search, UserCog, UserPlus } from "lucide-react";
-import { InviteUserDialog } from "@iblai/iblai-js/web-containers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,6 +16,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/sis/page-header";
+import { InviteStaffDialog } from "@/components/sis/invite-staff-dialog";
 import { PaginationBar } from "@/components/sis/pagination-bar";
 import { EmptyState } from "@/components/sis/empty-state";
 import { LoadError } from "@/components/sis/load-error";
@@ -28,6 +28,8 @@ import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { OnceShown, PageGate } from "@/components/sis/page-gate";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useSession } from "@/hooks/use-session";
+import { isSampleOrg } from "@/lib/iblai/house-journeys";
+import { useUpgradeInstead } from "@/components/house/upgrade-modal";
 import { usePlatformUsersQuery } from "@/lib/sis/api";
 import { displayName, formatDate, roleOf } from "@/lib/sis/format";
 import { unseenRows } from "@/lib/sis/paging";
@@ -74,7 +76,11 @@ function StaffView() {
     ? unseenRows(shown, page, currentData.results ?? [], (u) => u.user_id)
     : (data?.results ?? []);
   const rows = pageRows.filter((u) => roleOf(u) !== "student");
-  const inviteOpen = searchParams.get("invite") === "1";
+  // On the sample school an invitation is the upgrade, never the SDK's dialog for the real platform (D-21).
+  const sample = isSampleOrg(tenantKey);
+  const inviteAsked = isLiveAdmin && searchParams.get("invite") === "1";
+  const inviteOpen = inviteAsked && !sample;
+  useUpgradeInstead(inviteAsked && sample, () => setFlag(""));
   // On a single page the rows kept are the whole list; across pages the server counts every member.
   const onePage = !!data && !data.next_page && !data.previous_page;
   const count = onePage ? rows.length : (data?.count ?? 0);
@@ -174,7 +180,7 @@ function StaffView() {
         label={t("countLabel")}
       />
       <OnceShown>
-        <InviteUserDialog isOpen={inviteOpen} onClose={() => setFlag("")} tenant={tenantKey} />
+        <InviteStaffDialog open={inviteOpen} onClose={() => setFlag("")} tenant={tenantKey} />
       </OnceShown>
     </PageGate>
   );

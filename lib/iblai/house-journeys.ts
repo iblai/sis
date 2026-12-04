@@ -76,23 +76,33 @@ export function onboardingFlow({
   return formReady ? "user" : "admin";
 }
 
+/** The platform's member form is on and asks at least one question: agents alone ask nothing. */
+export function formAsks(form: {
+  enabled: boolean;
+  sections: ReadonlyArray<{ fields?: ReadonlyArray<unknown> | null }>;
+}): boolean {
+  return form.enabled && form.sections.some((section) => (section.fields?.length ?? 0) > 0);
+}
+
 /**
  * Who is sent to /onboarding on first run: an admin until the setup flow is
- * completed, a member while the platform's form waits for their answers.
+ * completed, a member while the platform's form has questions they haven't
+ * answered. Agent-only onboarding saves no answers, so it never sends (D-71).
  */
 export function firstRunTarget({
   isAdmin,
   completed,
-  formReady,
+  asks,
   submitted,
 }: {
   isAdmin: boolean;
   /** `onboarding.completed` in the admin's own platform metadata for the platform. */
   completed: boolean;
-  formReady: boolean;
+  /** {@link formAsks} for the platform's form. */
+  asks: boolean;
   /** The member's answers are already in the platform's metadata. */
   submitted: boolean;
 }): OnboardingFlow | null {
   if (isAdmin) return completed ? null : "admin";
-  return formReady && !submitted ? "user" : null;
+  return asks && !submitted ? "user" : null;
 }

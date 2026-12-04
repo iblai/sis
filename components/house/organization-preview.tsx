@@ -11,7 +11,8 @@ import {
   onboardingPrimaryButtonClass,
   onboardingSecondaryButtonClass,
 } from "@iblai/iblai-js/web-containers";
-import { redirectToAuthSpaJoinTenant, useTenantMetadata } from "@iblai/iblai-js/web-utils";
+import { useGetTenantMetadataQuery } from "@iblai/iblai-js/data-layer";
+import { redirectToAuthSpaJoinTenant } from "@iblai/iblai-js/web-utils";
 import { usePageTitle } from "@/components/sis/page-header";
 import config from "@/lib/iblai/config";
 import { createOrganizationUrl, readUserEmail } from "@/lib/iblai/house-journeys";
@@ -30,9 +31,10 @@ const outlined =
  */
 export function OrganizationPreview({ org, app = "mentor" }: { org: string; app?: string }) {
   const t = useTranslations("houseJourneys.preview");
-  const { platformName } = useTenantMetadata({ org });
+  // The public read: the membership list the SDK's hook reads never holds a platform one isn't in (D-51).
+  const { data } = useGetTenantMetadataQuery([{ org }]);
   const [logo, setLogo] = useState(true);
-  const name = platformName || org;
+  const name = data?.platform_name || org;
   usePageTitle(name);
   return (
     <OnboardingShell totalSteps={1} currentStep={1}>

@@ -41,7 +41,7 @@ export function parsePageLoad(description = "") {
   return { landed, ms: Number(ms), asked: asked ?? landed, slowed: slowed === "slowed" };
 }
 
-/** SC-009's measure: the share complete within 10 s, the slowest, any over 30 s; pages slowed on purpose left out. */
+/** SC-009's measure: the share complete within 10 s, the slowest, any over 30 s; pages slowed on purpose or held by a throttle left out. */
 export function pageLoadSummary(all: { landed: string; ms: number; slowed?: boolean }[]) {
   const loads = all.filter((l) => !l.slowed);
   if (!loads.length) return "page loads: none recorded";

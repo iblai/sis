@@ -18,8 +18,9 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
 import { isSampleOrg } from "@/lib/iblai/house-journeys";
 import { makeBaseQuery } from "./base-query";
 import { errorStatus } from "./errors";
+import { readAll, resultsPage } from "./paging";
 import { qs } from "./qs";
-import { roleMembers } from "./roles";
+import { roleMembers, taughtRole } from "./roles";
 import { SAMPLE_ORG } from "./sample/school";
 import { courseRunParts } from "./sections";
 import type {
@@ -36,6 +37,7 @@ import type {
   Progress,
   RoleMembersResponse,
   RosterResponse,
+  ScheduledEmail,
   SendEmailResponse,
   SubsectionHistory,
 } from "./types";
@@ -145,6 +147,43 @@ export const lmsApi = createApi({
       }),
       providesTags: (_r, _e, a) => [{ type: "RoleMembers", id: `${a.courseId}:${a.rolename}` }],
     }),
+    /** The courses among `courseIds` where `username` holds a course role, in their order. */
+    coursesTaught: b.query<
+      { courseId: string; role: "instructor" | "staff" }[],
+      { courseIds: string[]; username: string }
+    >({
+      // ponytail: two reads per course, all at once; the LMS has no per-user role list.
+      async queryFn({ courseIds, username }, _api, _extra, baseQuery) {
+        const read = (courseId: string, rolename: CourseRole) =>
+          baseQuery({
+            url: instructor(courseId, "list_course_role_members"),
+            method: "POST",
+            body: form({ rolename }),
+          });
+        const answers = await Promise.all(
+          courseIds.map((id) => Promise.all([read(id, "instructor"), read(id, "staff")])),
+        );
+        const failed = answers.flat().find((a) => a.error);
+        if (failed?.error) return { error: failed.error };
+        const list = (a: { data?: unknown }, rolename: CourseRole) =>
+          roleMembers((a.data ?? {}) as Record<string, unknown>, rolename);
+        return {
+          data: courseIds.flatMap((courseId, i) => {
+            const role = taughtRole(
+              username,
+              list(answers[i][0], "instructor"),
+              list(answers[i][1], "staff"),
+            );
+            return role ? [{ courseId, role }] : [];
+          }),
+        };
+      },
+      providesTags: (_r, _e, a) =>
+        a.courseIds.flatMap((id) => [
+          { type: "RoleMembers" as const, id: `${id}:staff` },
+          { type: "RoleMembers" as const, id: `${id}:instructor` },
+        ]),
+    }),
     /** Assign or remove a teacher; "allow" also enrolls the user. */
     modifyAccess: b.mutation<
       ModifyAccessResponse,
@@ -236,10 +275,16 @@ export const lmsApi = createApi({
       }),
       invalidatesTags: (_r, _e, a) => [{ type: "Schedules", id: a.courseId }],
     }),
-    emailSchedules: b.query<unknown[], string>({
-      query: (courseId) => `/api/instructor_task/v1/schedules/${courseId}/bulk_email/`,
-      transformResponse: (r: unknown[] | { results?: unknown[] }) =>
-        Array.isArray(r) ? r : (r.results ?? []),
+    /** A course's scheduled emails, every page. */
+    emailSchedules: b.query<ScheduledEmail[], string>({
+      queryFn: (courseId, _api, _extra, baseQuery) =>
+        readAll(
+          (i) =>
+            baseQuery(
+              `/api/instructor_task/v1/schedules/${courseId}/bulk_email/${qs({ page: i + 1 })}`,
+            ),
+          (body) => resultsPage<ScheduledEmail>(body),
+        ),
       providesTags: (_r, _e, id) => [{ type: "Schedules", id }],
     }),
     instructorTasks: b.query<InstructorTask[], string>({
@@ -302,6 +347,7 @@ export const {
   useRosterQuery,
   useRosterCsvMutation,
   useRoleMembersQuery,
+  useCoursesTaughtQuery,
   useModifyAccessMutation,
   useRegisterAndEnrollMutation,
   useUserEnrollmentsQuery,

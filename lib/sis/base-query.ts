@@ -20,8 +20,8 @@ import { sampleResponse } from "./sample/respond";
  * A stale tab whose URL names another platform than the session is sent
  * home before anything is sent; a 401 signs the user in again; a 429 is
  * retried twice after the wait the backend names. On the community platform
- * nothing is sent: reads answer from the sample school and a write opens the
- * upgrade dialog (/iblai-vibe-house-journeys).
+ * nothing is sent: reads answer from the sample school (a 404 where it holds
+ * nothing) and a write opens the upgrade dialog (/iblai-vibe-house-journeys).
  */
 export function makeBaseQuery(
   baseUrl: string,
@@ -53,6 +53,8 @@ export function makeBaseQuery(
         const request = typeof args === "string" ? { url: args } : args;
         const data = sampleResponse(request.method ?? "GET", request.url, request.body);
         if (data !== undefined) return { data };
+        // A read the sample lacks is a record it doesn't hold: a failed read, never the upgrade (D-21).
+        if (api.type === "query") return { error: { status: 404, detail: "" } };
         api.dispatch(setOpenPricingModal(true));
         return { error: { status: "SAMPLE", detail: "" } };
       }

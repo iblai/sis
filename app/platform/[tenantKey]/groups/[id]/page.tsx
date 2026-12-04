@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useDispatch } from "react-redux";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -22,8 +23,10 @@ import { useIsLiveAdmin } from "@/components/sis/admin-mode";
 import { GroupDialog } from "@/components/sis/groups/group-dialog";
 import { PageGate } from "@/components/sis/page-gate";
 import { useSession } from "@/hooks/use-session";
+import { useSisMetadata } from "@/hooks/use-sis-metadata";
 import { useToastError } from "@/hooks/use-toast-error";
 import {
+  sisApi,
   useDeleteUserGroupMutation,
   useLazyPlatformUsersQuery,
   useUpdateUserGroupMutation,
@@ -31,9 +34,11 @@ import {
 } from "@/lib/sis/api";
 import { blockingUserId } from "@/lib/sis/errors";
 import { displayName } from "@/lib/sis/format";
-import type { PlatformUser } from "@/lib/sis/types";
+import { parseNames, planAddMany } from "@/lib/sis/groups";
+import type { GroupUser, PlatformUser } from "@/lib/sis/types";
+import type { IblaiAppDispatch } from "@/store/iblai-store";
 
-/** One group: its members (`users_to_set` replaces the whole list), bulk add by username, announce, delete. */
+/** One group: its members (`users_to_set` replaces the whole list, read again before each change), Add Many, announce, delete. */
 export default function GroupPage() {
   const t = useTranslations("groups.detail");
   const tn = useTranslations("nav");
@@ -47,15 +52,21 @@ export default function GroupPage() {
   const toastError = useToastError();
   const group = useUserGroupQuery(id, { skip: !valid });
   const missing = !valid || isNotFound(group.error);
-  const [update, updateState] = useUpdateUserGroupMutation();
+  const [update] = useUpdateUserGroupMutation();
   const [remove, removeState] = useDeleteUserGroupMutation();
   const [search] = useLazyPlatformUsersQuery();
+  const dispatch = useDispatch<IblaiAppDispatch>();
+  const { meta } = useSisMetadata();
   const [picked, setPicked] = useState<PlatformUser | null>(null);
   const [bulk, setBulk] = useState("");
-  const [bulkBusy, setBulkBusy] = useState(false);
+  // One change at a time: Add, Add All and ✕ each wait for the one in flight (D-119).
+  const [busy, setBusy] = useState<"add" | "bulk" | "remove" | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // No member list means none can be written: the page offers no change (D-18).
+  const membersRead = Array.isArray(group.data?.users);
   const users = group.data?.users ?? [];
+  const cohortOf = meta?.gradeLevels.find((l) => l.groupId === id);
   useBreadcrumbs(
     missing
       ? [{ label: tn("groups"), href: href("/groups") }]
@@ -65,49 +76,100 @@ export default function GroupPage() {
         ],
   );
 
-  const setMembers = async (ids: number[], message: string) => {
+  /** Reads the members again, then writes them with this admin's change only; false when it failed. */
+  const change = async (
+    kind: "add" | "bulk" | "remove",
+    edit: (members: GroupUser[]) => number[] | null,
+    message: () => string,
+  ): Promise<boolean> => {
+    setBusy(kind);
+    let members: GroupUser[] = [];
     try {
+      const fresh = await dispatch(
+        sisApi.endpoints.userGroup.initiate(id, { forceRefetch: true, subscribe: false }),
+      ).unwrap();
+      if (!Array.isArray(fresh.users)) throw new Error(t("membersFailed"));
+      members = fresh.users;
+      const ids = edit(members);
+      if (!ids) return true;
       await update({ id, body: { users_to_set: ids } }).unwrap();
-      toast.success(message);
+      toast.success(message());
+      return true;
     } catch (err) {
       // A member who has left the platform blocks every change: name them (D-82).
-      const left = users.find((u) => u.id === blockingUserId(err));
+      const left = members.find((u) => u.id === blockingUserId(err));
       if (left) toast.error(t("memberLeft", { name: displayName(left) }));
+      else if (err instanceof Error) toast.error(err.message);
       else toastError(err);
+      return false;
+    } finally {
+      setBusy(null);
     }
   };
   const add = async () => {
     if (!picked) return;
-    await setMembers(
-      [...new Set([...users.map((u) => u.id), picked.user_id])],
-      t("added", { name: displayName(picked) }),
+    const name = displayName(picked);
+    const done = await change(
+      "add",
+      (members) => {
+        if (members.some((u) => u.id === picked.user_id)) {
+          toast.message(t("alreadyAdded", { name }));
+          return null;
+        }
+        return [...members.map((u) => u.id), picked.user_id];
+      },
+      () => t("added", { name }),
     );
-    setPicked(null);
+    // The pick stays after a failure (D-16).
+    if (done) setPicked(null);
   };
+  const removeMember = (member: GroupUser) =>
+    void change(
+      "remove",
+      (members) =>
+        members.some((u) => u.id === member.id)
+          ? members.filter((u) => u.id !== member.id).map((u) => u.id)
+          : null,
+      () => t("removed"),
+    );
   const addBulk = async () => {
-    const names = bulk
-      .split(/[\s,;]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const names = parseNames(bulk);
     if (!names.length) return;
-    setBulkBusy(true);
-    const ids = new Set(users.map((u) => u.id));
-    const missing: string[] = [];
+    setBusy("bulk");
+    const found: Record<string, PlatformUser[]> = {};
     try {
       for (const name of names) {
-        const res = await search({ platformKey: tenantKey, query: name, page_size: 5 }).unwrap();
-        const hit = res.results.find((u) => u.username === name || u.email === name);
-        if (hit) ids.add(hit.user_id);
-        else missing.push(name);
+        found[name] = (
+          await search({ platformKey: tenantKey, query: name, page_size: 100 }).unwrap()
+        ).results;
       }
-      await setMembers([...ids], t("bulkAdded", { count: names.length - missing.length }));
-      if (missing.length) toast.message(t("bulkMissing", { names: missing.join(", ") }));
-      setBulk("");
     } catch (err) {
       toastError(err);
-    } finally {
-      setBulkBusy(false);
+      setBusy(null);
+      return;
     }
+    let plan = planAddMany(names, found, []);
+    const done = await change(
+      "bulk",
+      (members) => {
+        plan = planAddMany(
+          names,
+          found,
+          members.map((u) => u.id),
+        );
+        // Nothing is saved when nobody joins (D-17).
+        return plan.joins.length
+          ? [...members.map((u) => u.id), ...plan.joins.map((u) => u.user_id)]
+          : null;
+      },
+      () => t("bulkAdded", { count: plan.joins.length }),
+    );
+    if (!done) return;
+    if (plan.already.length)
+      toast.message(t("bulkAlreadyAdded", { names: plan.already.map(displayName).join(", ") }));
+    if (plan.missing.length) toast.message(t("bulkMissing", { names: plan.missing.join(", ") }));
+    // Only the names nobody matched stay in the box (D-98).
+    setBulk(plan.missing.join("\n"));
   };
   const confirmDelete = async () => {
     try {
@@ -163,6 +225,12 @@ export default function GroupPage() {
           <section className="overflow-hidden rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
             {group.error ? (
               <LoadError error={group.error} />
+            ) : group.data && !membersRead ? (
+              <LoadError
+                error={null}
+                title={t("membersFailed")}
+                retry={() => void group.refetch()}
+              />
             ) : users.length === 0 ? (
               <EmptyState
                 icon={<UsersRound strokeWidth={1.75} />}
@@ -187,13 +255,8 @@ export default function GroupPage() {
                       <Button
                         variant="ghost"
                         size="icon-xs"
-                        disabled={updateState.isLoading}
-                        onClick={() =>
-                          void setMembers(
-                            users.filter((x) => x.id !== u.id).map((x) => x.id),
-                            t("removed"),
-                          )
-                        }
+                        disabled={!!busy}
+                        onClick={() => removeMember(u)}
                         aria-label={tc("remove")}
                       >
                         <X />
@@ -205,7 +268,7 @@ export default function GroupPage() {
             )}
           </section>
           {/* Writes replace the whole member list: none without the list they start from. */}
-          {isLiveAdmin && group.data ? (
+          {isLiveAdmin && membersRead ? (
             <div className="space-y-4">
               <section className="space-y-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
                 <h2 className="text-sm font-semibold text-gray-900">{t("addMember")}</h2>
@@ -218,12 +281,12 @@ export default function GroupPage() {
                 <Button
                   size="sm"
                   className="ibl-button-primary"
-                  disabled={!picked || updateState.isLoading}
+                  disabled={!picked || !!busy}
                   onClick={() => void add()}
                 >
                   <Plus data-icon="inline-start" /> {t("add")}
                 </Button>
-                <StillWaiting busy={updateState.isLoading && !bulkBusy} />
+                <StillWaiting busy={busy === "add" || busy === "remove"} />
               </section>
               <section className="space-y-2 rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white p-4">
                 <h2 className="text-sm font-semibold text-gray-900">{t("bulkTitle")}</h2>
@@ -232,19 +295,20 @@ export default function GroupPage() {
                   value={bulk}
                   onChange={(e) => setBulk(e.target.value)}
                   rows={4}
+                  aria-label={t("bulkTitle")}
                   className="font-mono text-xs"
                   placeholder={"ada\ngrace@example.org"}
                 />
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!bulk.trim() || bulkBusy}
+                  disabled={!bulk.trim() || !!busy}
                   onClick={() => void addBulk()}
                 >
-                  {bulkBusy ? <Spinner size="sm" className="size-4 text-current" /> : null}
+                  {busy === "bulk" ? <Spinner size="sm" className="size-4 text-current" /> : null}
                   {t("bulkAdd")}
                 </Button>
-                <StillWaiting busy={bulkBusy} />
+                <StillWaiting busy={busy === "bulk"} />
               </section>
             </div>
           ) : null}
@@ -262,7 +326,11 @@ export default function GroupPage() {
         open={deleteOpen}
         onOpenChange={setDeleteOpen}
         title={t("deleteTitle", { name: group.data?.name ?? "" })}
-        description={t("deleteBody")}
+        description={
+          cohortOf
+            ? `${t("deleteBody")} ${t("cohortWarning", { name: cohortOf.name })}`
+            : t("deleteBody")
+        }
         confirmLabel={tc("delete")}
         destructive
         loading={removeState.isLoading}

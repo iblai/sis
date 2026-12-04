@@ -9,12 +9,14 @@ export default defineConfig({
       provider: "v8",
       // The pure modules the unit tests own; components and the API slices are exercised by e2e.
       include: [
+        "lib/sis/credentials.ts",
         "lib/sis/csv.ts",
         "lib/sis/dates.ts",
         "lib/sis/demographics.ts",
         "lib/sis/errors.ts",
         "lib/sis/format.ts",
         "lib/sis/gate.ts",
+        "lib/sis/groups.ts",
         "lib/sis/guardians.ts",
         "lib/sis/grades.ts",
         "lib/sis/iso.ts",
@@ -23,6 +25,7 @@ export default defineConfig({
         "lib/sis/paging.ts",
         "lib/sis/permissions.ts",
         "lib/sis/qs.ts",
+        "lib/sis/reports.ts",
         "lib/sis/roles.ts",
         "lib/sis/sample/respond.ts",
         "lib/sis/sample/school.ts",

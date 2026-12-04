@@ -28,6 +28,9 @@ const AUTH_DIR = path.resolve(__dirname, "../../playwright/.auth");
 const SHEET = '[data-sidebar="sidebar"][data-mobile="true"]';
 /** The inbox's two panes start off the content line until the paired SDK release (T129). */
 const INBOX_GAP = "T129: the inbox starts off the content line";
+/** The SDK inbox's own description, with an ASCII apostrophe until the paired SDK release (T190). */
+const INBOX_INTRO =
+  "View and manage your notifications. Browse through your inbox, mark notifications as read, and send new notifications if you're an administrator.";
 
 /** Every page an admin opens, with its heading; a record, a course and a group from the seed. */
 function adminRoutes(): [string, RegExp][] {
@@ -66,6 +69,11 @@ const ADDRESS_DIALOGS: [string, RegExp][] = [
 ];
 
 const sdkGapOf = (route: string) => (route === "/notifications" ? INBOX_GAP : undefined);
+/** The SDK's invitations table scrolls sideways at phone width in a frame nothing in it can focus (T191). */
+const INVITES_GAP = {
+  sdkGap: "T191: the invitations table's frame takes no focus",
+  axeExclude: '[role="dialog"] .rounded-lg.overflow-x-auto.dark\\:bg-gray-800',
+};
 
 /** The ⌘K palette, open, and its accessibility checked. */
 async function checkPalette(page: Page) {
@@ -113,12 +121,20 @@ async function expectSisWording(page: Page, where: string) {
   const ascii = await page
     .locator("main")
     .first()
-    .evaluate((el) => (el as HTMLElement).innerText.match(/\w'\w/g) ?? []);
-  expect(ascii, `${where}: an ASCII apostrophe`).toEqual([]);
-  // Labels the SIS writes: tabs and card headings, each word capitalised but for short joining words.
+    .evaluate((el, intro) => {
+      const text = (el as HTMLElement).innerText;
+      return { found: text.split(intro).join("").match(/\w'\w/g) ?? [], sdk: text.includes(intro) };
+    }, INBOX_INTRO);
+  if (ascii.sdk)
+    test.info().annotations.push({ type: "sdk-gap", description: "T190: the inbox's description" });
+  expect(ascii.found, `${where}: an ASCII apostrophe`).toEqual([]);
+  // Labels the SIS writes: tabs and card headings, each word capitalised but for short joining words;
+  // an empty state's sentence ("No guardians yet.") is not a label.
   const labels = await page
     .locator("main [role='tab'], main h2")
-    .evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.trim()).filter(Boolean));
+    .evaluateAll((els) =>
+      els.map((e) => (e as HTMLElement).innerText.trim()).filter((t) => t && !/[.!?]$/.test(t)),
+    );
   const small = new Set(["a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "by", "at"]);
   const notTitle = labels.filter((label) =>
     label
@@ -189,7 +205,8 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       await page.setViewportSize({ width, height: 800 });
       for (const [route, heading] of adminRoutes())
         await open(page, route, heading, { sdkGap: sdkGapOf(route) });
-      for (const [route, dialog] of ADDRESS_DIALOGS) await open(page, route, { dialog });
+      for (const [route, dialog] of ADDRESS_DIALOGS)
+        await open(page, route, { dialog }, route.endsWith("?invite=1") ? INVITES_GAP : {});
       await open(page, "/groups", /^Groups\b/);
       await checkPalette(page);
       await openBare(
