@@ -154,12 +154,14 @@ export type MembershipView =
   | { show: "loading" }
   | { show: "error" }
   | { show: "preview"; preview: string; own: string }
-  | { show: "platform"; requested: string };
+  | { show: "platform"; requested: string }
+  | { show: "redirect"; to: string };
 
 /**
  * The person's memberships, read fresh, decide what the app shows (D-50, research R10): the
  * loading indicator until the list is read, a load error when it can't be — never "no access",
- * never a sign-out — the preview of a platform in the address they don't hold, else the platform
+ * never a sign-out — their own platform instead of the community one when they hold another, the
+ * preview of a platform in the address they don't hold, else the platform
  * to hand the SDK's provider, always one the list holds, so it never joins anyone from a link.
  */
 export function membershipView({
@@ -181,6 +183,8 @@ export function membershipView({
     (stored && stored !== main && held.some((t) => t.key === stored)
       ? stored
       : held.find((t) => t.key && t.key !== main)?.key) ?? main;
+  // The community platform is only for someone who holds nothing else (AUTH-12).
+  if (routeTenant === main && own !== main) return { show: "redirect", to: own };
   if (routeTenant && !held.some((t) => t.key === routeTenant)) {
     return { show: "preview", preview: routeTenant, own };
   }

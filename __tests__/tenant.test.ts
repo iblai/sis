@@ -297,4 +297,13 @@ describe("membershipView", () => {
     expect(view("", "gone")).toEqual({ show: "platform", requested: "acme" });
     expect(view("", "", [{ key: "main" }])).toEqual({ show: "platform", requested: "main" });
   });
+
+  it("sends someone holding another platform from the community one to their own (AUTH-12)", async () => {
+    const { membershipView } = await loadTenant();
+    const view = (stored: string, list = held) =>
+      membershipView({ status: "ok", routeTenant: "main", held: list, stored });
+    expect(view("globex")).toEqual({ show: "redirect", to: "globex" });
+    expect(view("main")).toEqual({ show: "redirect", to: "acme" });
+    expect(view("", [{ key: "main" }])).toEqual({ show: "platform", requested: "main" });
+  });
 });

@@ -1,17 +1,17 @@
 <!--
 Sync Impact Report
-Version change: 7.0.0 → 7.0.1 (PATCH: two wordings clarified; no principle added, removed or
-redefined)
+Version change: 7.0.1 → 7.1.0 (MINOR: Principle II materially expanded; no principle added,
+removed or redefined)
 Modified principles:
-  V. English for Now, One Vocabulary: names the browser gives for codes (countries, languages)
-     and the dates and numbers it formats are data, not strings needing an `en` key
-  VII. Saves Are Exact: "an end after its start" now reads "an end not before its start"
+  II. Existing Endpoints Only: now binds every functionality (page, read, write, action, report,
+      message, export, import), not only records, to endpoints in production on the DM, the LMS
+      or Studio; a functionality no existing endpoint serves goes under "Waiting on the Platform"
 Added sections: none
 Removed sections: none
-Approved by the maintainer on 2026-12-03 (spec 001, `checklists/review-additions.md` CHK020 and
-  CHK039)
+Approved by the maintainer on 2026-12-05
 Deferred placeholders: none
-Follow-up: none; spec 001 already reads this way (FR-060; data-model.md, People)
+Follow-up: none required; spec 001's FR-003/FR-004 and the README already keep gaps under
+  Waiting on the Platform
 -->
 
 # SIS Constitution
@@ -58,6 +58,10 @@ slowly, when everything else it shows had answered in under one.
 
 ### II. Existing Endpoints Only
 
+- Every functionality of the SIS — every page, read, write, action, report, message, export and
+  import, not only records — MUST be built on endpoints already in production on the DM, the
+  LMS or Studio. A functionality no existing endpoint serves is not built: it goes under
+  "Waiting on the Platform" in the feature's spec.
 - Every record MUST live on the ibl.ai platform (the DM, the LMS, Studio) and MUST be read and
   written through endpoints that are in production. The SIS MUST NOT add a database, an
   endpoint of its own, or a new DM or LMS route.
@@ -245,4 +249,4 @@ record someone trusts that the platform doesn't hold.
 - Runtime guidance: the workspace `CLAUDE.md` files and the knowledge base
   (`smooth find -p sis <term>`), which holds the first SIS's lessons.
 
-**Version**: 7.0.1 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-03
+**Version**: 7.1.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05

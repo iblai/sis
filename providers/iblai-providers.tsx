@@ -19,7 +19,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Provider as ReduxProvider, useDispatch } from "react-redux";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import { initializeDataLayer, useUserPlatformsQuery } from "@iblai/iblai-js/data-layer";
 import {
   AuthProvider,
@@ -41,7 +41,13 @@ import { OrganizationPreview } from "@/components/house/organization-preview";
 import { iblaiStore } from "@/store/iblai-store";
 import { LocalStorageService } from "@/lib/iblai/storage-service";
 import config from "@/lib/iblai/config";
-import { membershipView, readStoredTenantKey, readTenants, readUsername } from "@/lib/iblai/tenant";
+import {
+  membershipView,
+  readStoredTenantKey,
+  readTenants,
+  readUsername,
+  tenantHref,
+} from "@/lib/iblai/tenant";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
 import { signIn, switchPlatform } from "@/lib/iblai/sign-in";
 
@@ -63,6 +69,7 @@ const REAUTH_WITHOUT_PLATFORM = "sis_reauth_without_platform";
 
 function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/";
+  const router = useRouter();
   const params = useParams<{ tenantKey?: string }>();
   const dispatch = useDispatch();
   const routeTenant = params?.tenantKey ? decodeURIComponent(params.tenantKey) : "";
@@ -151,8 +158,19 @@ function Providers({ children }: { children: ReactNode }) {
     typeof window !== "undefined" &&
     !/^(localhost|127\.0\.0\.1|\[::1\])$|\.iblai\.me$/.test(window.location.hostname);
 
+  // Someone holding another platform leaves the community one for theirs, on the same page.
+  const redirectTo = view.show === "redirect" ? view.to : "";
+  useEffect(() => {
+    if (!redirectTo) return;
+    const rest = pathname.replace(/^\/platform\/[^/]+/, "");
+    router.replace(
+      `${tenantHref(redirectTo, rest)}${window.location.search}${window.location.hash}`,
+    );
+  }, [redirectTo, pathname, router]);
+
   const LOADING = <LoadingScreen />;
-  if (!isInitialized || !mounted || view.show === "loading") return LOADING;
+  if (!isInitialized || !mounted || view.show === "loading" || view.show === "redirect")
+    return LOADING;
   if (view.show === "error") {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--sidebar-bg,#fafbfc)] p-8">
