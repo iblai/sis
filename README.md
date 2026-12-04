@@ -340,6 +340,10 @@ ibl.ai/sis writes no endpoint of its own. The features that wait for a change in
 - `ALLOW_AUTOMATED_SIGNUPS` is whatever the platform was created with; the probe proves it.
 - A `CsrfExemptDomain` row for the SIS origin only matters for embedding the instructor dashboard. The JWT query-param middleware is not a shortcut for Drop: it never exempts CSRF and puts tokens in URLs.
 
+**Wording the DM sends**
+
+- The `SPEND_CAP_ALERT` description, which the Alerts tab shows as is, says "a tenant's" with an ASCII apostrophe; "a platform’s" would match the SIS's wording, and LANG-08 annotates it until then.
+
 ---
 
 ## Testing

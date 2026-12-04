@@ -28,9 +28,20 @@ const AUTH_DIR = path.resolve(__dirname, "../../playwright/.auth");
 const SHEET = '[data-sidebar="sidebar"][data-mobile="true"]';
 /** The inbox's two panes start off the content line until the paired SDK release (T129). */
 const INBOX_GAP = "T129: the inbox starts off the content line";
-/** The SDK inbox's own description, with an ASCII apostrophe until the paired SDK release (T190). */
-const INBOX_INTRO =
-  "View and manage your notifications. Browse through your inbox, mark notifications as read, and send new notifications if you're an administrator.";
+/** Sentences the SIS doesn't write, each with the annotation that says so while it is on the page. */
+const FOREIGN: [string, { type: string; description: string }][] = [
+  [
+    "View and manage your notifications. Browse through your inbox, mark notifications as read, and send new notifications if you're an administrator.",
+    { type: "sdk-gap", description: "T190: the inbox's description" },
+  ],
+  [
+    "Notifies platform admins when a tenant's LLM spend approaches its configured cap.",
+    {
+      type: "platform-gap",
+      description: "the DM's spend-cap alert description",
+    },
+  ],
+];
 
 /** Every page an admin opens, with its heading; a record, a course and a group from the seed. */
 function adminRoutes(): [string, RegExp][] {
@@ -95,7 +106,10 @@ async function openBare(page: Page, url: string, shows: Locator) {
 
 /** The sidebar sheet, open once its animation settles (a toggle right after a row navigated can be swallowed). */
 async function openSheet(page: Page) {
-  const toggle = page.getByRole("button", { name: "Toggle Sidebar", exact: true });
+  const toggle = page.getByRole("button", {
+    name: "Toggle Sidebar",
+    exact: true,
+  });
   const settled = (sel: string) => {
     const el = document.querySelector(sel);
     return !!el && el.getAttribute("data-state") === "open" && el.getAnimations().length === 0;
@@ -113,20 +127,22 @@ async function openSheet(page: Page) {
 /** What the SIS itself says on the page breaks none of LANG-08's wording rules. */
 async function expectSisWording(page: Page, where: string) {
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  const banned = await page.evaluate(() => {
-    const text = document.body.innerText;
+  const sentences = FOREIGN.map(([sentence]) => sentence);
+  const banned = await page.evaluate((foreign) => {
+    const text = foreign.reduce((t, s) => t.split(s).join(""), document.body.innerText);
     return text.match(/\b(tenants?|pupils?|sections?|class periods?|skills ai)\b/gi) ?? [];
-  });
+  }, sentences);
   expect(banned, `${where}: a banned word`).toEqual([]);
   const ascii = await page
     .locator("main")
     .first()
-    .evaluate((el, intro) => {
+    .evaluate((el, foreign) => {
       const text = (el as HTMLElement).innerText;
-      return { found: text.split(intro).join("").match(/\w'\w/g) ?? [], sdk: text.includes(intro) };
-    }, INBOX_INTRO);
-  if (ascii.sdk)
-    test.info().annotations.push({ type: "sdk-gap", description: "T190: the inbox's description" });
+      const found = foreign.reduce((t, s) => t.split(s).join(""), text).match(/\w'\w/g) ?? [];
+      return { found, shown: foreign.filter((s) => text.includes(s)) };
+    }, sentences);
+  for (const [sentence, note] of FOREIGN)
+    if (ascii.shown.includes(sentence)) test.info().annotations.push(note);
   expect(ascii.found, `${where}: an ASCII apostrophe`).toEqual([]);
   // Labels the SIS writes: tabs and card headings, each word capitalised but for short joining words;
   // an empty state's sentence ("No guardians yet.") is not a label.
@@ -386,9 +402,9 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
     // The course's Grading Policy names every input it draws, row by row.
     skipUnless(seed, "the seed (e2e/auth.setup.ts)");
     await open(page, `/courses/${encodeURIComponent(seed!.courseId)}?tab=settings`);
-    const grading = page
-      .locator("section")
-      .filter({ has: page.getByRole("heading", { name: /^Grading Policy\b/ }) });
+    const grading = page.locator("section").filter({
+      has: page.getByRole("heading", { name: /^Grading Policy\b/ }),
+    });
     await expect(
       grading.getByRole("textbox").or(grading.getByRole("spinbutton")).first(),
     ).toBeVisible({
@@ -457,10 +473,16 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       ).find((i: { name: string }) => i.name === "dm_token")?.value as string;
     };
     const admin = await playwright.request.newContext({
-      extraHTTPHeaders: { Authorization: `Token ${tokenOf("user-setup-chromium.json")}` },
+      extraHTTPHeaders: {
+        Authorization: `Token ${tokenOf("user-setup-chromium.json")}`,
+      },
     });
     const made = await admin.post(`${dm}/api/core/user-groups/`, {
-      data: { platform_key: key, name: `E2E A11Y-03 ${stamp}`, description: "" },
+      data: {
+        platform_key: key,
+        name: `E2E A11Y-03 ${stamp}`,
+        description: "",
+      },
     });
     expect(made.ok(), `${made.status()} the group to delete`).toBe(true);
     const group = (await made.json()) as { id: number };
@@ -502,7 +524,9 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
     await expect(row).toBeVisible({ timeout: 30_000 });
     await tabTo(page, row);
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`/students/${STUDENT}`), { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/students/${STUDENT}`), {
+      timeout: 30_000,
+    });
     await ready(page);
     // The record's tabs by arrow keys.
     const tabs = page.getByRole("tab");
@@ -553,7 +577,9 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       ["/setup", "Setup"],
       ["/notifications", "Notifications"],
     ] as const) {
-      await open(page, route, new RegExp(`^${heading}\\b`), { sdkGap: sdkGapOf(route) });
+      await open(page, route, new RegExp(`^${heading}\\b`), {
+        sdkGap: sdkGapOf(route),
+      });
       await expect(page).toHaveTitle(`${heading} · ibl.ai/sis`);
     }
     if (STUDENT) {
@@ -565,7 +591,9 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       // While the course's name loads, the tab reads its section.
       const release = await holdBack(page, SCHOOL_DATA);
       await page.goto(`${appHost}/courses/${encodeURIComponent(seed.courseId)}`);
-      await expect(page).toHaveTitle("Courses · ibl.ai/sis", { timeout: 30_000 });
+      await expect(page).toHaveTitle("Courses · ibl.ai/sis", {
+        timeout: 30_000,
+      });
       release();
       await ready(page);
       const name = (await page.getByRole("heading", { level: 1 }).first().textContent())!.trim();
@@ -574,10 +602,14 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
     await open(page, `/students/zz-nobody-${stamp}`, /Student Not Found/);
     await expect(page).toHaveTitle("Student Not Found · ibl.ai/sis");
     await page.goto(`${appHost}/platform/e2e-nowhere-${stamp}`);
-    await expect(page.getByTestId("organization-preview")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("organization-preview")).toBeVisible({
+      timeout: 60_000,
+    });
     await expect(page).toHaveTitle(`e2e-nowhere-${stamp} · ibl.ai/sis`);
     await page.goto(`${appHost}/error/404`);
-    await expect(page).toHaveTitle("Error 404 · ibl.ai/sis", { timeout: 30_000 });
+    await expect(page).toHaveTitle("Error 404 · ibl.ai/sis", {
+      timeout: 30_000,
+    });
   });
 
   test("A11Y-06 · the SIS's own avatars cut initials in whole characters, an emoji or a combined letter included", async ({

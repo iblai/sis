@@ -229,8 +229,6 @@ describe("sampleResponse — the LMS and Studio reads", () => {
     expect(
       get(`/api/contentstore/v1/course_grading/${first.key}`).course_details.graders,
     ).toHaveLength(3);
-    expect(get(`/api/ibl/manage/course/?course_key=${enc(first.key)}`).course_key).toBe(first.key);
-    expect(get("/api/ibl/manage/course/?course_key=nope")).toBeUndefined();
   });
 
   it("answers the instructor API's POST reads: the roster and a role's members", () => {

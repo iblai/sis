@@ -931,18 +931,6 @@ export function sampleResponse(
     }
     if ((m = path.match(/^\/api\/contentstore\/v1\/course_grading\/(.+)$/)))
       return courseIn(m[1]) && courseGrading();
-    if (path === "/api/ibl/manage/course/") {
-      const c = courseByKey(q.get("course_key") ?? "");
-      return (
-        c && {
-          course_key: c.key,
-          org: SAMPLE_ORG,
-          number: c.number,
-          run: c.run,
-          display_name: c.name,
-        }
-      );
-    }
     return undefined;
   }
 

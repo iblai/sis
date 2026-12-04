@@ -30,10 +30,8 @@ import type {
   GradebookParams,
   GradebookResponse,
   GradingInfo,
-  LmsAccount,
   LmsEnrollment,
   ModifyAccessResponse,
-  OrgRole,
   Progress,
   RoleMembersResponse,
   RosterResponse,
@@ -90,7 +88,6 @@ export const lmsApi = createApi({
     "History",
     "Schedules",
     "Tasks",
-    "Roles",
   ],
   keepUnusedDataFor: 60,
   refetchOnReconnect: true,
@@ -319,25 +316,6 @@ export const lmsApi = createApi({
         body: form(fields),
       }),
     }),
-    /** The caller's own LMS roles (global staff may read others'). */
-    myRoles: b.query<unknown, string>({
-      query: (username) => `/api/ibl/users/manage/roles/${qs({ username })}`,
-      providesTags: ["Roles"],
-    }),
-    /** Make a teacher (`org-staff`) or an admin (`org-instructor`) on the platform's org. */
-    setOrgRole: b.mutation<
-      unknown,
-      { username: string; role: OrgRole; org: string; active: boolean }
-    >({
-      query: (body) => ({ url: "/api/ibl/users/manage/roles/", method: "POST", body }),
-      invalidatesTags: ["Roles"],
-    }),
-    accounts: b.query<LmsAccount[], string[]>({
-      query: (usernames) => `/api/user/v1/accounts${qs({ username: usernames.join(",") })}`,
-    }),
-    me: b.query<LmsAccount, void>({
-      query: () => "/api/user/v1/me",
-    }),
   }),
 });
 
@@ -362,8 +340,4 @@ export const {
   useInstructorReportsQuery,
   useStartCertificateGenerationMutation,
   useChangeDueDateMutation,
-  useMyRolesQuery,
-  useSetOrgRoleMutation,
-  useAccountsQuery,
-  useMeQuery,
 } = lmsApi;

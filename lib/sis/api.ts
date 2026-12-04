@@ -28,7 +28,6 @@ import type {
   Demographics,
   DemographicsResponse,
   DemographicsWrite,
-  DmEnrollment,
   FieldDefinition,
   FieldDefinitionWrite,
   GroupUser,
@@ -378,27 +377,6 @@ export const sisApi = createApi({
         { type: "Enrollment", id: LIST },
       ],
     }),
-    bulkCourseInvitations: b.mutation<
-      { successes: unknown[]; error_codes: unknown[] },
-      { platformKey: string; invitation_data: CourseInvitationCreate[] }
-    >({
-      query: ({ platformKey, invitation_data }) => ({
-        url: "/api/catalog/invitations/course/bulk/",
-        method: "POST",
-        body: { platform_key: platformKey, invitation_data },
-      }),
-      invalidatesTags: [
-        { type: "CourseInvitation", id: LIST },
-        { type: "Enrollment", id: LIST },
-      ],
-    }),
-    myEnrollments: b.query<DmEnrollment[], { platformKey: string; username: string }>({
-      query: ({ platformKey, username }) =>
-        `/api/catalog/enrollment/courses/search/${qs({ platform_key: platformKey, username, page_size: 100 })}`,
-      transformResponse: (r: DmEnrollment[] | { results?: DmEnrollment[] }) =>
-        Array.isArray(r) ? r : (r.results ?? []),
-      providesTags: [{ type: "Enrollment", id: LIST }],
-    }),
 
     // ------------------------------------------------------------- guardians
     watchedGroups: b.query<
@@ -745,8 +723,6 @@ export const {
   usePlatformInvitationsQuery,
   useCourseInvitationsQuery,
   useCreateCourseInvitationMutation,
-  useBulkCourseInvitationsMutation,
-  useMyEnrollmentsQuery,
   useWatchedGroupsQuery,
   useAllWatchedGroupsQuery,
   useUpdateWatcherMutation,

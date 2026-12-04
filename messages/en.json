@@ -16,7 +16,7 @@
     "empty": "Empty",
     "errorForbidden": "You don’t have permission to do that",
     "errorGeneric": "Something went wrong",
-    "errorLoadTitle": "Couldn’t load this",
+    "errorLoadTitle": "Couldn’t load this.",
     "errorNetwork": "No connection to the server.",
     "errorNetworkUnseen": "No connection to the server. It may have been sent: check before sending again.",
     "errorTimeout": "The platform didn’t answer in time.",

@@ -93,8 +93,12 @@ export function platformOf(page: Page) {
 
 /** The page is painted: the h1 is visible and every PageGate has settled. */
 export async function ready(page: Page, h1: RegExp | string = /./) {
-  await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole("status", { name: "Loading…" })).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByRole("heading", { level: 1, name: h1 })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByRole("status", { name: "Loading…" })).toHaveCount(0, {
+    timeout: 60_000,
+  });
 }
 
 /** Pages a journey slows on purpose (FR-053, ERR-03's waits): SC-009's report leaves their loads out. */
@@ -120,7 +124,9 @@ export async function open(
   const started = Date.now();
   await page.goto(`${appHost}${path}`);
   if (!OUTSIDE_PLATFORM.test(path))
-    await page.waitForURL((url) => /\/platform\/[^/]+/.test(url.pathname), { timeout: 30_000 });
+    await page.waitForURL((url) => /\/platform\/[^/]+/.test(url.pathname), {
+      timeout: 30_000,
+    });
   const dialog = !(waitFor instanceof RegExp || typeof waitFor === "string");
   if (!dialog) await ready(page, waitFor);
   else {
@@ -274,13 +280,24 @@ export async function alignmentMisses(page: Page): Promise<string[]> {
           if (!painted || s.visibility === "hidden") continue;
           rect = el.getBoundingClientRect();
         }
-        if (rect.width <= 1 || rect.height <= 1 || rect.width >= area.width - 1) continue;
-        left = Math.min(left, rect.left);
-        right = Math.max(right, rect.right);
+        // What an `overflow` ancestor clips away isn't painted.
+        let { left: l, right: r } = rect;
+        for (let a = node.parentElement; a && a !== root.parentElement; a = a.parentElement) {
+          if (getComputedStyle(a).overflowX === "visible") continue;
+          const c = a.getBoundingClientRect();
+          l = Math.max(l, c.left);
+          r = Math.min(r, c.right);
+        }
+        if (r - l <= 1 || rect.height <= 1 || rect.width >= area.width - 1) continue;
+        left = Math.min(left, l);
+        right = Math.max(right, r);
       }
       return left === Infinity
         ? null
-        : { left: Math.round(left - area.left), right: Math.round(area.right - right) };
+        : {
+            left: Math.round(left - area.left),
+            right: Math.round(area.right - right),
+          };
     };
     const label = (el: Element) =>
       `${el.tagName.toLowerCase()}.${String(el.getAttribute("class")).split(" ").slice(0, 3).join(".")}`;
@@ -412,7 +429,9 @@ async function controls(page: Page) {
 export async function passwordSignIn(page: Page, email: string, password: string, from = appHost) {
   await page.goto(from, { waitUntil: "domcontentloaded", timeout: 30_000 });
   // AuthProvider sends a signed-out visitor to the login page.
-  await page.waitForURL((url) => !url.href.startsWith(appHost), { timeout: 60_000 });
+  await page.waitForURL((url) => !url.href.startsWith(appHost), {
+    timeout: 60_000,
+  });
 
   const passwordBox = page.locator(PASSWORD_FIELD).first();
   if (!(await visible(passwordBox, 5_000))) {
@@ -447,7 +466,9 @@ export async function passwordSignIn(page: Page, email: string, password: string
   }
 
   try {
-    await page.waitForURL((url) => url.href.startsWith(appHost), { timeout: 60_000 });
+    await page.waitForURL((url) => url.href.startsWith(appHost), {
+      timeout: 60_000,
+    });
   } catch {
     const refused =
       (await passwordBox.isVisible().catch(() => false)) ||
@@ -521,7 +542,9 @@ export const throttle = (page: Page, match: Match, waitSeconds = 2, times = 1) =
     route.fulfill({
       status: 429,
       headers: { "Retry-After": String(waitSeconds) },
-      json: { detail: `Request was throttled. Expected available in ${waitSeconds} seconds.` },
+      json: {
+        detail: `Request was throttled. Expected available in ${waitSeconds} seconds.`,
+      },
     }),
   );
 };
@@ -588,11 +611,16 @@ export async function editSchoolData(page: Page, edit: (sis: Sis) => Sis) {
     if (route.request().method() !== "GET") return route.fallback();
     const res = await route.fetch();
     if (!res.ok()) return route.fulfill({ response: res });
-    const body = (await res.json()) as { metadata?: Record<string, unknown> | null };
+    const body = (await res.json()) as {
+      metadata?: Record<string, unknown> | null;
+    };
     const metadata = body.metadata ?? {};
     await route.fulfill({
       response: res,
-      json: { ...body, metadata: { ...metadata, sis: edit((metadata.sis as Sis) ?? {}) } },
+      json: {
+        ...body,
+        metadata: { ...metadata, sis: edit((metadata.sis as Sis) ?? {}) },
+      },
     });
   });
 }
@@ -612,7 +640,12 @@ export async function termsAroundToday(
 ) {
   const day = (offset: number) =>
     new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
-  const year = { id: "e2e-year-now", name: "E2E Year Now", start: day(-400), end: day(400) };
+  const year = {
+    id: "e2e-year-now",
+    name: "E2E Year Now",
+    start: day(-400),
+    end: day(400),
+  };
   const terms = {
     past: {
       id: "e2e-term-past",
@@ -631,7 +664,9 @@ export async function termsAroundToday(
   };
   await editSchoolData(page, (sis) => {
     const sections = sis.sections ?? [];
-    const placed = sections.find((s) => s.courseId === courseId) ?? { courseId };
+    const placed = sections.find((s) => s.courseId === courseId) ?? {
+      courseId,
+    };
     return {
       ...sis,
       years: [...((sis.years as unknown[]) ?? []), year],
@@ -664,7 +699,9 @@ const OPERATOR_OFF = {
   announcementText: {
     match: /\/notification-builder\/(preview|send)\//,
     status: 403,
-    json: { detail: "Notification template editing is not enabled for this platform." },
+    json: {
+      detail: "Notification template editing is not enabled for this platform.",
+    },
   },
   automatedSignups: {
     match: /\/instructor\/api\/register_and_enroll_students/,

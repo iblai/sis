@@ -44,7 +44,7 @@ const cursorOf = (url: string | null) => {
  * The gradebook grid (`/api/grades/v1/gradebook/`): learners × graded
  * subsections, cursor-paged, with overrides written through `bulk-update`.
  * The grid needs the course's `grades.writable_gradebook` flag; without it
- * the LMS answers 403 and the embedded gradebook MFE is the way in.
+ * the LMS answers 403 and the tab says so (the embedded gradebook is off).
  */
 export function GradebookTab({ courseId }: { courseId: string }) {
   const t = useTranslations("gradebook");

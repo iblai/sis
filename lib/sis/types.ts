@@ -178,22 +178,6 @@ export interface CourseInvitationCreate {
   metadata?: Record<string, unknown>;
 }
 
-/** A row of `/api/catalog/enrollment/courses/search/`. */
-export interface DmEnrollment {
-  user_id: number;
-  username: string;
-  email: string;
-  course_id: string;
-  active: boolean;
-  created: string;
-  started?: string | null;
-  ended?: string | null;
-  expired?: string | null;
-  metadata?: Record<string, unknown>;
-  name?: string;
-  course_name?: string;
-}
-
 // -------------------------------------------------------- DM: watched groups
 
 export interface WatchedUser {
@@ -619,15 +603,6 @@ export interface ScheduledEmail {
   task_due?: string | null;
 }
 
-export interface LmsAccount {
-  username: string;
-  name?: string | null;
-  email?: string | null;
-  profile_image?: { has_image?: boolean; image_url_small?: string; image_url_medium?: string };
-}
-
-export type OrgRole = "org-staff" | "org-instructor";
-
 // ----------------------------------------------------------------- Studio
 
 export interface StudioCourseDetails {
@@ -661,24 +636,4 @@ export interface CourseGrading {
   grace_period?: { hours: number; minutes: number } | null;
   minimum_grade_credit?: number;
   is_credit_course?: boolean;
-}
-
-export interface ManagedCourse {
-  course_key: string;
-  /** A rerun answers with this instead of `course_key`. */
-  destination_course_key?: string;
-  org: string;
-  number: string;
-  run: string;
-  display_name: string;
-  url?: string;
-}
-
-export interface RerunCourseRequest {
-  org: string;
-  number: string;
-  run: string;
-  display_name: string;
-  start?: string;
-  source_course_key?: string;
 }
