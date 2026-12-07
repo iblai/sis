@@ -35,9 +35,9 @@ const onboarding = (org: string) => new RegExp(`/platform/${esc(org)}/onboarding
 const ORG_METADATA = /\/api\/core\/orgs\/[^/]+\/metadata\/(\?|$)/;
 const USER_RECORD = /\/api\/core\/users\/platform-metadata\//;
 
-/** The one plan choice every entry opens (D-21). */
+/** The plan list every entry opens (D-21), found by its name while its plans still load. */
 const planChoice = (page: Page) =>
-  page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Choose Free" }) });
+  page.getByRole("dialog", { name: "Choose Your Plan", exact: true });
 
 /** A list's rows, its header left out. */
 const rows = (page: Page) => page.getByRole("main").locator("tbody tr");
@@ -368,20 +368,23 @@ test.describe("try the SIS on the sample school", () => {
     await expect(page.getByText("Error loading templates", { exact: true })).toHaveCount(0);
   });
 
-  test("HOUSE-06 · the notice, the footer and a write open the same plan choice; Choose Free opens the $0 checkout with the visitor's email, and Escape closes it", async ({
+  test("HOUSE-06 · the notice, the footer, a write and the credit badge open the same list of every plan; Choose Free opens the $0 checkout with the visitor's email, and Escape closes it", async ({
     page,
   }) => {
     let checkout = "";
-    await page.route(/credits-free-plan/, (route) => {
+    await page.route(/^https:\/\/buy\.stripe\.com\//, (route) => {
       checkout = route.request().url();
       return route.fulfill(stub);
     });
     await open(page, `/platform/${MAIN}/groups?new=1`, { dialog: "New Group" });
-    const texts: string[] = [];
+    const lists: string[] = [];
     const read = async () => {
-      await expect(planChoice(page)).toBeVisible({ timeout: 15_000 });
+      const choose = planChoice(page).getByRole("button", { name: /^Choose / });
+      await expect(choose.first()).toBeVisible({ timeout: 30_000 });
+      // Every plan the platform offers, never a lone Free card (D-21).
+      expect(await choose.count(), "more than one plan").toBeGreaterThan(1);
       await expect(planChoice(page).getByRole("button", { name: "Choose Free" })).toHaveCount(1);
-      texts.push(await planChoice(page).innerText());
+      lists.push(await planChoice(page).innerText());
     };
     await page.getByLabel("Name", { exact: true }).fill("Robotics");
     await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -395,24 +398,26 @@ test.describe("try the SIS on the sample school", () => {
       .click();
     await read();
     await page.keyboard.press("Escape");
+    await page.getByTestId("credit-balance-trigger").click();
+    await page
+      .getByRole("menu", { name: /credits remaining/ })
+      .getByRole("button", { name: "Upgrade", exact: true })
+      .click();
+    await read();
+    await page.keyboard.press("Escape");
+    await expect(planChoice(page)).toHaveCount(0);
     await page
       .locator('[data-sidebar="sidebar"]')
       .first()
       .getByRole("button", { name: "Management", exact: true })
       .click();
     await read();
-    expect(new Set(texts).size, "one plan choice from every entry").toBe(1);
-    // The credit badge keeps the SDK's own plan list until its checkout link ships (T114, R10).
-    test.info().annotations.push({
-      type: "note",
-      description:
-        "credit badge step waits for T114: CreditBalance takes no checkoutUrl in web-containers 3.0.2",
-    });
+    expect(new Set(lists).size, "one plan list from every entry").toBe(1);
     await planChoice(page).getByRole("button", { name: "Choose Free" }).click();
-    await expect
-      .poll(() => checkout)
-      .toContain("/api/service/stripe/checkout/redirect/credits-free-plan/");
-    expect(new URL(checkout).searchParams.get("email")?.toLowerCase()).toBe(VISITOR_EMAIL);
+    await expect.poll(() => checkout).not.toBe("");
+    expect(new URL(checkout).searchParams.get("locked_prefilled_email")?.toLowerCase()).toBe(
+      VISITOR_EMAIL,
+    );
   });
 
   test("HOUSE-07 · in User mode the sample school shows the member's view of a sample student", async ({

@@ -770,3 +770,9 @@ The QA pass of 2026-12-08 (`qa/Q2-2026-12-08.md`) on `@iblai/iblai-js` 4.0.2, fo
 - [ ] T260 [US15] Put the sample notice's icon on the page's content line (`components/house/sample-notice.tsx`); HOUSE-01's test measures it against the heading, per HOUSE-01, SC-014, D-151, Q2/START-19 (partial)
 - [ ] T261 [US15] Show no error on the sample school's Issue, its result included (`app/platform/[tenantKey]/credentials/page.tsx`); HOUSE-03's test issues on the sample school and expects no failure in the result, per HOUSE-03, D-21, Q2/COURSE-13 (partial)
 - [ ] T262 [US16] Name the installed app "SIS" in the manifest's `name` as in its `short_name` (`app/manifest.ts`); NAT-16's test reads the manifest, per NAT-16, D-156, Q2/ENTRY-19 (partial)
+
+## Phase 24: Convergence
+
+rei's answer to Q2/START-1 on 2026-12-08: every entry on the sample school opens the plan list.
+
+- [ ] T263 [US15] Open every plan the platform offers from every entry on the sample school: drop the direct join's `checkoutUrl` from `components/house/upgrade-modal.tsx`, so a write, the notice and the footer open the list the credit badge's Upgrade opens and Choose Free goes through the platform's $0 checkout; T113 and T114's badge step are no longer needed. HOUSE-06's test reads the list from all four entries, expects more than one plan and the same list each time, and catches Choose Free's checkout with the visitor's email, per HOUSE-06, D-21, Q2/START-1 (contradicts)

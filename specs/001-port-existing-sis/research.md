@@ -189,13 +189,14 @@ below still held at 3.2.0, 3.0.2 and 2.4.0 (`@iblai/iblai-js` 4.0.2), line numbe
   since (`signInReturned`, `LOOP_WINDOW_MS`, `signInWorked` in `lib/iblai/sign-in.ts`), shows an
   error instead of looping; someone who came back without a session starts a new trip (Q2/ENTRY-1),
   and so does a sign-out and in. No token refresher is passed.
-- **Upgrade dialogs (D-21) — needs an SDK change.** `UpgradePackageModal` takes one checkout link
-  (`checkoutUrl`), but `CreditBalance` takes none and its Upgrade always opens the plan list
-  (`web-containers/src/components/credit-balance.tsx:50-58, 389-404`). Decision: a paired SDK
-  change adds an optional `checkoutUrl` to `CreditBalance`, forwarded for a trial's Upgrade only,
-  and to the navbar's credit-badge settings. The SIS takes it with the SDK release that carries
-  it, as a change of its own that re-runs every journey; until then the badge's Upgrade keeps the
-  plan list, and that step of HOUSE-06 waits for the release.
+- **Upgrade dialogs (D-21) — the SIS alone.** `UpgradePackageModal` given a checkout link
+  (`checkoutUrl`) draws one Free card and loads no plans; `CreditBalance` takes no link, so its
+  Upgrade opens the plan list (`web-containers/src/components/credit-balance.tsx:50-58, 389-404`).
+  Decision (rei, 2026-12-08, replacing a paired SDK change that would have given `CreditBalance` the
+  link): the SIS's dialog takes no link either, so every entry opens the plan list. The platform
+  returns a plan's checkout to the `redirect_url` stored with its attempt, as it returns the direct
+  join to its own (`_build_redirect_url` in the DM's `services/stripe/main.py`), so the way back
+  through the sign-in app is unchanged.
 - **A previewed platform's name (D-51) — the SIS alone.** `useTenantMetadata` reads only the
   person's own platforms; the data layer's `useGetTenantMetadataQuery([{ org: key }])` reads the
   public `GET /api/core/orgs/<key>/metadata/`, open to anyone, and returns `platform_name`
@@ -223,7 +224,7 @@ below still held at 3.2.0, 3.0.2 and 2.4.0 (`@iblai/iblai-js` 4.0.2), line numbe
   though the SDK's own strings already ship in Chinese. While the SIS is English only it doesn't
   matter; the spec's Out of Scope keeps it for the languages' return.
 
-Paired SDK changes follow from this research and the review of 2026-12-02: `checkoutUrl` on `CreditBalance` (D-21), and the shared-component fixes Follow-ups Outside This Feature marks "this feature" (D-90's avatar initials, D-120 to D-123).
+Paired SDK changes follow from this research and the review of 2026-12-02: the shared-component fixes Follow-ups Outside This Feature marks "this feature" (D-90's avatar initials, D-120 to D-123).
 
 ## R11. Scheduled emails (D-23)
 

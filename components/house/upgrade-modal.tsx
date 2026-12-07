@@ -5,21 +5,16 @@ import { useDispatch, useSelector } from "react-redux";
 import { UpgradePackageModal } from "@iblai/iblai-js/web-containers";
 import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import config from "@/lib/iblai/config";
-import {
-  createOrganizationUrl,
-  loginReturnUrl,
-  mainOrg,
-  readUserEmail,
-} from "@/lib/iblai/house-journeys";
+import { loginReturnUrl, mainOrg, readUserEmail } from "@/lib/iblai/house-journeys";
 
 type State = { subscription?: { openPricingModal?: boolean } };
 
 /**
- * The SDK's "Upgrade for free" dialog — the $0 checkout that gives a user on
- * the community organization one of their own. Opened by any trial-gated
- * click (`setOpenPricingModal(true)`) and by a 402 that carries a pricing
- * table; the platform returns them into this app on the new organization.
- * Mount once in the platform layout.
+ * The SDK's plan list, the credit badge's too: every plan the platform offers
+ * (D-21); a `checkoutUrl` would shrink it to one Free card. Opened by any
+ * trial-gated click (`setOpenPricingModal(true)`) and by a 402 that carries a
+ * pricing table; the platform returns a checkout into this app on the new
+ * organization. Mount once in the platform layout.
  */
 export function UpgradeModal({ org, app = "mentor" }: { org: string; app?: string }) {
   const dispatch = useDispatch();
@@ -30,7 +25,6 @@ export function UpgradeModal({ org, app = "mentor" }: { org: string; app?: strin
       open
       onClose={() => dispatch(setOpenPricingModal(false))}
       redirectUrl={loginReturnUrl(config.appUrl(), app)}
-      checkoutUrl={createOrganizationUrl(config.appUrl(), readUserEmail(), app)}
       sourcePlatformKey={org}
       mainPlatformKey={mainOrg()}
       currentUserEmail={readUserEmail()}
