@@ -493,6 +493,10 @@ export async function passwordSignIn(page: Page, email: string, password: string
     () => !!(localStorage.getItem("axd_token") || localStorage.getItem("dm_token")),
     { timeout: 30_000 },
   );
+  // SsoLogin navigates on its own just after storing the token; a goto before it lands is aborted.
+  await page.waitForURL((url) => !url.pathname.startsWith("/sso-login-complete"), {
+    timeout: 30_000,
+  });
 }
 
 // ------------------------------------------------- platform states on demand (research R4, FR-053)
