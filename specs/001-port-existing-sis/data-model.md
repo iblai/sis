@@ -23,11 +23,11 @@ was loaded. "Changed" compares that list (for School, its values and the GPA sca
 | Field           | Shape                                                                                           | Rules                                                                                                                                                 |
 | --------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`       | `1`                                                                                             | any other value reads as "a newer format" and nothing is written [SET-06]                                                                             |
-| `school`        | `{ address?, phone?, timezone? }`                                                               | free text; a cleared value is stored empty [SET-08, SET-09]                                                                                           |
-| `gpaScale`      | `{ LETTER: points }`                                                                            | at least one letter; letters unique ignoring case, stored trimmed and in capitals; points 0–100, at most two decimals (D-125); a removed letter is written as null [SET-10 to SET-12] |
+| `school`        | `{ address?, phone?, timezone? }`                                                               | free text, trimmed at both ends; a cleared value is stored empty [SET-08, SET-09]                                                                                           |
+| `gpaScale`      | `{ LETTER: points }`                                                                            | at least one letter; letters unique ignoring case, stored trimmed and in capitals, at most 100 characters (SET-11); points 0–100, at most two decimals (D-125); a removed letter is written as null [SET-10 to SET-12] |
 | `years[]`       | `{ id, name, start, end }`                                                                      | `YYYY-MM-DD`; end on or after start; not removable while a term uses it [SET-13, SET-14, SET-16]                                                      |
 | `terms[]`       | `{ id, yearId, name, start, end }`                                                              | a year is required; end on or after start [SET-15, SET-16]                                                                                            |
-| `gradeLevels[]` | `{ id, name, order, groupId? }`                                                                 | `order` a number (blank reads as 0 and sorts first); `groupId` is the cohort group [SET-18 to SET-21]                                                 |
+| `gradeLevels[]` | `{ id, name, order, groupId? }`                                                                 | `order` a whole number of at least 0, or absent for a blank, which sorts first here and reads as 0 in the first SIS (SET-21, D-148); `groupId` is the cohort group [SET-18 to SET-21]                                                 |
 | `periods[]`     | `{ id, name, startTime, endTime }`                                                              | `HH:MM`; end on or after start [SET-22]                                                                                                               |
 | `rooms[]`       | `{ id, name, capacity? }`                                                                       | capacity a whole number from 1 to 100,000 [SET-22]                                                                                                    |
 | `subjects[]`    | `{ id, name }`                                                                                  | — [SET-22]                                                                                                                                            |
@@ -60,7 +60,7 @@ The block has no size bound: a placement adds about 200 bytes, every page that s
 - **Student field** (DM field definitions): name, key, type (`text`, `number`, `date`,
   `select`, `boolean`), choices, required, active, display order. The key is lowercase with
   accents dropped, every run of characters other than `a`–`z` and `0`–`9` (typed underscores among them) turned into one `_`, no `_` at either end, and at most 255 characters [D-95]; a name that yields no
-  key needs one typed. After creation only required and active change [SET-28 to SET-35]. A value is text as typed, any number, a date as `YYYY-MM-DD`, true or false, or one of the field's choices; a record holding a choice the field no longer lists shows it, and Save names that field until it changes [FR-060, STU-33], except Grade Level, whose choices keep the level the record holds when Setup no longer lists it (D-127, STU-36).
+  key needs one typed. A Choice List (`select`) holds at least one choice (SET-31). After creation only required and active change [SET-28 to SET-35]. A value is text trimmed at both ends, any number, a date as `YYYY-MM-DD`, true or false, or one of the field's choices; a record holding a choice the field no longer lists shows it, and Save names that field until it changes [FR-060, STU-33], except Grade Level, whose choices keep the level the record holds when Setup no longer lists it (D-127, STU-36).
 - **Guardian** (DM watch group "Guardians of <username>", one per student): its watchers are the
   guardians, each with the events they receive. The DM copies a notification to a watcher only
   for a type in their `events`, so an empty list receives nothing; Add Guardian sends every event
@@ -77,9 +77,9 @@ The block has no size bound: a placement adds about 200 bytes, every page that s
   CRS-50].
 - **Course details** (Studio): start, end, enrollment start, enrollment end, self-paced. On save,
   unchanged days go back exactly as stored; a changed start is the start of its day and a changed
-  end the end of its day (UTC); an end before its start is refused [CRS-38, CRS-39].
+  end the end of its day (UTC); an end before its start, or an enrollment end after the course's end, is refused [CRS-38, CRS-39].
 - **Grading policy** (Studio): assignment types `{ type, short label, count ≥ 1, drop < count,
-weight 0–100 }` whose weights make 100 (rounded to two decimals), and letter cutoffs `{ LETTER: 0–1 }`,
+weight 0–100 }` whose weights make 100 (rounded to two decimals), and letter cutoffs `{ LETTER: 0–1 }`, each with a letter, unique ignoring case (CRS-47),
   unique and strictly descending [CRS-46 to CRS-48].
 - **Enrollment** (learning platform): course id, mode, since, status (active or dropped); it is this platform's when its course id's org is the platform's org [D-46]. Dropping is a
   link to the learning platform (Waiting on the Platform) [STU-40].

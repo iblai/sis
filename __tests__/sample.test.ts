@@ -144,9 +144,10 @@ describe("sampleResponse — the DM reads", () => {
         `/api/audience/orgs/${MAIN}/enrollments/over-time?start_date=2026-10-01&end_date=2026-10-09`,
       ).data,
     ).toBeDefined();
+    // From 0 to 100, as the platform answers it (D-103).
     const avg = get(`/api/overview/orgs/${MAIN}/average-grade`).data;
-    expect(avg).toBeGreaterThan(0.5);
-    expect(avg).toBeLessThan(1);
+    expect(avg).toBeGreaterThan(50);
+    expect(avg).toBeLessThan(100);
     expect(get(`/api/overview/orgs/${MAIN}/most-active-courses?length=3`).data).toHaveLength(3);
     expect(get(`/api/overview/orgs/${MAIN}/learners?length=4`).data).toHaveLength(4);
     expect(get(`/api/overview/orgs/${MAIN}/courses/completions`).data).toEqual([]);

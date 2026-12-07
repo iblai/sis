@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useLayoutEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { SsoLogin } from "@iblai/iblai-js/web-containers/next";
 import { LoadingScreen } from "@/components/loading-screen";
+import { signInReturned } from "@/lib/iblai/sign-in";
 import { parseSsoData, resolveSsoRedirectPath } from "@/lib/iblai/sso-redirect";
 
 /**
@@ -15,6 +16,11 @@ import { parseSsoData, resolveSsoRedirectPath } from "@/lib/iblai/sso-redirect";
 function SsoLoginComplete() {
   const t = useTranslations("auth");
   const valid = parseSsoData(useSearchParams().get("data")) !== null;
+
+  // Before SsoLogin stores the session and moves on: only a return with a session can loop (AUTH-16).
+  useLayoutEffect(() => {
+    if (valid) signInReturned();
+  }, [valid]);
 
   useEffect(() => {
     // SsoLogin renders nothing without a payload and throws on a malformed one.

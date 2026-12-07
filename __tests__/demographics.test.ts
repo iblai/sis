@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   customFieldNames,
   customFieldsBySlug,
+  isBlank,
+  missingRequired,
   ownChanges,
+  trimmedText,
   withEveryField,
 } from "@/lib/sis/demographics";
 
@@ -81,5 +84,67 @@ describe("customFieldNames", () => {
     expect(customFieldNames([{ slug: "x", name: "" }, { name: "Y" }, null])).toEqual({});
     expect(customFieldNames({ homeroom: "7B" })).toEqual({});
     expect(customFieldNames(undefined)).toEqual({});
+  });
+});
+
+describe("isBlank", () => {
+  it("reads nothing, or spaces alone, as blank (D-93)", () => {
+    for (const v of [undefined, null, "", "   ", "\t\n"]) expect(isBlank(v)).toBe(true);
+    for (const v of ["a", " a ", 0, false]) expect(isBlank(v)).toBe(false);
+  });
+});
+
+describe("missingRequired", () => {
+  it("names each required field left blank, in order, a field of spaces included (D-66)", () => {
+    const definitions = [
+      { slug: "student_id", required: true },
+      { slug: "homeroom" },
+      { slug: "enrollment_status", required: true },
+      { slug: "grade_level", required: true },
+    ];
+    expect(
+      missingRequired(definitions, { student_id: "   ", homeroom: "", grade_level: "9" }).map(
+        (f) => f.slug,
+      ),
+    ).toEqual(["student_id", "enrollment_status"]);
+    expect(
+      missingRequired(definitions, {
+        student_id: "7",
+        enrollment_status: "active",
+        grade_level: "9",
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("trimmedText", () => {
+  it("trims free text at both ends and leaves choices, dates and numbers as they are (D-93)", () => {
+    const definitions = [
+      { slug: "homeroom", field_type: "text" },
+      { slug: "level", field_type: "text", choices: [" A "] },
+      { slug: "status", field_type: "select", choices: ["active"] },
+      { slug: "born", field_type: "date" },
+    ];
+    expect(
+      trimmedText(
+        {
+          homeroom: "  Room 7  ",
+          level: " A ",
+          status: " active",
+          born: "2010-01-01",
+          age: 7,
+          other: " x ",
+        },
+        definitions,
+      ),
+    ).toEqual({
+      homeroom: "Room 7",
+      level: " A ",
+      status: " active",
+      born: "2010-01-01",
+      age: 7,
+      other: " x ",
+    });
+    expect(trimmedText({ homeroom: 3 }, definitions)).toEqual({ homeroom: 3 });
   });
 });

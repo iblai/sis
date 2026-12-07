@@ -23,8 +23,9 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 ## R2. Versions
 
 - **Decision**: Keep the first SIS's exact dependency set and lockfile — Next.js 16.4.6, React
-  19.3.0, `@iblai/iblai-js` 3.1.0 (exact), next-intl 4.14, Vitest 5, Playwright 1.63, Tauri
-  2.12 — on Node.js 26 and pnpm 12, with its `pnpm-workspace.yaml` (one hoisted copy of each
+  19.3.0, `@iblai/iblai-js` 3.1.0 (exact; 4.0.2 from 2026-12-07, a change of its own),
+  next-intl 4.14, Vitest 5, Playwright 1.63, Tauri 2.12 — on Node.js 26 and pnpm 12, with its
+  `pnpm-workspace.yaml` (one hoisted copy of each
   `@iblai/*` package). Any upgrade is a change of its own that re-runs every journey.
 - **Rationale**: constitution VI and Platform & Stack Constraints; the lockfile passed the first
   SIS's gates.
@@ -165,7 +166,8 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
 
 ## R10. What the SDK allows for the SDK-touching differences
 
-Read at the releases the SIS pins: web-utils 3.0.2, web-containers 2.1.0, data-layer 2.1.0.
+Read at web-utils 3.0.2, web-containers 2.1.0 and data-layer 2.1.0; on 2026-12-07 every claim
+below still held at 3.2.0, 3.0.2 and 2.4.0 (`@iblai/iblai-js` 4.0.2), line numbers aside.
 
 - **Membership outage (D-50) — the SIS alone.** The SDK's platform provider has no switch that
   stops it joining a person to the platform in the address, and it reads a failed membership
@@ -182,10 +184,11 @@ Read at the releases the SIS pins: web-utils 3.0.2, web-containers 2.1.0, data-l
   (`web-utils/src/utils/auth.ts:332, 416, 456-487`). Decision: one SIS sign-in function with a
   latch, shared by every caller — the data layer's 401 handler, both providers' redirect props,
   the chat socket's 401, the platform switch — calling `redirectToAuthSpa` with
-  `forceRedirect: true`, `logout: false` and `redirectPathStorageKey: "redirect-to"`. A second
-  401 within a minute of the round trip, before any request has succeeded since (`LOOP_WINDOW_MS`,
-  `signInWorked` in `lib/iblai/sign-in.ts`), shows an error instead of looping. No token refresher is
-  passed.
+  `forceRedirect: true`, `logout: false` and `redirectPathStorageKey: "redirect-to"`. A 401
+  within a minute of the sign-in landing receiving a session, before any request has succeeded
+  since (`signInReturned`, `LOOP_WINDOW_MS`, `signInWorked` in `lib/iblai/sign-in.ts`), shows an
+  error instead of looping; someone who came back without a session starts a new trip (Q2/ENTRY-1),
+  and so does a sign-out and in. No token refresher is passed.
 - **Upgrade dialogs (D-21) — needs an SDK change.** `UpgradePackageModal` takes one checkout link
   (`checkoutUrl`), but `CreditBalance` takes none and its Upgrade always opens the plan list
   (`web-containers/src/components/credit-balance.tsx:50-58, 389-404`). Decision: a paired SDK

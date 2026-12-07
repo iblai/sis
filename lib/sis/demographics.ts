@@ -53,3 +53,31 @@ export function withEveryField(
   );
   return { ...untouched, ...custom };
 }
+
+/** A value the record holds nothing in: absent, or text of spaces alone (D-93). */
+export const isBlank = (value: unknown): boolean =>
+  value === undefined || value === null || (typeof value === "string" && !value.trim());
+
+/** The required fields left blank, in the order given (D-66). */
+export function missingRequired<T extends { slug: string; required?: boolean }>(
+  definitions: readonly T[],
+  values: Record<string, unknown>,
+): T[] {
+  return definitions.filter((f) => f.required && isBlank(values[f.slug]));
+}
+
+/** Each free-text field's value trimmed at both ends, as the record saves it (D-93); choices, dates and numbers as they are. */
+export function trimmedText(
+  values: Record<string, unknown>,
+  definitions: readonly { slug: string; field_type?: string; choices?: readonly string[] | null }[],
+): Record<string, unknown> {
+  const text = new Set(
+    definitions.filter((f) => f.field_type === "text" && !f.choices?.length).map((f) => f.slug),
+  );
+  return Object.fromEntries(
+    Object.entries(values).map(([slug, v]) => [
+      slug,
+      text.has(slug) && typeof v === "string" ? v.trim() : v,
+    ]),
+  );
+}

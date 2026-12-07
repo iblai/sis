@@ -86,6 +86,13 @@ export interface FieldDefinition {
   updated_at: string;
 }
 
+/** The field import's answer: 201 when every row was taken, 207 with the rows it refused (`index` from 0). */
+export interface FieldImportResult {
+  created: number;
+  updated: number;
+  errors?: { index: number; slug?: string; error: string }[];
+}
+
 export type FieldDefinitionWrite = Partial<
   Pick<
     FieldDefinition,

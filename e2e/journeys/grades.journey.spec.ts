@@ -339,7 +339,7 @@ test.describe("report grades — the courses", () => {
     await expect(coursesCard(page)).toContainText("E2E catalog outage");
   });
 
-  test("GRD-06 · Course Grade Report says it is running with a link to Reports, a refusal says why, and User mode has neither button nor where-tip", async ({
+  test("GRD-06 · Course Grade Report says it is running, or that its completed run is still current, with a link to Reports, a refusal says why, and User mode has neither button nor where-tip", async ({
     page,
   }) => {
     await open(page, "/grades", /^Grades\b/);
@@ -349,12 +349,35 @@ test.describe("report grades — the courses", () => {
     await page.getByRole("button", { name: "Course Grade Report" }).click();
     await toast(page, /E2E report refused/);
     await page.unrouteAll({ behavior: "ignoreErrors" });
+    // A completed run the platform hands back instead of a new one says so (D-145).
+    const completed = {
+      report_id: "e2e-completed",
+      report_name: "course-grade-report",
+      state: "completed",
+      created_at: new Date(Date.now() - 3_600_000).toISOString(),
+      expires: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    await page.route(NEW_REPORT, (route) =>
+      route.fulfill({ status: 200, json: { data: completed } }),
+    );
     await page.getByRole("button", { name: "Course Grade Report" }).click();
-    // The toast helper closes the toast, so its link is clicked first.
-    const running = page
-      .locator("[data-sonner-toast]")
-      .filter({ hasText: "The course grade report is running — find it under Reports" });
-    await running.getByRole("link", { name: "Reports" }).click({ timeout: 60_000 });
+    await toast(
+      page,
+      /The course grade report from .+ is still current — find it under Reports/,
+      30_000,
+    );
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "is running" })).toHaveCount(
+      0,
+    );
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.getByRole("button", { name: "Course Grade Report" }).click();
+    // The toast helper closes the toast, so its link is clicked first: the platform starts a run
+    // or hands back its still-current one.
+    const answer = page.locator("[data-sonner-toast]").filter({
+      hasText:
+        /The course grade report (is running|from .+ is still current) — find it under Reports/,
+    });
+    await answer.getByRole("link", { name: "Reports" }).click({ timeout: 60_000 });
     await page.waitForURL(/\/reports$/, { timeout: 15_000 });
     try {
       await setAdminMode(page, false);

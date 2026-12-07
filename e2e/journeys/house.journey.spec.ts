@@ -245,6 +245,24 @@ test.describe("try the SIS on the sample school", () => {
       const report = page.getByRole("main").getByRole("table").nth(1);
       await expect(report.getByRole("link").first()).toBeVisible({ timeout: 30_000 });
     }
+    // Home's Average Grade lies between the lowest and the highest course average under All
+    // Terms: both are read from 0 to 100.
+    await page.getByRole("combobox", { name: "Term" }).click();
+    await page.getByRole("option", { name: "All Terms", exact: true }).click();
+    const averages = page.getByRole("main").getByRole("table").first().locator("tbody tr");
+    await expect(averages.first()).toContainText("%", { timeout: 30_000 });
+    const percent = (text: string) => Number(/(\d+(?:\.\d+)?)%/.exec(text)?.[1]);
+    const courses = (await averages.allInnerTexts()).map(percent).filter(Number.isFinite);
+    expect(courses.length, "course averages under All Terms").toBeGreaterThan(1);
+    await open(page, `/platform/${MAIN}`, /^Home\b/);
+    const grade = page
+      .getByText("Average Grade", { exact: true })
+      .locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]")
+      .first();
+    await expect(grade).toContainText("%", { timeout: 60_000 });
+    const home = percent(await grade.innerText());
+    expect(home).toBeGreaterThanOrEqual(Math.min(...courses));
+    expect(home).toBeLessThanOrEqual(Math.max(...courses));
     await open(page, `/platform/${MAIN}/setup`, /^Setup\b/);
     expect(sent.map((r) => r.url())).toEqual([]);
   });
@@ -327,11 +345,27 @@ test.describe("try the SIS on the sample school", () => {
       await expect(planChoice(page)).toHaveCount(0);
     }
     expect(seen, "the trial's admin rows show").toBeGreaterThanOrEqual(5);
+    const inbox = page.waitForResponse(
+      (r) =>
+        /\/notification\/v1\/orgs\/[^/]+\/users\/[^/]+\/notifications\/?(\?|$)/.test(r.url()) &&
+        r.request().method() === "GET",
+      { timeout: 60_000 },
+    );
     await sidebar.getByRole("button", { name: "Notifications", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/platform/${MAIN}/notifications`), {
       timeout: 30_000,
     });
     await expect(planChoice(page)).toHaveCount(0);
+    // The visitor's inbox alone, in Admin mode too: no Alerts, no New Notification, no error.
+    await inbox;
+    await page.waitForTimeout(2_000);
+    await expect(page.getByRole("tab", { name: /inbox/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await expect(page.getByRole("tab", { name: /alerts/i })).toHaveCount(0);
+    await expect(page.getByText("New Notification", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Error loading templates", { exact: true })).toHaveCount(0);
   });
 
   test("HOUSE-06 · the notice, the footer and a write open the same plan choice; Choose Free opens the $0 checkout with the visitor's email, and Escape closes it", async ({
@@ -372,7 +406,7 @@ test.describe("try the SIS on the sample school", () => {
     test.info().annotations.push({
       type: "note",
       description:
-        "credit badge step waits for T114: CreditBalance takes no checkoutUrl in web-containers 2.1.0",
+        "credit badge step waits for T114: CreditBalance takes no checkoutUrl in web-containers 3.0.2",
     });
     await planChoice(page).getByRole("button", { name: "Choose Free" }).click();
     await expect

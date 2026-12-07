@@ -6,9 +6,9 @@
 
 ## Summary
 
-Rebuild the first SIS in this repository with every route and journey it has, the 109 deliberate
-differences fixed (clarified 2026-12-01: none deferred; D-84 onward answer the QA pass of
-2026-11-25, `qa/Q1-2026-11-25.md`), English only for now (D-80), and one
+Rebuild the first SIS in this repository with every route and journey it has, the 146 deliberate
+differences fixed (clarified 2026-12-01: none deferred; D-84 to D-113 answer the QA pass of
+2026-11-25, `qa/Q1-2026-11-25.md`, and D-136 onward the pass of 2026-12-08, `qa/Q2-2026-12-08.md`), English only for now (D-80), and one
 automated test per journey. The approach (research R1): import `iblai/sis` at `42a9317` plus the
 uncommitted snapshot unchanged, prove it passes the static gates, then refactor it in place story
 by story — the course list becomes the courses the catalog search lists plus every course the school
@@ -23,8 +23,8 @@ link (D-21) and the shared-component fixes of D-90 and D-120 to D-123, made in a
 
 **Language/Version**: TypeScript 7 on Node.js 26 with pnpm 12 (the first SIS's `.tool-versions`)
 
-**Primary Dependencies**: Next.js 16.4.6 (App Router), React 19.3.0, `@iblai/iblai-js` 3.1.0
-exact (web-containers 2.1.0, web-utils 3.0.2, data-layer 2.1.0), Redux Toolkit 2.13 with RTK
+**Primary Dependencies**: Next.js 16.4.6 (App Router), React 19.3.0, `@iblai/iblai-js` 4.0.2
+exact (web-containers 3.0.2, web-utils 3.2.0, data-layer 2.4.0), Redux Toolkit 2.13 with RTK
 Query, next-intl 4.14, Tailwind CSS 4 with shadcn on Base UI 1.8, lucide-react, recharts 2.15,
 cmdk, date-fns 4, sonner; `@tauri-apps/plugin-os` only because web-utils imports it (T194)
 
@@ -50,14 +50,14 @@ seconds and none takes longer than 30 (SC-009, measured per R16); nothing change
 its first complete view without the person's action, except home's analytics filling their own
 places and a refresh after the connection returns (SC-008)
 
-**Constraints**: Constitution 7.0.1 — existing endpoints only, with the community sample on `main`
+**Constraints**: Constitution 7.1.0 — existing endpoints only, with the community sample on `main`
 its one exception; SDK components as shipped; spinner-only loading, home's analytics in their own places; English only for now; WCAG
 2.1 AA; phones at 320 and 412 px; journeys run on the throwaway platform against the build that would ship,
 not in CI, and the sample school's journeys on `main`; the school-data format stays version 1
 exactly, because the first SIS writes it too during the changeover (data-model.md); every QA finding
 answered in the spec and tagged (FR-070)
 
-**Scale/Scope**: 21 routes; 16 user stories; 364 journeys; 119 deliberate differences; one QA pass of 91 rows; one `en`
+**Scale/Scope**: 21 routes; 16 user stories; 364 journeys; 146 deliberate differences; two QA passes, of 91 and 148 rows; one `en`
 catalog of 714 strings (R14); about 760 KB of first-SIS source to bring over
 
 ## Constitution Check

@@ -24,6 +24,7 @@ import {
   useUpdateFieldMutation,
 } from "@/lib/sis/api";
 import { downloadFile } from "@/lib/sis/download";
+import { importRowProblems, type ImportRowProblem } from "@/lib/sis/errors";
 import { isSeedSlug, missingSeeds } from "@/lib/sis/seed";
 import type { FieldDefinition } from "@/lib/sis/types";
 import { StillWaiting } from "@/components/sis/still-waiting";
@@ -46,6 +47,12 @@ export function FieldsTab() {
   const [exportFields, exportState] = useExportFieldsMutation();
   const [importFields, importState] = useImportFieldsMutation();
   const [seeding, setSeeding] = useState(false);
+  // The last import's refused rows, beside Import until the next import (D-145).
+  const [refused, setRefused] = useState<{
+    created: number;
+    updated: number;
+    rows: ImportRowProblem[];
+  } | null>(null);
   const [deleting, setDeleting] = useState<FieldDefinition | null>(null);
   const [draft, setDraft] = useState({
     name: "",
@@ -167,13 +174,32 @@ export function FieldsTab() {
   };
   const doImport = async (file?: File) => {
     if (!file) return;
+    setRefused(null);
     try {
-      await importFields({ platformKey: tenantKey, file }).unwrap();
-      toast.success(t("imported"));
+      const {
+        created = 0,
+        updated = 0,
+        errors,
+      } = await importFields({
+        platformKey: tenantKey,
+        file,
+      }).unwrap();
+      const rows = importRowProblems(errors);
+      // "Fields imported" only when the platform took every row.
+      if (rows.length) setRefused({ created, updated, rows });
+      else toast.success(t("imported"));
     } catch (err) {
       toastError(err);
     }
   };
+  const rowText = (p: ImportRowProblem) =>
+    p.kind === "badType"
+      ? t("importRow.badType", { row: p.row, type: p.type })
+      : p.kind === "refused"
+        ? p.reason
+          ? t("importRow.refused", { row: p.row, reason: p.reason })
+          : t("importRow.refusedPlain", { row: p.row })
+        : t(`importRow.${p.kind}`, { row: p.row });
 
   return (
     <div className="space-y-4">
@@ -216,6 +242,18 @@ export function FieldsTab() {
           </label>
         </div>
       </div>
+      {refused ? (
+        <output className="text-muted-foreground block space-y-0.5 text-xs">
+          <span className="block">
+            {t("importPartial", { created: refused.created, updated: refused.updated })}
+          </span>
+          {refused.rows.map((p, i) => (
+            <span key={i} className="block">
+              {rowText(p)}
+            </span>
+          ))}
+        </output>
+      ) : null}
       <div className="overflow-auto rounded-xl border border-[var(--border-color,#e5e7eb)] bg-white">
         {fields.error ? (
           <LoadError error={fields.error} />

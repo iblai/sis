@@ -614,7 +614,12 @@ test.describe("run the school's courses — the list", () => {
     const full = run("MTH301+2099", "E2E Full");
     const partial = run("ART101+2099", "E2E Partial", { end_date: null });
     const paced = run("SLF101+2099", "E2E Paced", { self_paced: true });
-    await catalog(page, [full, partial, paced]);
+    // Days at either edge of UTC, which the browser's own zone would move.
+    const edges = run("TZ101+2099", "E2E Zones", {
+      start_date: "2099-01-01T00:00:00Z",
+      end_date: "2099-12-31T23:59:00Z",
+    });
+    await catalog(page, [full, partial, paced, edges]);
     await school(page, [
       {
         courseId: full.course_id,
@@ -662,6 +667,15 @@ test.describe("run the school's courses — the list", () => {
       "—",
       "Self-paced",
     ]);
+    // Dates reads the days Term and Dates shows, in any time zone (D-139).
+    const cdp = await page.context().newCDPSession(page);
+    for (const timezoneId of ["America/New_York", "Asia/Singapore"]) {
+      await cdp.send("Emulation.setTimezoneOverride", { timezoneId });
+      await page.reload();
+      await expect(cells("E2E Zones").last(), timezoneId).toHaveText("Jan 1, 2099 – Dec 31, 2099", {
+        timeout: 60_000,
+      });
+    }
   });
 
   test('CRS-04 · "Search courses…" narrows at once by name, course id or number, ignoring case, and says when nothing matches', async ({

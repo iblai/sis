@@ -42,6 +42,7 @@ import {
   reportStarted,
   reportState,
   schoolReports,
+  stillCurrent,
 } from "@/lib/sis/reports";
 import type { ReportInfo, ReportStatus } from "@/lib/sis/types";
 
@@ -90,6 +91,8 @@ function ReportCard({ report }: { report: ReportInfo }) {
   const [download, downloadState] = useDownloadReportMutation();
   // The newest status this card has seen of the run it follows (D-31).
   const [own, setOwn] = useState<ReportStatus | undefined>();
+  // Run's answer was the platform's completed run, still valid, instead of a new one (D-145).
+  const [current, setCurrent] = useState(false);
   const status = own ?? report.status;
   const state = reportState(status);
   const active = reportActive(state);
@@ -117,6 +120,7 @@ function ReportCard({ report }: { report: ReportInfo }) {
 
   const run = async () => {
     if (reversed) return;
+    setCurrent(false);
     try {
       const next = await create({
         platformKey: tenantKey,
@@ -124,6 +128,11 @@ function ReportCard({ report }: { report: ReportInfo }) {
         start_date: dates.start || undefined,
         end_date: dates.end || undefined,
       }).unwrap();
+      if (stillCurrent(next)) {
+        setOwn(next);
+        setCurrent(true);
+        return;
+      }
       setOwn({ state: "pending", ...next });
       toast.success(t("started", { name: report.display_name }));
     } catch (err) {
@@ -165,6 +174,14 @@ function ReportCard({ report }: { report: ReportInfo }) {
         </div>
       ) : null}
       <div className="mt-auto flex flex-wrap items-end gap-2">
+        {current ? (
+          <output className="text-muted-foreground basis-full text-xs">
+            {t("stillCurrent", {
+              name: report.display_name,
+              time: formatDateTime(reportStarted(status), locale),
+            })}
+          </output>
+        ) : null}
         {isLiveAdmin && wantsDates ? (
           <>
             <div className="space-y-1">

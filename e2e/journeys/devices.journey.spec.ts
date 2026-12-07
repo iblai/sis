@@ -600,6 +600,28 @@ test.describe("use the SIS on a phone and with assistive technology", () => {
       const name = (await page.getByRole("heading", { level: 1 }).first().textContent())!.trim();
       await expect(page).toHaveTitle(`${name} · ibl.ai/sis`);
     }
+    // The SIS's own moves keep the title: a dialog's address flag added and dropped, and an
+    // admin's own record opening their staff page.
+    await open(page, "/groups", /^Groups\b/);
+    await page.getByRole("button", { name: "New Group", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "New Group" })).toBeVisible();
+    await expect(page).toHaveURL(/[?&]new=1/);
+    await page.waitForTimeout(1_000);
+    expect(await page.title(), "the address flag added").toBe("Groups · ibl.ai/sis");
+    await page.keyboard.press("Escape");
+    await expect(page).not.toHaveURL(/[?&]new=1/);
+    await page.waitForTimeout(1_000);
+    expect(await page.title(), "the address flag dropped").toBe("Groups · ibl.ai/sis");
+    if (ADMIN) {
+      await page.goto(`${appHost}/students/${encodeURIComponent(ADMIN)}`);
+      await page.waitForURL((u) => u.pathname.endsWith(`/staff/${encodeURIComponent(ADMIN)}`), {
+        timeout: 60_000,
+      });
+      await ready(page);
+      await page.waitForTimeout(1_000);
+      const name = (await page.getByRole("heading", { level: 1 }).first().textContent())!.trim();
+      expect(await page.title(), "Details opening a staff page").toBe(`${name} · ibl.ai/sis`);
+    }
     await open(page, `/students/zz-nobody-${stamp}`, /Student Not Found/);
     await expect(page).toHaveTitle("Student Not Found · ibl.ai/sis");
     await page.goto(`${appHost}/platform/e2e-nowhere-${stamp}`);

@@ -30,6 +30,7 @@ import type {
   DemographicsWrite,
   FieldDefinition,
   FieldDefinitionWrite,
+  FieldImportResult,
   GroupUser,
   NotificationPreview,
   NotificationPreviewRequest,
@@ -183,7 +184,7 @@ export const sisApi = createApi({
       }),
       invalidatesTags: [{ type: "FieldDefinition", id: LIST }],
     }),
-    importFields: b.mutation<unknown, { platformKey: string; file: File }>({
+    importFields: b.mutation<FieldImportResult, { platformKey: string; file: File }>({
       query: ({ platformKey, file }) => {
         const body = new FormData();
         body.append("file", file);

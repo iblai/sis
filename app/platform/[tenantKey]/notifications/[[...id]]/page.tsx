@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { NotificationDisplay } from "@iblai/iblai-js/web-containers";
 import { selectRbacPermissions } from "@iblai/iblai-js/web-utils";
 import { useAdminMode } from "@/components/sis/admin-mode";
+import { isSampleOrg } from "@/lib/iblai/house-journeys";
 import { PageHeader } from "@/components/sis/page-header";
 import { useSession } from "@/hooks/use-session";
 
@@ -17,6 +18,8 @@ export default function NotificationsPage() {
   const { tenantKey, username } = useSession();
   const { isAdmin, adminMode } = useAdminMode();
   const permissions = useSelector(selectRbacPermissions);
+  // The sample school is the visitor's inbox alone: its alerts are the community platform's (HOUSE-05).
+  const sample = isSampleOrg(tenantKey);
 
   return (
     <>
@@ -27,9 +30,9 @@ export default function NotificationsPage() {
           key={String(adminMode)}
           org={tenantKey}
           userId={username}
-          isAdmin={adminMode}
+          isAdmin={adminMode && !sample}
           enableRbac
-          rbacPermissions={isAdmin && !adminMode ? {} : permissions}
+          rbacPermissions={sample || (isAdmin && !adminMode) ? {} : permissions}
           selectedNotificationId={notificationId}
           className="min-h-0 flex-1"
         />

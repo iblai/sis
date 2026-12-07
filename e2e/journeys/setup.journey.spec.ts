@@ -1703,11 +1703,15 @@ test.describe("set up the school — Student Fields", () => {
     );
     const imports: string[] = [];
     let refusal = "";
+    let refusedRows: { index: number; slug?: string; error: string }[] = [];
     await page.route(/\/demographics\/fields\/import\//, (route) => {
       imports.push(route.request().method());
-      return refusal
-        ? route.fulfill({ status: 400, json: { detail: refusal } })
-        : route.fulfill({ json: { created: 1 } });
+      if (refusal) return route.fulfill({ status: 400, json: { detail: refusal } });
+      // The platform answers 207 when it refused some rows, 201 when it took them all.
+      return route.fulfill({
+        status: refusedRows.length ? 207 : 201,
+        json: { created: 1, updated: 0, errors: refusedRows },
+      });
     });
     await open(page, "/setup?tab=fields", /^Setup\b/);
     const download = page.waitForEvent("download");
@@ -1736,6 +1740,28 @@ test.describe("set up the school — Student Fields", () => {
     refusal = "E2E unknown field type";
     await file.setInputFiles(csv);
     await toast(page, "E2E unknown field type");
+    // Rows the platform refuses are named beside Import, rows counted from 1 without the header,
+    // with what it added and updated, and no "Fields imported" (D-145).
+    refusal = "";
+    refusedRows = [
+      { index: 1, slug: `e2e_colour_${stamp}`, error: "Invalid field_type: colour" },
+      { index: 2, error: "slug is required" },
+    ];
+    await file.setInputFiles(csv);
+    const result = fieldsTab(page)
+      .getByRole("status")
+      .filter({ hasText: "Row 2: “colour” isn’t a field type." });
+    await expect(result).toBeVisible();
+    await expect(result).toContainText("1 field added, 0 updated.");
+    await expect(result).toContainText("Row 3: a field needs a key.");
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "Fields imported" }),
+    ).toHaveCount(0);
+    // The next import starts over.
+    refusedRows = [];
+    await file.setInputFiles(csv);
+    await toast(page, "Fields imported");
+    await expect(result).toHaveCount(0);
   });
 
   test(

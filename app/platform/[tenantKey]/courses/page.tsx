@@ -25,7 +25,7 @@ import { PageGate } from "@/components/sis/page-gate";
 import { useSections } from "@/hooks/use-sections";
 import { useSession } from "@/hooks/use-session";
 import { filterSections } from "@/lib/sis/sections";
-import { formatDate } from "@/lib/sis/format";
+import { formatDay } from "@/lib/sis/format";
 
 export default function CoursesPage() {
   return (
@@ -183,9 +183,10 @@ function CoursesView() {
                     {r.section?.seats != null ? ` · ${t("seats", { count: r.section.seats })}` : ""}
                   </TableCell>
                   <TableCell className="text-muted-foreground hidden md:table-cell">
+                    {/* The days Term and Dates shows, in any time zone (D-139). */}
                     {r.course.pacing === "self"
                       ? t("selfPaced")
-                      : `${formatDate(r.course.start, locale)} – ${formatDate(r.course.end, locale)}`}
+                      : `${formatDay(r.course.start?.slice(0, 10), locale)} – ${formatDay(r.course.end?.slice(0, 10), locale)}`}
                   </TableCell>
                 </TableRow>
               ))}

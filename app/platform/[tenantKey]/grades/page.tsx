@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { FileChartColumn, GraduationCap } from "lucide-react";
@@ -35,9 +35,10 @@ import {
 import { useProgressQuery } from "@/lib/sis/lms-api";
 import { isoDay } from "@/lib/sis/dates";
 import { errorStatus } from "@/lib/sis/errors";
-import { displayName, formatPercent } from "@/lib/sis/format";
+import { displayName, formatDateTime, formatPercent } from "@/lib/sis/format";
 import { gpa } from "@/lib/sis/grades";
 import { DEFAULT_GPA_SCALE, currentTerm } from "@/lib/sis/metadata";
+import { reportStarted, stillCurrent } from "@/lib/sis/reports";
 import type { SectionRow } from "@/lib/sis/sections";
 import type { Progress } from "@/lib/sis/types";
 
@@ -48,6 +49,7 @@ type Grade = { letter: string | null; percent?: number | null };
 export default function GradesPage() {
   const t = useTranslations("grades.page");
   const tn = useTranslations("nav");
+  const locale = useLocale();
   const { tenantKey, href } = useSession();
   const isLiveAdmin = useIsLiveAdmin();
   const toastError = useToastError();
@@ -63,15 +65,23 @@ export default function GradesPage() {
 
   const runReport = async () => {
     try {
-      await createReport({ platformKey: tenantKey, report_name: "course-grade-report" }).unwrap();
+      const next = await createReport({
+        platformKey: tenantKey,
+        report_name: "course-grade-report",
+      }).unwrap();
+      const link = (chunks: ReactNode) => (
+        <Link href={href("/reports")} className="underline underline-offset-2">
+          {chunks}
+        </Link>
+      );
+      // The platform may hand back its completed run, still valid, instead of starting one (D-145).
       toast.success(
-        t.rich("reportStarted", {
-          link: (chunks) => (
-            <Link href={href("/reports")} className="underline underline-offset-2">
-              {chunks}
-            </Link>
-          ),
-        }),
+        stillCurrent(next)
+          ? t.rich("reportCurrent", {
+              time: formatDateTime(reportStarted(next), locale),
+              link,
+            })
+          : t.rich("reportStarted", { link }),
       );
     } catch (err) {
       toastError(err);

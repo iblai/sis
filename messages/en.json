@@ -482,6 +482,7 @@
       "noSections": "No courses in this term.",
       "pickLevel": "Term report for…",
       "reportStarted": "The course grade report is running — find it under <link>Reports</link>",
+      "reportCurrent": "The course grade report from {time} is still current — find it under <link>Reports</link>",
       "runReport": "Course Grade Report",
       "sections": "Courses",
       "term": "Term",
@@ -845,6 +846,7 @@
     "none": "No reports available.",
     "run": "Run",
     "started": "“{name}” is running",
+    "stillCurrent": "“{name}” from {time} is still current.",
     "state": {
       "completed": "Completed",
       "expired": "Expired",
@@ -934,6 +936,14 @@
       "export": "Export",
       "import": "Import",
       "imported": "Fields imported",
+      "importPartial": "{created, plural, one {# field added} other {# fields added}}, {updated} updated. The platform refused these rows:",
+      "importRow": {
+        "badType": "Row {row}: “{type}” isn’t a field type.",
+        "noType": "Row {row}: a field needs a type.",
+        "noKey": "Row {row}: a field needs a key.",
+        "refused": "Row {row}: {reason}",
+        "refusedPlain": "Row {row}: the platform refused it."
+      },
       "none": "No fields yet.",
       "required": "Required",
       "seed": "Seed Defaults",

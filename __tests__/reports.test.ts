@@ -8,6 +8,7 @@ import {
   reportStarted,
   reportState,
   schoolReports,
+  stillCurrent,
 } from "../lib/sis/reports";
 import type { ReportInfo } from "../lib/sis/types";
 
@@ -75,5 +76,16 @@ describe("report details", () => {
     expect(courseTaskKey("export_ora2_summary")).toBe("openResponses");
     expect(courseTaskKey("something_new")).toBe("other");
     expect(courseTaskKey(null)).toBe("other");
+  });
+});
+
+describe("stillCurrent", () => {
+  it("reads Run's answer as a handed-back run only when it is completed and unexpired (D-145)", () => {
+    const now = Date.parse("2026-12-08T12:00:00Z");
+    const expires = "2026-12-09T12:00:00Z";
+    expect(stillCurrent({ state: "completed", expires }, now)).toBe(true);
+    expect(stillCurrent({ state: "completed", expires: "2026-12-08T11:00:00Z" }, now)).toBe(false);
+    expect(stillCurrent({ state: "pending" }, now)).toBe(false);
+    expect(stillCurrent(undefined, now)).toBe(false);
   });
 });

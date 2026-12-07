@@ -30,7 +30,7 @@ import {
 } from "@/lib/sis/api";
 import { fieldErrors } from "@/lib/sis/errors";
 import { countryOptions, languageOptions } from "@/lib/sis/iso";
-import { ownChanges, withEveryField } from "@/lib/sis/demographics";
+import { missingRequired, ownChanges, trimmedText, withEveryField } from "@/lib/sis/demographics";
 import { RESIDENCE, RESIDENCE_FIELD, isEnrollmentStatus, isSeedSlug } from "@/lib/sis/seed";
 import { useDispatch } from "react-redux";
 import type { IblaiAppDispatch } from "@/store/iblai-store";
@@ -209,12 +209,8 @@ function RecordFormFields({
     isSeedSlug(slug) ? tf(slug) : (definitions.find((f) => f.slug === slug)?.name ?? slug);
 
   const submit = async () => {
-    // A required field left empty is named in the SIS's words, and nothing is sent (D-66).
-    const missing = definitions.find(
-      (f) =>
-        f.required &&
-        (custom[f.slug] === undefined || custom[f.slug] === null || custom[f.slug] === ""),
-    );
+    // A required field left empty, or holding only spaces, is named in the SIS's words, and nothing is sent (D-66).
+    const [missing] = missingRequired(definitions, custom);
     if (missing) {
       toast.error(t("required", { field: labelOf(missing.slug) }));
       return;
@@ -236,10 +232,10 @@ function RecordFormFields({
         nationality: r.nationality ?? "",
       });
       const baseNow = ownChanges(opened(current), opened(previous), base);
-      const customNow = ownChanges(
-        current.custom_fields ?? {},
-        previous.custom_fields ?? {},
-        custom,
+      // Text is saved trimmed at both ends (D-93).
+      const customNow = trimmedText(
+        ownChanges(current.custom_fields ?? {}, previous.custom_fields ?? {}, custom),
+        definitions,
       );
       const customFields =
         noResidenceField && !residence

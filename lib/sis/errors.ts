@@ -132,3 +132,22 @@ export function failureText(
   if (status === 403) return words.forbidden;
   return errorMessage(err, words.generic);
 }
+
+/** A row the field import refused, in the SIS's terms; rows count from 1, the header not counted (D-145). */
+export type ImportRowProblem =
+  | { row: number; kind: "noKey" | "noType" }
+  | { row: number; kind: "badType"; type: string }
+  | { row: number; kind: "refused"; reason: string };
+
+/** The rows a field import's 207 answer refused, each with its reason. */
+export function importRowProblems(
+  errors: readonly { index: number; error: string }[] | undefined,
+): ImportRowProblem[] {
+  return (errors ?? []).map(({ index, error }) => {
+    const row = index + 1;
+    if (/^slug is required$/i.test(error)) return { row, kind: "noKey" };
+    const type = /^Invalid field_type:(.*)$/i.exec(error)?.[1].trim();
+    if (type !== undefined) return type ? { row, kind: "badType", type } : { row, kind: "noType" };
+    return { row, kind: "refused", reason: peopleWords(error) };
+  });
+}

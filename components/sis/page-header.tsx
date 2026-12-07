@@ -5,12 +5,26 @@ import { useTranslations } from "next-intl";
 import { WhereTip, type WhereKey } from "@/components/sis/where-tip";
 import { cn } from "@/lib/utils";
 
+/** The title the tab holds, put back whenever a navigation sets the layout's again (A11Y-05). */
+let held: string | null = null;
+let watch: MutationObserver | null = null;
+const putBack = () => {
+  if (held && document.title !== held) document.title = held;
+};
+
 /** The browser tab reads "{page} · ibl.ai/sis", {page} being the heading as shown (A11Y-05, D-89). */
 export function usePageTitle(page: string | null) {
   const t = useTranslations("common");
   const title = page ? t("pageTitle", { page }) : null;
   useEffect(() => {
-    if (title) document.title = title;
+    if (!title) return;
+    held = title;
+    putBack();
+    watch ??= new MutationObserver(putBack);
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => {
+      if (held === title) held = null;
+    };
   }, [title]);
 }
 

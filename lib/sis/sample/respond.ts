@@ -497,7 +497,9 @@ function learners(q: URLSearchParams) {
   };
 }
 
-const platformAverage = () => mean(STUDENTS.flatMap((s) => coursesOf(s).map((c) => gradeOf(s, c))));
+/** From 0 to 100, as the platform answers it (D-103). */
+const platformAverage = () =>
+  Math.round(mean(STUDENTS.flatMap((s) => coursesOf(s).map((c) => gradeOf(s, c)))) * 10_000) / 100;
 
 // ---------------------------------------------------------------------- LMS
 

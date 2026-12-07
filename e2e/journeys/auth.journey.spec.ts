@@ -418,7 +418,23 @@ test.describe("sign in and land in the right school", () => {
 
   test("AUTH-16 · reads answered 'not signed in' lead to exactly one trip through sign-in and back to the same page", async ({
     page,
+    browser,
   }) => {
+    // Someone who comes back without a session — a second link within the minute — starts a new
+    // trip, never the 401 page: only a return from the sign-in app with a session counts (D-49).
+    await signedOut(browser, async (fresh) => {
+      await fresh.route(`${AUTH_HOST}/**`, (route) =>
+        route.fulfill({ status: 200, contentType: "text/html", body: "<title>Sign in</title>" }),
+      );
+      const groups = `${appHost}/platform/${encodeURIComponent(adminPlatform())}/groups`;
+      for (const visit of ["first", "second"]) {
+        const login = fresh.waitForRequest((r) => isLogin(r.url()), { timeout: 60_000 });
+        await fresh.goto(groups);
+        await login.catch(() => {
+          throw new Error(`the ${visit} visit didn't go to sign-in: ${fresh.url()}`);
+        });
+      }
+    });
     await open(page, "/groups", /^Groups\b/);
     const back = page.url();
     const away = tripsAway(page);

@@ -836,7 +836,8 @@ test.describe("keep student records — Record", () => {
     const id = page.locator("#custom-student_id");
     const before = { homeroom: await homeroom.inputValue(), id: await id.inputValue() };
     try {
-      await homeroom.fill(`Room ${stamp}`);
+      // Text is saved trimmed at both ends (D-93).
+      await homeroom.fill(`   Room ${stamp}   `);
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await toast(page, "Record saved");
       await page.reload();
@@ -907,11 +908,14 @@ test.describe("keep student records — Record", () => {
       route.request().method() === "PUT" ? (puts.push("sent"), route.abort()) : route.fallback(),
     );
     await page.reload();
-    await page.locator("#custom-homeroom").fill("");
-    puts.length = 0;
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await toast(page, "Homeroom is required.");
-    expect(puts).toEqual([]);
+    // A field holding only spaces is empty too (D-93).
+    for (const value of ["   ", ""]) {
+      await page.locator("#custom-homeroom").fill(value);
+      puts.length = 0;
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await toast(page, "Homeroom is required.");
+      expect(puts).toEqual([]);
+    }
   });
 
   test("STU-34 · with no Student Fields the record links to Setup, and unreadable definitions leave Save unavailable", async ({

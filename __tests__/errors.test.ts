@@ -9,6 +9,7 @@ import {
   featureOff,
   fieldErrors,
   importRefusal,
+  importRowProblems,
   peopleWords,
   throttleWaitMs,
 } from "../lib/sis/errors";
@@ -180,5 +181,26 @@ describe("throttleWaitMs", () => {
     ).toBe(1000);
     expect(throttleWaitMs("", "")).toBe(1000);
     expect(throttleWaitMs("60", "")).toBe(10_000);
+  });
+});
+
+describe("importRowProblems", () => {
+  it("names each refused row from 1, header not counted, with its reason in the SIS's terms (D-145)", () => {
+    expect(
+      importRowProblems([
+        { index: 1, error: "Invalid field_type: colour" },
+        { index: 2, error: "slug is required" },
+        { index: 3, error: "Invalid field_type: " },
+        { index: 4, error: "This row can’t be stored." },
+        { index: 5, error: "bad display_order value" },
+      ]),
+    ).toEqual([
+      { row: 2, kind: "badType", type: "colour" },
+      { row: 3, kind: "noKey" },
+      { row: 4, kind: "noType" },
+      { row: 5, kind: "refused", reason: "This row can’t be stored." },
+      { row: 6, kind: "refused", reason: "" },
+    ]);
+    expect(importRowProblems(undefined)).toEqual([]);
   });
 });

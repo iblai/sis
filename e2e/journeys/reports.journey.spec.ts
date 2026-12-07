@@ -179,20 +179,40 @@ test.describe("run reports", () => {
         await expect(card(page, name).getByText(pill, { exact: true })).toHaveCount(0);
   });
 
-  test("RPT-03 · Run says the report is running and follows it to its end with Run unavailable meanwhile; From after To is refused, and a refusal shows its reason", async ({
+  test("RPT-03 · Run says the report is running and follows it to its end with Run unavailable meanwhile, or says its completed run is still current; From after To is refused, and a refusal shows its reason", async ({
     page,
   }) => {
     test.setTimeout(240_000);
     await open(page, "/reports", /^Reports\b/);
     const user = card(page, "User Report");
     const run = user.getByRole("button", { name: "Run", exact: true });
+    const current = user.getByText(/^“User Report” from .+ is still current\.$/);
     await expect(run).toBeEnabled({ timeout: 180_000 });
+    const answered = page.waitForResponse(
+      (r) => NEW.test(r.url()) && r.request().method() === "POST",
+    );
     await run.click();
-    await toast(page, "“User Report” is running", 30_000);
-    await expect(user.getByText(/^(Pending|Running|Completed|Failed)$/)).toBeVisible();
-    // Followed without a reload until it ends.
-    await expect(user.getByText(/^(Completed|Failed)$/)).toBeVisible({ timeout: 180_000 });
+    if ((await answered).status() === 200) {
+      // The platform handed back its completed run, still valid, instead of starting one.
+      await expect(current).toBeVisible();
+    } else {
+      await toast(page, "“User Report” is running", 30_000);
+      await expect(user.getByText(/^(Pending|Running|Completed|Failed)$/)).toBeVisible();
+      // Followed without a reload until it ends.
+      await expect(user.getByText(/^(Completed|Failed)$/)).toBeVisible({ timeout: 180_000 });
+    }
     await expect(run).toBeEnabled();
+    // A completed run handed back says so over its download, never "is running" (D-145).
+    await page.route(NEW, (route) =>
+      route.fulfill({ status: 200, json: { data: stateOf("completed") } }),
+    );
+    await run.click();
+    await expect(current).toBeVisible();
+    await expect(user.getByRole("button", { name: "Download CSV" })).toBeVisible();
+    await expect(
+      page.locator("[data-sonner-toast]").filter({ hasText: "“User Report” is running" }),
+    ).toHaveCount(0);
+    await page.unroute(NEW);
 
     const dated = card(page, "Monthly Course Access Report");
     await dated.getByLabel("From", { exact: true }).fill("2026-03-01");

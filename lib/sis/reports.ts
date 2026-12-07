@@ -36,6 +36,10 @@ export function reportState(status: ReportStatus | undefined, now = Date.now()):
   return key === "completed" && expires <= now ? "expired" : key;
 }
 
+/** Run's answer is the platform's completed run, still valid, handed back instead of a new one (D-145). */
+export const stillCurrent = (status: ReportStatus | undefined, now = Date.now()) =>
+  reportState(status, now) === "completed";
+
 /** Whether a report is still on its way: the card follows it and Run waits (D-31). */
 export const reportActive = (key: ReportStateKey) => key === "pending" || key === "running";
 
