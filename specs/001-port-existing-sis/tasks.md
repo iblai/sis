@@ -6,7 +6,7 @@ description: "Task list for porting the first SIS"
 
 **Input**: Design documents from `specs/001-port-existing-sis/`
 
-**Prerequisites**: plan.md, spec.md, research.md (R1–R20), data-model.md, contracts/ (routes,
+**Prerequisites**: plan.md, spec.md, research.md (R1–R22), data-model.md, contracts/ (routes,
 platform-endpoints, journey-tests), quickstart.md; constitution 7.1.0
 
 **Tests**: Required. FR-050 asks for exactly one automated end-to-end test per journey ID (364),
@@ -776,3 +776,13 @@ The QA pass of 2026-12-08 (`qa/Q2-2026-12-08.md`) on `@iblai/iblai-js` 4.0.2, fo
 rei's answer to Q2/START-1 on 2026-12-08: every entry on the sample school opens the plan list.
 
 - [ ] T263 [US15] Open every plan the platform offers from every entry on the sample school: drop the direct join's `checkoutUrl` from `components/house/upgrade-modal.tsx`, so a write, the notice and the footer open the list the credit badge's Upgrade opens and Choose Free goes through the platform's $0 checkout; T113 and T114's badge step are no longer needed. HOUSE-06's test reads the list from all four entries, expects more than one plan and the same list each time, and catches Choose Free's checkout with the visitor's email, per HOUSE-06, D-21, Q2/START-1 (contradicts)
+
+## Phase 25: Convergence
+
+rei, 2026-12-08: clear the repository's Dependabot alerts and keep them cleared, as part of this specification (FR-080, FR-081, SC-015, R22).
+
+- [x] T264 Floor in `pnpm-workspace.yaml` `overrides:` each package an advisory names — basic-ftp, body-parser, cross-spawn, dompurify, fast-uri, follow-redirects, hono, `@hono/node-server`, ip-address, katex, markdown-it, minimatch, prismjs, qs, systeminformation, `@tiptap/core`, undici and zod 4 — at the highest patched release among its advisories, its comment naming what asks for the old release; ignore GHSA-mrhx-c7xc-m3w5 (zod 3) in `auditConfig.ignoreGhsas` with its reason; `pnpm install`, after which `pnpm audit` exits 0 with that one ignored and the lockfile moves only those packages and what their new releases need, per FR-080, FR-081, R22 (missing)
+- [x] T265 Fail `.github/workflows/security.yml`'s dependency audit at every severity (`pnpm audit`), in place of the critical gate and the high step that continued on error, per FR-081 (partial)
+- [x] T266 Re-run every journey against the build that carries T264's lockfile, on the throwaway platform, and name the run, per R2, FR-057, Constitution VI — 2026-12-08, the uncommitted tree on f01c468 (`pnpm build`, `pnpm start` on :3300), Chromium (chromium and mobile), one worker: 352 passed, 4 skipped (MSG-06, MSG-07 and MSG-10: the seeded course's email is off; MSG-19: the platform refuses custom announcement text), 12 failed, in 1.4 h; 96% of 661 page loads within 10 s, none over 30 s. The 12 were the platform's, not the floors': requests it throttled or failed (SET-06, SET-17, SET-22, STF-10, STU-50), and SET-31's unfinished cleanup, whose required test field then stopped every later record save (SET-31, SET-33, STU-32, STU-33, STU-35, STU-36, STU-37). With that field deleted, the 12 alone passed on 2026-12-09 (chromium, the same build, 2.9 min)
+- [ ] T267 Once T264 and T265 are on `main`, check that Dependabot closed the 41 alerts that have a fix; the zod alert (#78) was dismissed on 2026-12-08 as a tolerable risk naming Follow-ups › Dependencies, per FR-080, FR-081, SC-015 (missing)
+- [ ] T268 In a later SDK change, move data-layer, web-containers and web-utils to zod 4.6.6 or later and off their exact dompurify, katex and `@tiptap/core` pins; then drop the SIS's floors for them, and the zod ignore once the shadcn CLI asks for zod 4 too, per FR-080, FR-081, Follow-ups › Dependencies (missing)

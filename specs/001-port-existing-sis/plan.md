@@ -26,7 +26,8 @@ link (D-21) and the shared-component fixes of D-90 and D-120 to D-123, made in a
 **Primary Dependencies**: Next.js 16.4.6 (App Router), React 19.3.0, `@iblai/iblai-js` 4.0.2
 exact (web-containers 3.0.2, web-utils 3.2.0, data-layer 2.4.0), Redux Toolkit 2.13 with RTK
 Query, next-intl 4.14, Tailwind CSS 4 with shadcn on Base UI 1.8, lucide-react, recharts 2.15,
-cmdk, date-fns 4, sonner; `@tauri-apps/plugin-os` only because web-utils imports it (T194)
+cmdk, date-fns 4, sonner; `@tauri-apps/plugin-os` only because web-utils imports it (T194);
+security floors for 18 transitive packages in `pnpm-workspace.yaml` `overrides:` (R22)
 
 **Storage**: None of its own. The DM (directory, records, field definitions, the `sis` school data
 in platform metadata, groups, invitations, guardians, credentials, reports, notifications,
@@ -55,7 +56,8 @@ its one exception; SDK components as shipped; spinner-only loading, home's analy
 2.1 AA; phones at 320 and 412 px; journeys run on the throwaway platform against the build that would ship,
 not in CI, and the sample school's journeys on `main`; the school-data format stays version 1
 exactly, because the first SIS writes it too during the changeover (data-model.md); every QA finding
-answered in the spec and tagged (FR-070)
+answered in the spec and tagged (FR-070); no open dependency advisory, the audit failing at every
+severity (FR-080, FR-081)
 
 **Scale/Scope**: 21 routes; 16 user stories; 364 journeys; 146 deliberate differences; two QA passes, of 91 and 148 rows; one `en`
 catalog of 714 strings (R14); about 760 KB of first-SIS source to bring over
@@ -80,6 +82,10 @@ Re-checked against constitution 7.0.0 on 2026-12-02: I lets home's analytics fil
 (D-84), VI keeps each QA pass under `qa/` with the gate checking its answers (FR-070), and VII is
 held by FR-060 to FR-064; the QA pass of 2026-11-25 added 7 journeys and 30 differences. No violation.
 
+Re-checked on 2026-12-08 for FR-080 and FR-081: the security floors change which release of a
+transitive package the SDK's components import, never their code, so I holds (R22); they are a
+dependency change, so every journey re-runs (VI). No violation.
+
 Checked against constitution 6.0.0 on 2026-12-01: IV lets a community-only person act as the sample school's admin, VI holds pure modules to line coverage and pages
 and components to their journeys, V gives a missing `en` key to `pnpm typecheck`, and D-81 removes
 the skeletons and loading captions I forbids. The first plan marked I to IV Pass against 2.0.1, which forbade the
@@ -94,7 +100,7 @@ first run inside the shell, the sample school on `main` and read-only admin page
 specs/001-port-existing-sis/
 ├── spec.md
 ├── plan.md               # this file
-├── research.md           # Phase 0: R1–R20
+├── research.md           # Phase 0: R1–R22
 ├── data-model.md         # Phase 1
 ├── quickstart.md         # Phase 1: validation guide
 ├── contracts/

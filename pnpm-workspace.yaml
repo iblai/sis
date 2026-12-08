@@ -23,3 +23,29 @@ minimumReleaseAgeExclude:
 dedupePeerDependents: true
 publicHoistPattern:
   - "@iblai/*"
+overrides:
+  # Security floors (spec FR-080, research R22); drop each once what asks for the old release moves past it.
+  basic-ftp@5: ^6.2.4 # get-uri 8.0.1 (pinned by release-it's pac-proxy-agent) asks ^5.3.1; 8.0.2 changes only that, to ^6.2.4 — GHSA-c475-qrg2-pj4r, GHSA-r4jh-29pc-gfqr, GHSA-5pm8-86m8-9m6r
+  body-parser@2: ^2.4.0 # express 5 asks ^2.2.1 (via @modelcontextprotocol/sdk) — GHSA-27r3-jxmh-p828
+  cross-spawn@7: ^7.1.1 # @modelcontextprotocol/sdk asks ^7.0.5, execa ^7.0.3 — GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f
+  dompurify@3: ^3.5.0 # @iblai/web-containers 3.0.2 pins 3.4.17 — GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j
+  fast-uri@3: ^3.1.9 # ajv 8 asks ^3.0.1 — four advisories
+  follow-redirects@1: ^1.16.2 # axios 1.20.0 asks ^1.16.0 — GHSA-mrwp-f3q8-3g9p
+  hono@4: ^4.13.16 # @modelcontextprotocol/sdk asks ^4.11.4 — five advisories
+  "@hono/node-server@2": ^2.1.6 # @modelcontextprotocol/sdk asks ^1.19.9 || ^2.0.5 — GHSA-qv5m-9pm6-hqp3, GHSA-jpvv-r467-5p4w
+  ip-address@10: ^10.7.4 # express-rate-limit asks ^10.2.0, socks ^10.1.1 — GHSA-rxp7-6hxx-x8q5
+  katex@0: ^0.18.2 # @iblai/web-containers 3.0.2 pins 0.16.44, rehype-katex 7 asks ^0.16.0 — GHSA-238p-pmpm-9mq7
+  markdown-it@14: ^14.3.3 # prosemirror-markdown asks ^14.0.0 — GHSA-gfr2-rv44-r23c, GHSA-vfgh-jcmw-g37q
+  minimatch@10: ^11.0.8 # no 10.x is fixed; write-excel-file's archiver-node and readdir-glob ask ^10.2.2, shadcn's ts-morph ^10.0.1 — GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4
+  prismjs@1: ^1.30.0 # refractor 3 asks ~1.27.0 — GHSA-x7hr-w5r2-h6wg
+  qs@6: ^6.16.1 # express 5 asks ^6.14.0, body-parser 2.3.0 ^6.15.2 — GHSA-6pq8-jhm2-2vcw
+  systeminformation@5: ^5.33.16 # shadcn's @dotenvx/dotenvx asks ^5.22.11 — GHSA-3f7j-7jwc-fxfj
+  "@tiptap/core@3": ^3.30.5 # @iblai/web-containers 3.0.2 pins 3.20.4 — GHSA-cp6q-959q-f8rh, GHSA-j95f-988m-3j2f
+  undici@7: ^7.30.1 # release-it 21.1.0 pins 7.29.0, shadcn asks ^7.29.0 — eighteen advisories
+  zod@4: ^4.6.6 # @iblai/mcp 3.0.0 pins 4.3.6 — GHSA-mrhx-c7xc-m3w5
+# zod 3 (GHSA-mrhx-c7xc-m3w5) has no fix below zod 4.6.6, and the SDK and shadcn's
+# CLI pin it. No SDK file that imports or bundles it declares an array schema, and
+# nothing on a server parses with it. Ignored until both move to zod 4 (spec FR-081).
+auditConfig:
+  ignoreGhsas:
+    - GHSA-mrhx-c7xc-m3w5

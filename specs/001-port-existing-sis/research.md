@@ -26,7 +26,8 @@ the spec leaves open. Format: Decision · Rationale · Alternatives considered.
   19.3.0, `@iblai/iblai-js` 3.1.0 (exact; 4.0.2 from 2026-12-07, a change of its own),
   next-intl 4.14, Vitest 5, Playwright 1.63, Tauri 2.12 — on Node.js 26 and pnpm 12, with its
   `pnpm-workspace.yaml` (one hoisted copy of each
-  `@iblai/*` package). Any upgrade is a change of its own that re-runs every journey.
+  `@iblai/*` package). Any upgrade is a change of its own that re-runs every journey; the
+  security floors of R22 move only the packages an advisory names.
 - **Rationale**: constitution VI and Platform & Stack Constraints; the lockfile passed the first
   SIS's gates.
 - **Alternatives**: the base repo starter's versions (`@iblai/iblai-js` ^2.85.1, older than what
@@ -336,5 +337,34 @@ src-tauri` finds nothing) and treats blob downloads as navigations.
   none. `id` names the group on POST and the link on DELETE.
 - **Alternatives**: `users_to_set`, which writes the whole list and undoes another admin's change
   landing meanwhile; a POST with `active: false`, not probed, since the DELETE does the job.
+
+## R22. Dependency advisories (FR-080, FR-081)
+
+- **Decision**: Clear each advisory where it enters: a floor per vulnerable major in
+  `pnpm-workspace.yaml` `overrides:` (`<name>@<major>: ^<patched>`, the highest patched release
+  among its advisories), its comment naming what asks for the old release — the base repo
+  starter's form — then `pnpm install`, which moves those packages alone. An advisory with no
+  fixed release goes to `auditConfig.ignoreGhsas` with its reason. `security.yml` runs
+  `pnpm audit` at every severity.
+- **Rationale**: On 2026-12-08 Dependabot listed 42 alerts and `pnpm audit` 51 advisories in 18
+  packages, all transitive — through `@iblai/iblai-js` (web-containers, mcp, data-layer), the
+  `shadcn` CLI (kept for `app/globals.css`'s `shadcn/tailwind.css`) and `release-it` — and no SIS
+  file imports one. Eight fixes lie outside what their parents allow: the SDK's exact dompurify,
+  katex, `@tiptap/core` and zod 4, refractor's `~1.27.0` prismjs, release-it's exact undici,
+  pac-proxy-agent's exact get-uri (basic-ftp 5), and minimatch, fixed only in 11. The floors move
+  those 18 packages and what their new releases need (commander 15, minimatch 11's glob matcher),
+  so R2's set holds otherwise, and they change no component's code (constitution I); the SDK is
+  frozen (T196). Checked across majors: get-uri 8.0.2 is 8.0.1 with basic-ftp `^6.2.4` alone, and
+  minimatch 11 only drops Node 18. `@tiptap/core` 3.35.2 runs over web-containers' `@tiptap/pm`
+  3.20.4, which only re-exports prosemirror; the lockfile's prosemirror modules already meet pm
+  3.35.2's ranges, so pnpm's peer warning changes no code. zod 3 (GHSA-mrhx-c7xc-m3w5: an array
+  schema keeps every failing element's issue) has no fix below 4.6.6; data-layer carries no zod,
+  web-utils bundles its own for two object schemas and a string, web-containers' zod users declare
+  no array schema, the SIS imports none, and no server parses with it.
+  The old gate failed on critical only, and the rest piled up unseen.
+- **Alternatives**: a full `pnpm update` (every package in range moves, a change of its own under
+  R2); waiting for the SDK (frozen); bumping parents (release-it 21.2.0 fixes undici, not
+  basic-ftp); aliasing zod 3 to zod 4 (runs SDK code written for zod 3 on zod 4); dropping shadcn
+  (it supplies a stylesheet).
 
 ---

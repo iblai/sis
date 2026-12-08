@@ -25,11 +25,9 @@ jobs:
           node-version-file: .tool-versions
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      # Gate at critical; the known highs are transitive through the SDK and
-      # are its to fix. Raise to high once they are gone.
-      - run: pnpm audit --audit-level=critical
-      - run: pnpm audit --audit-level=high
-        continue-on-error: true
+      # Every severity fails, as Dependabot lists every severity (spec FR-081);
+      # the floors and the one ignore live in pnpm-workspace.yaml.
+      - run: pnpm audit
 
   secrets:
     name: Secret scan

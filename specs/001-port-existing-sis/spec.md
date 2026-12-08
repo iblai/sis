@@ -13,7 +13,8 @@ specified and tested etc etc" — then, for the same feature: "come up with ever
 by yourself. the existing journeys are not complete"; "take the 19 files of uncommitted work from
 today of SIS into consideration"; "do not include CI e2e"; "remove i18n for now pls"; and, with the
 first SIS's QA pass of 2026-11-25: "could you incoporate similar ideas in the consitution and the
-spec" and "could you incoporate QA tests into the spec driven structure?"
+spec" and "could you incoporate QA tests into the spec driven structure?"; and, on 2026-12-08:
+"clear the vulns: https://github.com/iblai/sis/security/dependabot make it part of the spec"
 
 **The first SIS** is the student information system in the `iblai/sis` repository at commit
 `42a9317`, plus the uncommitted work on its `main` on 2026-11-30 (copied into this feature as
@@ -71,6 +72,9 @@ tagged `Q2/<ID>` alike.
 - Q: While a report with the same dates is still current, the platform hands it back instead of starting a run (it starts one when asked with `force`); what should Run and Course Grade Report do? → A: Say the report from its time is still current, over its download; nothing forces a new run (RPT-03, GRD-06, D-145). (Q2/SCHOOL-2)
 - Q: Messages' address can name a course or a group its pickers don't list; the first SIS picked a course by its raw id, and a group out of sight. What should show? → A: No raw id: a course the list lacks shows its name from the learning platform, and a course the learning platform doesn't know, or a group the platform doesn't list, picks nothing and says it isn't on this platform (MSG-03, MSG-12, D-153). (Q2/COMMS-8)
 - Q: On the sample school a write, the notice and the footer open one Free card, the direct join, while the credit badge's Upgrade opens every plan; which should they open? → A: Every plan the platform offers, the badge's list, from every entry; Choose Free goes through the platform's $0 checkout. The preview's Create Your Own Platform keeps the direct join (HOUSE-06, HOUSE-11, D-21). (Q2/START-1)
+- Q: The repository's Dependabot lists 42 open alerts — 1 critical, 14 high, 19 moderate, 8 low — every one in a package the SIS doesn't import, brought in by the SDK, the shadcn CLI or release-it; should the SIS clear them? → A: Yes — every one, and the count held at zero as part of this specification (FR-080, FR-081, SC-015).
+- Q: The zod alert can't close while the SDK pins zod 3, which no zod 3 release fixes; dismiss it, leave it open, or send zod 3 to zod 4? → A: Dismiss it as a tolerable risk, naming Follow-ups › Dependencies (FR-081); dismissed on 2026-12-08.
+- Q: At which severity should the dependency audit fail — every one, or high and up as its comment planned? → A: Every severity, as Dependabot lists every severity (FR-081).
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -816,6 +820,11 @@ Messages; `?flow=admin|user` and `/<agentId>` on onboarding. `/courses?new=1` op
 - **FR-070**: Every QA pass of the SIS MUST be kept beside this specification under `qa/` as `Q<n>-<date>.md`, a row per finding with its answer — journeys, Waiting on the Platform, a follow-up, a recorded decision, or something this specification no longer has — and the answer MUST carry the tag `Q<n>/<ID>`; `pnpm e2e:gate` MUST fail on a finding without an answer, a finding nothing tags, an answer naming a journey that doesn't carry the tag, or a tag that names no finding.
 - **FR-071**: Before each minor or major release (a fix-only patch needs none), `/speckit-qa` MUST run a QA pass on the build that would ship — every route, as each role the Route Inventory names (an admin in Admin mode and in User mode, a student, a community-only person on the sample school, a non-member on the preview, someone signed out), at 320 px, 412 px and desktop width — and answer it as FR-070 says; a journey it adds follows FR-050.
 
+**Dependencies**
+
+- **FR-080**: The SIS MUST ship with no open dependency advisory, whatever its severity: `pnpm audit` exits 0, and the repository's Dependabot lists no open alert once the change is on `main`. A fixed release that a package's dependents don't allow — an exact pin in the SDK among them — is reached by a floor in `pnpm-workspace.yaml` `overrides:` (`<name>@<major>: ^<patched>`, its comment naming what asks for the old release and the advisory), never by changing the SDK's components (constitution I); a floor goes once what asked for the old release moves past it, and every journey re-runs on the change (research R2, R22).
+- **FR-081**: An advisory with no fixed release the SIS can reach MUST be ignored by its GHSA in `pnpm-workspace.yaml` `auditConfig.ignoreGhsas`, its comment saying why it can't reach the SIS and what ends it, and listed under Follow-ups Outside This Feature; its Dependabot alert is dismissed with that reason. The security workflow's dependency audit MUST fail at every severity, on every pull request, on `main` and weekly.
+
 ### Deliberate Differences from the First SIS
 
 Each row changes what the first SIS did; the journeys tagged with its ID say what the SIS does
@@ -991,6 +1000,7 @@ release that carries the fix ships). The port ships with them meanwhile; the SDK
 - **Shared components' reads**: the bell, the inbox and the account window wait for an answer as long as the browser does; ERR-08's 30 seconds binds the SIS's own reads. A later SDK change.
 - **Avatar menu**: the button that opens it is named "More options", not "Account" or the person's name (Q1/SHARED-13); its initials and the Profile dialog's cut UTF-16 units (web-utils 3.0.2 to 3.2.0 `getInitials`), so "Club 🎓" reads "C�" (Q1/SHARED-12). This feature: the button's name and the initials (D-120, D-90). The planned "Account menu" doesn't hold the initials the button shows either, which axe's `label-content-name-mismatch` asks for (Q2/ENTRY-12); Escape on the Profile dialog's Language list closes the whole dialog (Q2/ENTRY-21).
 - **Upgrade dialog**: its plans speak of another product (agents, credits, MCP), and "You're on a free trial" keeps a straight apostrophe (Q2/START-14).
+- **Dependencies**: web-containers 3.0.2 pins dompurify 3.4.17, katex 0.16.44 and `@tiptap/core` 3.20.4, and `@iblai/mcp` 3.0.0 pins zod 4.3.6, each under an advisory; the SIS floors them (FR-080) until the SDK moves. The SDK pins zod 3 as well — data-layer 2.4.0 and web-containers 3.0.2 at 3.24.2, web-utils 3.2.0 at 3.25.76 — which GHSA-mrhx-c7xc-m3w5 covers with no fix below zod 4.6.6; the SIS ignores it, and its Dependabot alert is dismissed (FR-081), until the SDK, and the shadcn CLI that asks for zod 3 too, move to zod 4. data-layer carries no zod; web-utils imports none but bundles its own zod 3, out of the floors' and the audit's reach, for two object schemas and a string, none an array. A later SDK change (T268).
 
 ### Waiting on the Platform
 
@@ -1108,6 +1118,7 @@ and four features have no route:
 - **SC-012**: Every behaviour that differs from the first SIS is in the Deliberate Differences table, and nothing outside it differs in SC-004's run.
 - **SC-013**: 100% of the findings of every QA pass under `qa/` are answered and tagged, and `pnpm e2e:gate` reports no QA error.
 - **SC-014**: On every page the journeys open, at desktop and phone width, everything that starts a row in a column starts within 1 px of one vertical line and the top bar's right cluster ends where the content does, measured on what is painted (research R20); on a desktop only the main area scrolls, its scrollbar at its right edge; a shared component the SIS hosts (the inbox, the setup flow) sits full width with no card or border.
+- **SC-015**: On the release's lockfile `pnpm audit` exits 0 with FR-081's ignores alone, and once the release is on `main` the repository's Dependabot lists zero open alerts.
 
 ## Assumptions
 
