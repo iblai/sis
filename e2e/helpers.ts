@@ -523,14 +523,30 @@ async function answerTimes(
   });
 }
 
-/** An expiry mid-page: the next `times` platform calls answer "not signed in" (AUTH-16). */
-export const expireSession = (page: Page, match: Match = PLATFORM_CALL, times = 1) =>
-  answerTimes(page, match, times, (route) =>
-    route.fulfill({
-      status: 401,
-      json: { detail: "Authentication credentials were not provided." },
-    }),
+/** The read the SIS asks after a refusal: a DM view that answers a dead token 401 (D-157). */
+export const SESSION_CHECK =
+  /\/dm\/api\/ai-mentor\/orgs\/[^/]+\/users\/[^/]+\/recently-accessed-mentors\//;
+
+/** An expiry mid-page, as the DM answers it: the next `times` platform calls 403 "Invalid token.", the session check 401 until sign-in (AUTH-16, D-157). */
+export const expireSession = async (page: Page, match: Match = PLATFORM_CALL, times = 1) => {
+  let ended = true;
+  page.on("request", (r) => {
+    if (r.isNavigationRequest() && /\/api\/auth-redirect\b/.test(r.url())) ended = false;
+  });
+  await answerTimes(page, match, times, (route) =>
+    route.fulfill({ status: 403, json: { detail: "Invalid token." } }),
   );
+  // Registered last, so it answers the check before the route above sees it.
+  await page.route(SESSION_CHECK, (route) =>
+    ended
+      ? route.fulfill({
+          status: 401,
+          headers: { "WWW-Authenticate": "Token" },
+          json: { detail: "Invalid Token" },
+        })
+      : route.continue(),
+  );
+};
 
 /** A refusal with the platform's reason (ERR-02). */
 export const refuse = (

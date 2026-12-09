@@ -36,6 +36,7 @@ export default defineConfig({
         "lib/iblai/sso-redirect.ts",
         "lib/iblai/auth-redirect.ts",
         "lib/iblai/sign-in.ts",
+        "lib/iblai/session-check.ts",
         "i18n/config.ts",
         "e2e/gate.mjs",
       ],

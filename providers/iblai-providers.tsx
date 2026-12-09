@@ -49,7 +49,9 @@ import {
   tenantHref,
 } from "@/lib/iblai/tenant";
 import { LOCAL_STORAGE_KEYS } from "@/lib/iblai/auth-utils";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import { signIn, switchPlatform } from "@/lib/iblai/sign-in";
+import { errorStatus } from "@/lib/sis/errors";
 
 // The SDK logs the session tokens with console.log; production keeps warnings and errors only.
 if (process.env.NODE_ENV === "production" && typeof window !== "undefined") {
@@ -85,7 +87,8 @@ function Providers({ children }: { children: ReactNode }) {
         config.lmsUrl(),
         config.legacyLmsUrl(),
         storageService,
-        { 401: () => signIn() },
+        // The DM answers a dead token 403 too: a refusal first asks whether the session ended (D-157).
+        { 401: () => signIn(), 403: () => void signInIfSessionEnded() },
         config.studioUrl(),
         undefined,
         // The SDK's LMS and Studio calls (the Profile save) go through the DM's edX proxy too.
@@ -133,15 +136,31 @@ function Providers({ children }: { children: ReactNode }) {
   }, [fresh]);
   // The SDK's provider gave up on the platform (a failed join, or no access): the same error.
   const [refused, setRefused] = useState(false);
+  // A refused membership read may be a dead session (D-157): no error card until the check says it holds.
+  const refusal = errorStatus(memberships.error) === 403 ? memberships.error : null;
+  const [heldAfter, setHeldAfter] = useState<unknown>(null);
+  useEffect(() => {
+    if (!refusal) return;
+    let current = true;
+    void signInIfSessionEnded().then((ended) => {
+      if (current && !ended) setHeldAfter(refusal);
+    });
+    return () => {
+      current = false;
+    };
+  }, [refusal]);
+  const checking = refusal !== null && heldAfter !== refusal;
   const view = membershipView({
     status:
       !username || isPublicRoute
         ? "ok"
-        : refused || (memberships.isError && !memberships.isFetching)
-          ? "error"
-          : fresh
-            ? "ok"
-            : "loading",
+        : checking
+          ? "loading"
+          : refused || (memberships.isError && !memberships.isFetching)
+            ? "error"
+            : fresh
+              ? "ok"
+              : "loading",
     routeTenant,
     held: fresh ?? (mounted ? readTenants() : []),
     stored: storedTenant,

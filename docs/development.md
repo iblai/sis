@@ -66,6 +66,8 @@ platform).
 
 All three share `lib/sis/base-query.ts`: `credentials: "omit"` (the gateway answers
 `Access-Control-Allow-Origin: *`), a stale-tab guard, a 401 → sign in again.
+The DM answers a dead token 403 too, so a 403, there and in the SDK's calls, first asks
+`recently-accessed-mentors`, which answers it 401 (`lib/iblai/session-check.ts`, iblai-platform#3111).
 The instructor API reads form data, so `lms-api.ts` sends those bodies form-encoded.
 The edX JWT is never re-minted by the SDK: when it expires the user signs in again.
 

@@ -3,6 +3,7 @@ import { setOpenPricingModal } from "@iblai/iblai-js/web-utils";
 import { signIn, signInWorked } from "@/lib/iblai/sign-in";
 import { isSampleOrg } from "@/lib/iblai/house-journeys";
 import { forcedLeave } from "@/lib/iblai/forced-leave";
+import { signInIfSessionEnded } from "@/lib/iblai/session-check";
 import {
   readCurrentTenantKey,
   readTenants,
@@ -18,7 +19,8 @@ import { sampleResponse } from "./sample/respond";
  * and `Authorization: Token <dm_token>` from localStorage under `tokenKey`: the
  * DM itself, and the LMS and Studio through the DM's edX proxy.
  * A stale tab whose URL names another platform than the session is sent
- * home before anything is sent; a 401 signs the user in again; a 429 is
+ * home before anything is sent; a 401 signs the user in again, as does a 403
+ * from a session that has ended (D-157); a 429 is
  * retried twice after the wait the backend names. On the community platform
  * nothing is sent: reads answer from the sample school (a 404 where it holds
  * nothing) and a write opens the upgrade dialog (/iblai-vibe-house-journeys).
@@ -82,6 +84,8 @@ export function makeBaseQuery(
           ? result.error.originalStatus
           : result.error.status;
       if (status === 401) signIn();
+      // The DM answers a dead token 403 too: a refusal first asks whether the session ended (D-157).
+      else if (status === 403) await signInIfSessionEnded();
       return { error: { status, detail: detailFromBody(data), data } };
     }
     signInWorked();
