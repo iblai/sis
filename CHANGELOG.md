@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3](https://github.com/iblai/sis/compare/v0.1.2...v0.1.3) (2026-12-09)
+
+### Chores
+
+* add AGENTS.md ([0ab602e](https://github.com/iblai/sis/commit/0ab602e0d805602cdd4447188b6fab60e7924619))
+
 ## [0.1.2](https://github.com/iblai/sis/compare/v0.1.1...v0.1.2) (2026-12-09)
 
 ### Bug Fixes
